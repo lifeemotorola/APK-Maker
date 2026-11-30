@@ -52,6 +52,11 @@ android-jsmaster/app/build/
 android-jsmaster/app/src/main/assets/www/
 JS-Master.apk
 
+# ElecSim APK build outputs
+android-electricity/app/build/
+android-electricity/app/src/main/assets/www/
+ElecSim.apk
+
 wificam-driver/dist/
 wificam-driver/build/
 

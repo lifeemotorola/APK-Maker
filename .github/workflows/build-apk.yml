@@ -521,6 +521,57 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  build-electricity-apk:
+    name: Build ElecSim APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 22 (MNA solver + course generator + physics tests)
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Set up JDK 21 (for d8 / ecj / apksigner)
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Test MNA circuit engine + generate & validate 34-lesson course
+        run: |
+          node android-electricity/web/engine.test.cjs
+          node android-electricity/web/gen_course.js /tmp/elec-www
+          node android-electricity/web/test_course.js /tmp/elec-www
+
+      - name: Build the APK (android-electricity/build.sh)
+        run: ./android-electricity/build.sh
+
+      - name: Show APK badging
+        run: head -30 android-electricity/app/build/badging.txt
+
+      - name: Verify APK signature
+        run: |
+          java -jar android/tools/apksigner.jar verify -v ElecSim.apk | head -8
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ElecSim-APK
+          path: |
+            ElecSim.apk
+            android-electricity/app/build/ElecSim-1.0.apk
+            android-electricity/app/build/badging.txt
+          if-no-files-found: error
+          retention-days: 30
+
   build-choirtune-apk:
     name: Build Choir Tune Finder APK
     runs-on: ubuntu-latest
@@ -628,6 +679,7 @@ jobs:
       - build-pastoral-apk
       - build-wificam-apk
       - build-jsmaster-apk
+      - build-electricity-apk
       - build-choirtune-apk
       - test-apk-download-site
     if: >-
