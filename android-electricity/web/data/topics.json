@@ -1,0 +1,4061 @@
+{
+ "version": "1.0",
+ "author": "Emmanuel Suah",
+ "levels": [
+  {
+   "id": "beginner",
+   "name": "Beginner",
+   "desc": "Charge, voltage, current, resistance and Ohm’s law — the foundation.",
+   "icon": "zap"
+  },
+  {
+   "id": "intermediate",
+   "name": "Intermediate",
+   "desc": "Power, Kirchhoff’s laws, dividers, R/C/L parts and diodes.",
+   "icon": "layers"
+  },
+  {
+   "id": "advanced",
+   "name": "Advanced",
+   "desc": "AC, reactance, impedance, transformers, motors and transistors.",
+   "icon": "rocket"
+  }
+ ],
+ "topics": [
+  {
+   "n": 1,
+   "id": "b1",
+   "level": "beginner",
+   "title": "What is electricity?",
+   "summary": "Charge, electrons and the invisible force behind every device.",
+   "theory": [
+    {
+     "type": "p",
+     "text": "Electricity is the movement of *electric charge*. The charge we usually mean is carried by tiny particles called *electrons* that orbit the nucleus of every atom."
+    },
+    {
+     "type": "def",
+     "term": "Charge",
+     "text": "A property of matter measured in *coulombs (C)*. Electrons carry a negative charge; protons carry a positive one."
+    },
+    {
+     "type": "p",
+     "text": "When electrons are pushed through a conductor such as copper wire, we get an *electric current*. A battery is like a pump: it pushes electrons out of one terminal and pulls them back at the other."
+    },
+    {
+     "type": "tip",
+     "text": "Think of electricity like water in a pipe. The battery is the pump, the wire is the pipe, and the electrons are the water."
+    },
+    {
+     "type": "list",
+     "items": [
+      "A *circuit* is a closed loop the charge can travel around.",
+      "If the loop is broken, the current stops.",
+      "Electrons flow from the negative terminal, through the circuit, to the positive terminal."
+     ]
+    }
+   ],
+   "circuit": {
+    "parts": [
+     {
+      "id": "b",
+      "type": "battery",
+      "ax": 1,
+      "ay": 0,
+      "bx": 0,
+      "by": 0,
+      "value": 9
+     },
+     {
+      "id": "r",
+      "type": "resistor",
+      "ax": 1,
+      "ay": 0,
+      "bx": 2,
+      "by": 0,
+      "value": 220
+     },
+     {
+      "id": "d",
+      "type": "led",
+      "ax": 2,
+      "ay": 0,
+      "bx": 3,
+      "by": 0
+     },
+     {
+      "id": "w1",
+      "type": "wire",
+      "ax": 3,
+      "ay": 0,
+      "bx": 3,
+      "by": 1
+     },
+     {
+      "id": "w2a",
+      "type": "wire",
+      "ax": 3,
+      "ay": 1,
+      "bx": 2,
+      "by": 1
+     },
+     {
+      "id": "w2b",
+      "type": "wire",
+      "ax": 2,
+      "ay": 1,
+      "bx": 1,
+      "by": 1
+     },
+     {
+      "id": "w2c",
+      "type": "wire",
+      "ax": 1,
+      "ay": 1,
+      "bx": 0,
+      "by": 1
+     },
+     {
+      "id": "w3",
+      "type": "wire",
+      "ax": 0,
+      "ay": 1,
+      "bx": 0,
+      "by": 0
+     },
+     {
+      "id": "g",
+      "type": "ground",
+      "ax": 0,
+      "ay": 0,
+      "bx": 0,
+      "by": 0
+     }
+    ]
+   },
+   "quiz": [
+    {
+     "q": "What particle actually moves through a wire to make current?",
+     "options": [
+      "Protons",
+      "Electrons",
+      "Neutrons",
+      "Photons"
+     ],
+     "answer": 1,
+     "explain": "Electrons (negative charge) are the mobile carriers in metal wires."
+    },
+    {
+     "q": "A battery acts like a...",
+     "options": [
+      "Pump for charge",
+      "Resistor",
+      "Light bulb",
+      "Fuse"
+     ],
+     "answer": 0,
+     "explain": "It pushes charge around the loop, like a water pump."
+    },
+    {
+     "q": "If the loop is broken, the current...",
+     "options": [
+      "Gets stronger",
+      "Stops",
+      "Reverses",
+      "Doubles"
+     ],
+     "answer": 1,
+     "explain": "Current needs a closed path; break it and flow stops."
+    }
+   ],
+   "gi": 1
+  },
+  {
+   "n": 2,
+   "id": "b2",
+   "level": "beginner",
+   "title": "Voltage (potential difference)",
+   "summary": "The \"electrical pressure\" that pushes current around.",
+   "theory": [
+    {
+     "type": "def",
+     "term": "Voltage",
+     "text": "The difference in *electric potential* between two points, measured in *volts (V)*. It is the push that drives current."
+    },
+    {
+     "type": "p",
+     "text": "Voltage is always measured *between two points*. A 9 V battery means its two terminals differ by 9 volts of electrical pressure."
+    },
+    {
+     "type": "eq",
+     "text": "V = W / Q   (energy per unit charge)"
+    },
+    {
+     "type": "tip",
+     "text": "A voltmeter measures voltage. It is connected *across* (in parallel with) the part you are measuring."
+    },
+    {
+     "type": "p",
+     "text": "Higher voltage = more push = potentially more current, if the path lets it flow."
+    }
+   ],
+   "circuit": {
+    "parts": [
+     {
+      "id": "vt1",
+      "type": "wire",
+      "ax": 1,
+      "ay": 1,
+      "bx": 1,
+      "by": 0
+     },
+     {
+      "id": "vm",
+      "type": "voltmeter",
+      "ax": 1,
+      "ay": 0,
+      "bx": 2,
+      "by": 0
+     },
+     {
+      "id": "vt2",
+      "type": "wire",
+      "ax": 2,
+      "ay": 0,
+      "bx": 2,
+      "by": 1
+     },
+     {
+      "id": "b",
+      "type": "battery",
+      "ax": 1,
+      "ay": 1,
+      "bx": 0,
+      "by": 1,
+      "value": 9
+     },
+     {
+      "id": "r",
+      "type": "resistor",
+      "ax": 1,
+      "ay": 1,
+      "bx": 2,
+      "by": 1,
+      "value": 100
+     },
+     {
+      "id": "w1",
+      "type": "wire",
+      "ax": 2,
+      "ay": 1,
+      "bx": 2,
+      "by": 2
+     },
+     {
+      "id": "w2a",
+      "type": "wire",
+      "ax": 2,
+      "ay": 2,
+      "bx": 1,
+      "by": 2
+     },
+     {
+      "id": "w2b",
+      "type": "wire",
+      "ax": 1,
+      "ay": 2,
+      "bx": 0,
+      "by": 2
+     },
+     {
+      "id": "w3",
+      "type": "wire",
+      "ax": 0,
+      "ay": 2,
+      "bx": 0,
+      "by": 1
+     },
+     {
+      "id": "g",
+      "type": "ground",
+      "ax": 0,
+      "ay": 1,
+      "bx": 0,
+      "by": 1
+     }
+    ]
+   },
+   "quiz": [
+    {
+     "q": "Voltage is measured in...",
+     "options": [
+      "Amperes",
+      "Volts",
+      "Ohms",
+      "Watts"
+     ],
+     "answer": 1,
+     "explain": "The volt (V) is the unit of potential difference."
+    },
+    {
+     "q": "A voltmeter is connected...",
+     "options": [
+      "In series",
+      "Across the part (parallel)",
+      "Inside the battery",
+      "To ground only"
+     ],
+     "answer": 1,
+     "explain": "It must see the same two points as the component."
+    },
+    {
+     "q": "Voltage is best described as...",
+     "options": [
+      "The flow of charge",
+      "Electrical pressure",
+      "A type of wire",
+      "A unit of power"
+     ],
+     "answer": 1,
+     "explain": "It is the push that drives current."
+    }
+   ],
+   "gi": 2
+  },
+  {
+   "n": 3,
+   "id": "b3",
+   "level": "beginner",
+   "title": "Current (amperes)",
+   "summary": "How much charge flows per second.",
+   "theory": [
+    {
+     "type": "def",
+     "term": "Current",
+     "text": "The rate of flow of charge, measured in *amperes (A)*. 1 A = 1 coulomb per second."
+    },
+    {
+     "type": "eq",
+     "text": "I = Q / t"
+    },
+    {
+     "type": "p",
+     "text": "Current is what makes things *happen*: it heats a resistor, lights a bulb, spins a motor. More current = more electrons per second."
+    },
+    {
+     "type": "tip",
+     "text": "An ammeter measures current. It is connected *in series* so all the current passes through it."
+    },
+    {
+     "type": "p",
+     "text": "In this circuit, open the switch and watch the current drop to zero — proving current needs a closed loop."
+    }
+   ],
+   "circuit": {
+    "parts": [
+     {
+      "id": "b",
+      "type": "battery",
+      "ax": 1,
+      "ay": 0,
+      "bx": 0,
+      "by": 0,
+      "value": 9
+     },
+     {
+      "id": "s",
+      "type": "switch",
+      "ax": 1,
+      "ay": 0,
+      "bx": 2,
+      "by": 0,
+      "state": "closed"
+     },
+     {
+      "id": "r",
+      "type": "resistor",
+      "ax": 2,
+      "ay": 0,
+      "bx": 3,
+      "by": 0,
+      "value": 100
+     },
+     {
+      "id": "am",
+      "type": "ammeter",
+      "ax": 3,
+      "ay": 0,
+      "bx": 4,
+      "by": 0
+     },
+     {
+      "id": "w1",
+      "type": "wire",
+      "ax": 4,
+      "ay": 0,
+      "bx": 4,
+      "by": 1
+     },
+     {
+      "id": "w2",
+      "type": "wire",
+      "ax": 4,
+      "ay": 1,
+      "bx": 0,
+      "by": 1
+     },
+     {
+      "id": "w3",
+      "type": "wire",
+      "ax": 0,
+      "ay": 1,
+      "bx": 0,
+      "by": 0
+     },
+     {
+      "id": "g",
+      "type": "ground",
+      "ax": 0,
+      "ay": 0,
+      "bx": 0,
+      "by": 0
+     }
+    ]
+   },
+   "quiz": [
+    {
+     "q": "Current is measured in...",
+     "options": [
+      "Volts",
+      "Amperes",
+      "Ohms",
+      "Joules"
+     ],
+     "answer": 1,
+     "explain": "The ampere (A) is the unit of current."
+    },
+    {
+     "q": "To measure current you place an ammeter...",
+     "options": [
+      "In parallel",
+      "In series",
+      "Across the battery",
+      "Nowhere"
+     ],
+     "answer": 1,
+     "explain": "All the current must pass through it."
+    },
+    {
+     "q": "Open the switch in the sim. The current becomes...",
+     "options": [
+      "Maximum",
+      "Zero",
+      "Negative",
+      "Unchanged"
+     ],
+     "answer": 1,
+     "explain": "A broken loop stops all current."
+    }
+   ],
+   "gi": 3
+  },
+  {
+   "n": 4,
+   "id": "b4",
+   "level": "beginner",
+   "title": "Resistance (ohms)",
+   "summary": "What resists the flow of current.",
+   "theory": [
+    {
+     "type": "def",
+     "term": "Resistance",
+     "text": "How strongly a component *opposes* current, measured in *ohms (Ω)*. Higher resistance = less current for the same voltage."
+    },
+    {
+     "type": "p",
+     "text": "Every material resists current a little. Copper resists very little (a good conductor); rubber resists a lot (an insulator)."
+    },
+    {
+     "type": "tip",
+     "text": "Drag the resistor slider in the sim: as resistance rises, the current falls. This is the heart of controlling circuits."
+    },
+    {
+     "type": "eq",
+     "text": "More Ω  =>  less current (at fixed voltage)"
+    }
+   ],
+   "circuit": {
+    "parts": [
+     {
+      "id": "b",
+      "type": "battery",
+      "ax": 1,
+      "ay": 0,
+      "bx": 0,
+      "by": 0,
+      "value": 9
+     },
+     {
+      "id": "r",
+      "type": "resistor",
+      "ax": 1,
+      "ay": 0,
+      "bx": 2,
+      "by": 0,
+      "value": 1000
+     },
+     {
+      "id": "am",
+      "type": "ammeter",
+      "ax": 2,
+      "ay": 0,
+      "bx": 3,
+      "by": 0
+     },
+     {
+      "id": "w1",
+      "type": "wire",
+      "ax": 3,
+      "ay": 0,
+      "bx": 3,
+      "by": 1
+     },
+     {
+      "id": "w2",
+      "type": "wire",
+      "ax": 3,
+      "ay": 1,
+      "bx": 0,
+      "by": 1
+     },
+     {
+      "id": "w3",
+      "type": "wire",
+      "ax": 0,
+      "ay": 1,
+      "bx": 0,
+      "by": 0
+     },
+     {
+      "id": "g",
+      "type": "ground",
+      "ax": 0,
+      "ay": 0,
+      "bx": 0,
+      "by": 0
+     }
+    ]
+   },
+   "quiz": [
+    {
+     "q": "Resistance is measured in...",
+     "options": [
+      "Volts",
+      "Amperes",
+      "Ohms",
+      "Watts"
+     ],
+     "answer": 2,
+     "explain": "The ohm (Ω) is the unit of resistance."
+    },
+    {
+     "q": "A material that resists almost nothing is a...",
+     "options": [
+      "Conductor",
+      "Insulator",
+      "Resistor",
+      "Battery"
+     ],
+     "answer": 0,
+     "explain": "Copper and aluminium are good conductors."
+    },
+    {
+     "q": "If you raise a resistor value while voltage stays fixed, current...",
+     "options": [
+      "Rises",
+      "Falls",
+      "Stays the same",
+      "Reverses"
+     ],
+     "answer": 1,
+     "explain": "I = V / R, so larger R means smaller I."
+    }
+   ],
+   "gi": 4
+  },
+  {
+   "n": 5,
+   "id": "b5",
+   "level": "beginner",
+   "title": "Ohm's Law (V = I R)",
+   "summary": "The single most useful equation in electronics.",
+   "theory": [
+    {
+     "type": "p",
+     "text": "Ohm’s Law links the three basics. For a simple resistor, the voltage across it equals the current through it times its resistance."
+    },
+    {
+     "type": "eq",
+     "text": "V = I × R     I = V / R     R = V / I"
+    },
+    {
+     "type": "p",
+     "text": "Memorise the triangle: cover the value you want. Cover V -> I×R. Cover I -> V/R. Cover R -> V/I."
+    },
+    {
+     "type": "tip",
+     "text": "In the sim, set the battery to 9 V and the resistor to 1000 Ω. Current should read about 9 mA — exactly 9 / 1000."
+    },
+    {
+     "type": "def",
+     "term": "Ohm",
+     "text": "1 Ω is the resistance that lets 1 A flow when 1 V is applied."
+    }
+   ],
+   "circuit": {
+    "parts": [
+     {
+      "id": "b",
+      "type": "battery",
+      "ax": 1,
+      "ay": 0,
+      "bx": 0,
+      "by": 0,
+      "value": 9
+     },
+     {
+      "id": "r",
+      "type": "resistor",
+      "ax": 1,
+      "ay": 0,
+      "bx": 2,
+      "by": 0,
+      "value": 1000
+     },
+     {
+      "id": "am",
+      "type": "ammeter",
+      "ax": 2,
+      "ay": 0,
+      "bx": 3,
+      "by": 0
+     },
+     {
+      "id": "w1",
+      "type": "wire",
+      "ax": 3,
+      "ay": 0,
+      "bx": 3,
+      "by": 1
+     },
+     {
+      "id": "w2",
+      "type": "wire",
+      "ax": 3,
+      "ay": 1,
+      "bx": 0,
+      "by": 1
+     },
+     {
+      "id": "w3",
+      "type": "wire",
+      "ax": 0,
+      "ay": 1,
+      "bx": 0,
+      "by": 0
+     },
+     {
+      "id": "g",
+      "type": "ground",
+      "ax": 0,
+      "ay": 0,
+      "bx": 0,
+      "by": 0
+     }
+    ]
+   },
+   "quiz": [
+    {
+     "q": "If V = 10 V and R = 5 Ω, what is I?",
+     "options": [
+      "0.5 A",
+      "2 A",
+      "15 A",
+      "50 A"
+     ],
+     "answer": 1,
+     "explain": "I = V/R = 10/5 = 2 A."
+    },
+    {
+     "q": "What does Ohm’s Law state?",
+     "options": [
+      "V = I × R",
+      "V = I + R",
+      "I = V + R",
+      "R = V × I"
+     ],
+     "answer": 0,
+     "explain": "Voltage equals current times resistance."
+    },
+    {
+     "q": "A 12 V battery feeds a 4 Ω resistor. Current is...",
+     "options": [
+      "3 A",
+      "48 A",
+      "0.33 A",
+      "16 A"
+     ],
+     "answer": 0,
+     "explain": "I = 12 / 4 = 3 A."
+    }
+   ],
+   "gi": 5
+  },
+  {
+   "n": 6,
+   "id": "b6",
+   "level": "beginner",
+   "title": "Conductors & insulators",
+   "summary": "Why some materials carry current and others block it.",
+   "theory": [
+    {
+     "type": "p",
+     "text": "Conductors have loosely held electrons that move easily — metals like copper, silver and aluminium. Insulators hold their electrons tightly — plastic, rubber, glass, air."
+    },
+    {
+     "type": "list",
+     "items": [
+      "*Conductors*: copper wire, metal chassis, the heating element in a toaster.",
+      "*Insulators*: the plastic coating on a wire, the handle of a tool.",
+      "*Semiconductors*: in-between (used in chips) — covered later."
+     ]
+    },
+    {
+     "type": "tip",
+     "text": "Wire insulation is an insulator on purpose: it keeps current on the path you designed and away from you."
+    }
+   ],
+   "circuit": {
+    "parts": [
+     {
+      "id": "b",
+      "type": "battery",
+      "ax": 1,
+      "ay": 0,
+      "bx": 0,
+      "by": 0,
+      "value": 9
+     },
+     {
+      "id": "l",
+      "type": "lamp",
+      "ax": 1,
+      "ay": 0,
+      "bx": 2,
+      "by": 0,
+      "value": 100
+     },
+     {
+      "id": "w1",
+      "type": "wire",
+      "ax": 2,
+      "ay": 0,
+      "bx": 2,
+      "by": 1
+     },
+     {
+      "id": "w2",
+      "type": "wire",
+      "ax": 2,
+      "ay": 1,
+      "bx": 0,
+      "by": 1
+     },
+     {
+      "id": "w3",
+      "type": "wire",
+      "ax": 0,
+      "ay": 1,
+      "bx": 0,
+      "by": 0
+     },
+     {
+      "id": "g",
+      "type": "ground",
+      "ax": 0,
+      "ay": 0,
+      "bx": 0,
+      "by": 0
+     }
+    ]
+   },
+   "quiz": [
+    {
+     "q": "Which is a good conductor?",
+     "options": [
+      "Plastic",
+      "Copper",
+      "Glass",
+      "Rubber"
+     ],
+     "answer": 1,
+     "explain": "Copper is a metal with free electrons."
+    },
+    {
+     "q": "The plastic on a wire is there to...",
+     "options": [
+      "Carry more current",
+      "Insulate and protect",
+      "Store charge",
+      "Cool the wire"
+     ],
+     "answer": 1,
+     "explain": "Insulation keeps current on the conductor."
+    },
+    {
+     "q": "Which is an insulator?",
+     "options": [
+      "Aluminium",
+      "Silver",
+      "Air",
+      "Gold"
+     ],
+     "answer": 2,
+     "explain": "Dry air is a good insulator."
+    }
+   ],
+   "gi": 6
+  },
+  {
+   "n": 7,
+   "id": "b7",
+   "level": "beginner",
+   "title": "Switches & open circuits",
+   "summary": "Controlling the flow by opening and closing the loop.",
+   "theory": [
+    {
+     "type": "p",
+     "text": "A switch is a controlled break in the circuit. *Closed* = conducting (current flows). *Open* = broken (no current)."
+    },
+    {
+     "type": "p",
+     "text": "Every light switch in your home is exactly this: it opens or closes the loop to a lamp."
+    },
+    {
+     "type": "tip",
+     "text": "Toggle the switch in the sim and watch the lamp and current respond instantly."
+    }
+   ],
+   "circuit": {
+    "parts": [
+     {
+      "id": "b",
+      "type": "battery",
+      "ax": 1,
+      "ay": 0,
+      "bx": 0,
+      "by": 0,
+      "value": 9
+     },
+     {
+      "id": "s",
+      "type": "switch",
+      "ax": 1,
+      "ay": 0,
+      "bx": 2,
+      "by": 0,
+      "state": "closed"
+     },
+     {
+      "id": "l",
+      "type": "lamp",
+      "ax": 2,
+      "ay": 0,
+      "bx": 3,
+      "by": 0,
+      "value": 100
+     },
+     {
+      "id": "w1",
+      "type": "wire",
+      "ax": 3,
+      "ay": 0,
+      "bx": 3,
+      "by": 1
+     },
+     {
+      "id": "w2",
+      "type": "wire",
+      "ax": 3,
+      "ay": 1,
+      "bx": 0,
+      "by": 1
+     },
+     {
+      "id": "w3",
+      "type": "wire",
+      "ax": 0,
+      "ay": 1,
+      "bx": 0,
+      "by": 0
+     },
+     {
+      "id": "g",
+      "type": "ground",
+      "ax": 0,
+      "ay": 0,
+      "bx": 0,
+      "by": 0
+     }
+    ]
+   },
+   "quiz": [
+    {
+     "q": "A closed switch...",
+     "options": [
+      "Blocks current",
+      "Conducts current",
+      "Stores energy",
+      "Doubles voltage"
+     ],
+     "answer": 1,
+     "explain": "Closed = the loop is complete."
+    },
+    {
+     "q": "An open switch creates an...",
+     "options": [
+      "Open circuit",
+      "Short circuit",
+      "Battery",
+      "Resistor"
+     ],
+     "answer": 0,
+     "explain": "No closed path means no current."
+    },
+    {
+     "q": "In the sim, opening the switch makes the lamp...",
+     "options": [
+      "Brighter",
+      "Go out",
+      "Change colour",
+      "Spin"
+     ],
+     "answer": 1,
+     "explain": "No current, no light."
+    }
+   ],
+   "gi": 7
+  },
+  {
+   "n": 8,
+   "id": "b8",
+   "level": "beginner",
+   "title": "Series circuits",
+   "summary": "Components lined up in a single path.",
+   "theory": [
+    {
+     "type": "p",
+     "text": "In a *series* circuit the same current passes through every component, one after another. The total resistance is the sum of all resistances."
+    },
+    {
+     "type": "eq",
+     "text": "R_total = R1 + R2 + R3 ..."
+    },
+    {
+     "type": "p",
+     "text": "Because current is shared, if one bulb in a series string fails open, the whole string goes dark."
+    },
+    {
+     "type": "tip",
+     "text": "In the sim, each resistor drops part of the battery voltage. The drops add up to the full 9 V."
+    }
+   ],
+   "circuit": {
+    "parts": [
+     {
+      "id": "b",
+      "type": "battery",
+      "ax": 1,
+      "ay": 0,
+      "bx": 0,
+      "by": 0,
+      "value": 9
+     },
+     {
+      "id": "r1",
+      "type": "resistor",
+      "ax": 1,
+      "ay": 0,
+      "bx": 2,
+      "by": 0,
+      "value": 100
+     },
+     {
+      "id": "r2",
+      "type": "resistor",
+      "ax": 2,
+      "ay": 0,
+      "bx": 3,
+      "by": 0,
+      "value": 200
+     },
+     {
+      "id": "am",
+      "type": "ammeter",
+      "ax": 3,
+      "ay": 0,
+      "bx": 4,
+      "by": 0
+     },
+     {
+      "id": "wr",
+      "type": "wire",
+      "ax": 4,
+      "ay": 0,
+      "bx": 4,
+      "by": 1
+     },
+     {
+      "id": "wb0",
+      "type": "wire",
+      "ax": 0,
+      "ay": 1,
+      "bx": 1,
+      "by": 1
+     },
+     {
+      "id": "wb1",
+      "type": "wire",
+      "ax": 1,
+      "ay": 1,
+      "bx": 2,
+      "by": 1
+     },
+     {
+      "id": "wb2",
+      "type": "wire",
+      "ax": 2,
+      "ay": 1,
+      "bx": 3,
+      "by": 1
+     },
+     {
+      "id": "wb3",
+      "type": "wire",
+      "ax": 3,
+      "ay": 1,
+      "bx": 4,
+      "by": 1
+     },
+     {
+      "id": "wl",
+      "type": "wire",
+      "ax": 0,
+      "ay": 1,
+      "bx": 0,
+      "by": 0
+     },
+     {
+      "id": "g",
+      "type": "ground",
+      "ax": 0,
+      "ay": 0,
+      "bx": 0,
+      "by": 0
+     }
+    ]
+   },
+   "quiz": [
+    {
+     "q": "In series, the current through each part is...",
+     "options": [
+      "Different",
+      "The same",
+      "Zero",
+      "Doubled"
+     ],
+     "answer": 1,
+     "explain": "One path, so current is identical everywhere."
+    },
+    {
+     "q": "Two 100 Ω resistors in series give...",
+     "options": [
+      "50 Ω",
+      "100 Ω",
+      "200 Ω",
+      "20 Ω"
+     ],
+     "answer": 2,
+     "explain": "Series resistances add: 100+100 = 200 Ω."
+    },
+    {
+     "q": "If one bulb in a series string burns out open, the others...",
+     "options": [
+      "Stay on",
+      "Go out too",
+      "Get brighter",
+      "Explode"
+     ],
+     "answer": 1,
+     "explain": "The single path is broken."
+    }
+   ],
+   "gi": 8
+  },
+  {
+   "n": 9,
+   "id": "b9",
+   "level": "beginner",
+   "title": "Parallel circuits",
+   "summary": "Components sharing the same two points.",
+   "theory": [
+    {
+     "type": "p",
+     "text": "In a *parallel* circuit each component connects across the *same* two points (the battery terminals). Each gets the full battery voltage."
+    },
+    {
+     "type": "p",
+     "text": "Branches split the current. Total current is the sum of branch currents, and total resistance is *less* than the smallest branch."
+    },
+    {
+     "type": "eq",
+     "text": "1 / R_total = 1/R1 + 1/R2 + ..."
+    },
+    {
+     "type": "tip",
+     "text": "In the sim both resistors read the same voltage drop (the battery voltage) but split the current between them."
+    }
+   ],
+   "circuit": {
+    "parts": [
+     {
+      "id": "b",
+      "type": "battery",
+      "ax": 0,
+      "ay": 0,
+      "bx": 0,
+      "by": 1,
+      "value": 9
+     },
+     {
+      "id": "wt1",
+      "type": "wire",
+      "ax": 0,
+      "ay": 0,
+      "bx": 1,
+      "by": 0
+     },
+     {
+      "id": "wt2",
+      "type": "wire",
+      "ax": 1,
+      "ay": 0,
+      "bx": 2,
+      "by": 0
+     },
+     {
+      "id": "r1",
+      "type": "resistor",
+      "ax": 1,
+      "ay": 0,
+      "bx": 1,
+      "by": 1,
+      "value": 100
+     },
+     {
+      "id": "r2",
+      "type": "resistor",
+      "ax": 2,
+      "ay": 0,
+      "bx": 2,
+      "by": 1,
+      "value": 200
+     },
+     {
+      "id": "wb2",
+      "type": "wire",
+      "ax": 2,
+      "ay": 1,
+      "bx": 1,
+      "by": 1
+     },
+     {
+      "id": "wb1",
+      "type": "wire",
+      "ax": 1,
+      "ay": 1,
+      "bx": 0,
+      "by": 1
+     },
+     {
+      "id": "g",
+      "type": "ground",
+      "ax": 0,
+      "ay": 1,
+      "bx": 0,
+      "by": 1
+     }
+    ]
+   },
+   "quiz": [
+    {
+     "q": "In parallel, each branch gets...",
+     "options": [
+      "A share of the current",
+      "The full battery voltage",
+      "Zero voltage",
+      "Double voltage"
+     ],
+     "answer": 1,
+     "explain": "All branches sit across the same two terminals."
+    },
+    {
+     "q": "Two 200 Ω resistors in parallel give...",
+     "options": [
+      "400 Ω",
+      "200 Ω",
+      "100 Ω",
+      "50 Ω"
+     ],
+     "answer": 2,
+     "explain": "1/R = 1/200 + 1/200 = 1/100, so R = 100 Ω."
+    },
+    {
+     "q": "If one branch opens in parallel, the other...",
+     "options": [
+      "Stays on",
+      "Goes out",
+      "Doubles voltage",
+      "Triples current"
+     ],
+     "answer": 0,
+     "explain": "Parallel branches are independent."
+    }
+   ],
+   "gi": 9
+  },
+  {
+   "n": 10,
+   "id": "b10",
+   "level": "beginner",
+   "title": "Lamps & electric power",
+   "summary": "Turning current into light and heat.",
+   "theory": [
+    {
+     "type": "p",
+     "text": "A lamp is a resistor that glows when current heats its filament. The *power* it uses is the rate of energy conversion."
+    },
+    {
+     "type": "eq",
+     "text": "P = V × I     also  P = I² × R  =  V² / R"
+    },
+    {
+     "type": "p",
+     "text": "Power is in *watts (W)*. A 60 W bulb uses energy faster than a 10 W one."
+    },
+    {
+     "type": "tip",
+     "text": "In the sim the lamp brightness tracks its power. Raise the voltage and watch both current and power climb."
+    },
+    {
+     "type": "def",
+     "term": "Watt",
+     "text": "1 W = 1 joule per second of energy use."
+    }
+   ],
+   "circuit": {
+    "parts": [
+     {
+      "id": "b",
+      "type": "battery",
+      "ax": 1,
+      "ay": 0,
+      "bx": 0,
+      "by": 0,
+      "value": 9
+     },
+     {
+      "id": "l",
+      "type": "lamp",
+      "ax": 1,
+      "ay": 0,
+      "bx": 2,
+      "by": 0,
+      "value": 100
+     },
+     {
+      "id": "w1",
+      "type": "wire",
+      "ax": 2,
+      "ay": 0,
+      "bx": 2,
+      "by": 1
+     },
+     {
+      "id": "w2",
+      "type": "wire",
+      "ax": 2,
+      "ay": 1,
+      "bx": 0,
+      "by": 1
+     },
+     {
+      "id": "w3",
+      "type": "wire",
+      "ax": 0,
+      "ay": 1,
+      "bx": 0,
+      "by": 0
+     },
+     {
+      "id": "g",
+      "type": "ground",
+      "ax": 0,
+      "ay": 0,
+      "bx": 0,
+      "by": 0
+     }
+    ]
+   },
+   "quiz": [
+    {
+     "q": "Electric power is measured in...",
+     "options": [
+      "Volts",
+      "Amperes",
+      "Watts",
+      "Ohms"
+     ],
+     "answer": 2,
+     "explain": "The watt (W) is the unit of power."
+    },
+    {
+     "q": "P = V × I. A 12 V, 2 A device uses...",
+     "options": [
+      "6 W",
+      "14 W",
+      "24 W",
+      "0.16 W"
+     ],
+     "answer": 2,
+     "explain": "12 × 2 = 24 W."
+    },
+    {
+     "q": "Brighter lamp = ... power.",
+     "options": [
+      "Less",
+      "More",
+      "Same",
+      "Negative"
+     ],
+     "answer": 1,
+     "explain": "Brightness follows the power dissipated."
+    }
+   ],
+   "gi": 10
+  },
+  {
+   "n": 1,
+   "id": "i1",
+   "level": "intermediate",
+   "title": "Power & energy (kWh)",
+   "summary": "How your electricity bill is calculated.",
+   "theory": [
+    {
+     "type": "p",
+     "text": "Energy is power used over time. Your utility bills *kilowatt-hours (kWh)*: run a 1000 W (1 kW) device for 1 hour = 1 kWh."
+    },
+    {
+     "type": "eq",
+     "text": "Energy = Power × time      E (kWh) = P(kW) × t(h)"
+    },
+    {
+     "type": "tip",
+     "text": "In the sim the lamp shows its power in watts. Imagine it running for an hour — that is its kWh per hour."
+    },
+    {
+     "type": "p",
+     "text": "A 10 W LED and a 60 W bulb give similar light, but the LED uses one sixth the energy."
+    }
+   ],
+   "circuit": {
+    "parts": [
+     {
+      "id": "b",
+      "type": "battery",
+      "ax": 1,
+      "ay": 0,
+      "bx": 0,
+      "by": 0,
+      "value": 12
+     },
+     {
+      "id": "l",
+      "type": "lamp",
+      "ax": 1,
+      "ay": 0,
+      "bx": 2,
+      "by": 0,
+      "value": 50
+     },
+     {
+      "id": "am",
+      "type": "ammeter",
+      "ax": 2,
+      "ay": 0,
+      "bx": 3,
+      "by": 0
+     },
+     {
+      "id": "w1",
+      "type": "wire",
+      "ax": 3,
+      "ay": 0,
+      "bx": 3,
+      "by": 1
+     },
+     {
+      "id": "w2",
+      "type": "wire",
+      "ax": 3,
+      "ay": 1,
+      "bx": 0,
+      "by": 1
+     },
+     {
+      "id": "w3",
+      "type": "wire",
+      "ax": 0,
+      "ay": 1,
+      "bx": 0,
+      "by": 0
+     },
+     {
+      "id": "g",
+      "type": "ground",
+      "ax": 0,
+      "ay": 0,
+      "bx": 0,
+      "by": 0
+     }
+    ]
+   },
+   "quiz": [
+    {
+     "q": "A 1000 W heater on for 3 hours uses...",
+     "options": [
+      "300 Wh",
+      "3 kWh",
+      "333 Wh",
+      "1000 kWh"
+     ],
+     "answer": 1,
+     "explain": "1 kW × 3 h = 3 kWh."
+    },
+    {
+     "q": "Energy = ...",
+     "options": [
+      "Power / time",
+      "Power × time",
+      "Power + time",
+      "Power − time"
+     ],
+     "answer": 1,
+     "explain": "Energy is power integrated over time."
+    },
+    {
+     "q": "Which uses less energy for the same light?",
+     "options": [
+      "60 W bulb",
+      "10 W LED",
+      "They are equal",
+      "A motor"
+     ],
+     "answer": 1,
+     "explain": "Lower wattage = less energy per hour."
+    }
+   ],
+   "gi": 11
+  },
+  {
+   "n": 2,
+   "id": "i2",
+   "level": "intermediate",
+   "title": "Kirchhoff's Current Law (KCL)",
+   "summary": "Charge is conserved at every junction.",
+   "theory": [
+    {
+     "type": "p",
+     "text": "Kirchhoff’s Current Law: the total current entering a junction equals the total leaving it. Charge never piles up at a node."
+    },
+    {
+     "type": "eq",
+     "text": "Σ I_in = Σ I_out"
+    },
+    {
+     "type": "p",
+     "text": "In the parallel circuit below, the current from the battery splits into the two branches, then recombines — KCL holds at both junctions."
+    },
+    {
+     "type": "tip",
+     "text": "Add the two branch ammeter readings; they equal the main source ammeter reading."
+    }
+   ],
+   "circuit": {
+    "parts": [
+     {
+      "id": "b",
+      "type": "battery",
+      "ax": 0,
+      "ay": 0,
+      "bx": 0,
+      "by": 1,
+      "value": 9
+     },
+     {
+      "id": "wl",
+      "type": "wire",
+      "ax": 0,
+      "ay": 1,
+      "bx": 0,
+      "by": 2
+     },
+     {
+      "id": "atot",
+      "type": "ammeter",
+      "ax": 0,
+      "ay": 0,
+      "bx": 1,
+      "by": 0
+     },
+     {
+      "id": "a1",
+      "type": "ammeter",
+      "ax": 1,
+      "ay": 0,
+      "bx": 1,
+      "by": 1
+     },
+     {
+      "id": "r1",
+      "type": "resistor",
+      "ax": 1,
+      "ay": 1,
+      "bx": 1,
+      "by": 2,
+      "value": 100
+     },
+     {
+      "id": "wt",
+      "type": "wire",
+      "ax": 1,
+      "ay": 0,
+      "bx": 2,
+      "by": 0
+     },
+     {
+      "id": "a2",
+      "type": "ammeter",
+      "ax": 2,
+      "ay": 0,
+      "bx": 2,
+      "by": 1
+     },
+     {
+      "id": "r2",
+      "type": "resistor",
+      "ax": 2,
+      "ay": 1,
+      "bx": 2,
+      "by": 2,
+      "value": 200
+     },
+     {
+      "id": "wb2",
+      "type": "wire",
+      "ax": 2,
+      "ay": 2,
+      "bx": 1,
+      "by": 2
+     },
+     {
+      "id": "wb1",
+      "type": "wire",
+      "ax": 1,
+      "ay": 2,
+      "bx": 0,
+      "by": 2
+     },
+     {
+      "id": "g",
+      "type": "ground",
+      "ax": 0,
+      "ay": 2,
+      "bx": 0,
+      "by": 2
+     }
+    ]
+   },
+   "quiz": [
+    {
+     "q": "KCL says current in equals current...",
+     "options": [
+      "Out",
+      "Squared",
+      "Lost",
+      "Stored"
+     ],
+     "answer": 0,
+     "explain": "Charge is conserved at a node."
+    },
+    {
+     "q": "Two branches draw 2 A and 3 A from a junction. The source supplies...",
+     "options": [
+      "1 A",
+      "5 A",
+      "6 A",
+      "0.6 A"
+     ],
+     "answer": 1,
+     "explain": "2 + 3 = 5 A in equals 5 A out."
+    },
+    {
+     "q": "At a junction, KCL prevents charge from...",
+     "options": [
+      "Flowing",
+      "Accumulating",
+      "Splitting",
+      "Reversing"
+     ],
+     "answer": 1,
+     "explain": "Net charge at a node stays constant."
+    }
+   ],
+   "gi": 12
+  },
+  {
+   "n": 3,
+   "id": "i3",
+   "level": "intermediate",
+   "title": "Kirchhoff's Voltage Law (KVL)",
+   "summary": "Energy gains equal energy losses around a loop.",
+   "theory": [
+    {
+     "type": "p",
+     "text": "Kirchhoff’s Voltage Law: the sum of voltage rises equals the sum of voltage drops around any closed loop. Or: the sum of all voltages around a loop is zero."
+    },
+    {
+     "type": "eq",
+     "text": "Σ V_rise = Σ V_drop     (around a loop)"
+    },
+    {
+     "type": "p",
+     "text": "In the series circuit, the battery’s 9 V rise is balanced by the drops across R1 and R2."
+    },
+    {
+     "type": "tip",
+     "text": "Add the two resistor voltage drops in the sim; they equal the battery voltage."
+    }
+   ],
+   "circuit": {
+    "parts": [
+     {
+      "id": "b",
+      "type": "battery",
+      "ax": 1,
+      "ay": 0,
+      "bx": 0,
+      "by": 0,
+      "value": 9
+     },
+     {
+      "id": "r1",
+      "type": "resistor",
+      "ax": 1,
+      "ay": 0,
+      "bx": 2,
+      "by": 0,
+      "value": 150
+     },
+     {
+      "id": "r2",
+      "type": "resistor",
+      "ax": 2,
+      "ay": 0,
+      "bx": 3,
+      "by": 0,
+      "value": 300
+     },
+     {
+      "id": "wr",
+      "type": "wire",
+      "ax": 3,
+      "ay": 0,
+      "bx": 3,
+      "by": 1
+     },
+     {
+      "id": "wb0",
+      "type": "wire",
+      "ax": 0,
+      "ay": 1,
+      "bx": 1,
+      "by": 1
+     },
+     {
+      "id": "wb1",
+      "type": "wire",
+      "ax": 1,
+      "ay": 1,
+      "bx": 2,
+      "by": 1
+     },
+     {
+      "id": "wb2",
+      "type": "wire",
+      "ax": 2,
+      "ay": 1,
+      "bx": 3,
+      "by": 1
+     },
+     {
+      "id": "wl",
+      "type": "wire",
+      "ax": 0,
+      "ay": 1,
+      "bx": 0,
+      "by": 0
+     },
+     {
+      "id": "g",
+      "type": "ground",
+      "ax": 0,
+      "ay": 0,
+      "bx": 0,
+      "by": 0
+     }
+    ]
+   },
+   "quiz": [
+    {
+     "q": "KVL states that around a loop, sum of voltages is...",
+     "options": [
+      "Maximum",
+      "Zero",
+      "Equal to current",
+      "Infinite"
+     ],
+     "answer": 1,
+     "explain": "Rises balance drops; net is zero."
+    },
+    {
+     "q": "A 12 V battery feeds two resistors whose drops are 4 V and...",
+     "options": [
+      "4 V",
+      "8 V",
+      "16 V",
+      "12 V"
+     ],
+     "answer": 1,
+     "explain": "4 + 8 = 12 V rise from the battery."
+    },
+    {
+     "q": "KVL is a statement of conservation of...",
+     "options": [
+      "Charge",
+      "Energy",
+      "Mass",
+      "Power"
+     ],
+     "answer": 1,
+     "explain": "Energy per charge is conserved around a loop."
+    }
+   ],
+   "gi": 13
+  },
+  {
+   "n": 4,
+   "id": "i4",
+   "level": "intermediate",
+   "title": "Voltage divider",
+   "summary": "Splitting a voltage with two resistors.",
+   "theory": [
+    {
+     "type": "p",
+     "text": "Two resistors in series split the input voltage in proportion to their values. The tap between them gives a lower voltage."
+    },
+    {
+     "type": "eq",
+     "text": "V_out = V_in × R2 / (R1 + R2)"
+    },
+    {
+     "type": "p",
+     "text": "This is how radios and sensors make a reference voltage from a single supply. Swap the ratio and you change the output."
+    },
+    {
+     "type": "tip",
+     "text": "In the sim, the voltmeter reads the tap voltage. Make R2 larger and the tap rises toward the battery voltage."
+    }
+   ],
+   "circuit": {
+    "parts": [
+     {
+      "id": "b",
+      "type": "battery",
+      "ax": 1,
+      "ay": 0,
+      "bx": 0,
+      "by": 0,
+      "value": 9
+     },
+     {
+      "id": "r1",
+      "type": "resistor",
+      "ax": 1,
+      "ay": 0,
+      "bx": 2,
+      "by": 0,
+      "value": 100
+     },
+     {
+      "id": "r2",
+      "type": "resistor",
+      "ax": 2,
+      "ay": 0,
+      "bx": 3,
+      "by": 0,
+      "value": 200
+     },
+     {
+      "id": "vm",
+      "type": "voltmeter",
+      "ax": 2,
+      "ay": 0,
+      "bx": 2,
+      "by": 1
+     },
+     {
+      "id": "g2",
+      "type": "ground",
+      "ax": 2,
+      "ay": 1,
+      "bx": 2,
+      "by": 1
+     },
+     {
+      "id": "w1",
+      "type": "wire",
+      "ax": 3,
+      "ay": 0,
+      "bx": 3,
+      "by": 1
+     },
+     {
+      "id": "w2",
+      "type": "wire",
+      "ax": 3,
+      "ay": 1,
+      "bx": 0,
+      "by": 1
+     },
+     {
+      "id": "w3",
+      "type": "wire",
+      "ax": 0,
+      "ay": 1,
+      "bx": 0,
+      "by": 0
+     },
+     {
+      "id": "g",
+      "type": "ground",
+      "ax": 0,
+      "ay": 0,
+      "bx": 0,
+      "by": 0
+     }
+    ]
+   },
+   "quiz": [
+    {
+     "q": "In a divider, V_out depends on...",
+     "options": [
+      "The ratio of the resistors",
+      "The battery colour",
+      "Wire length",
+      "Temperature only"
+     ],
+     "answer": 0,
+     "explain": "V_out = Vin·R2/(R1+R2)."
+    },
+    {
+     "q": "Vin=10V, R1=100Ω, R2=300Ω. V_out =",
+     "options": [
+      "2.5 V",
+      "7.5 V",
+      "10 V",
+      "3.3 V"
+     ],
+     "answer": 1,
+     "explain": "10 × 300/400 = 7.5 V."
+    },
+    {
+     "q": "Making R2 much larger than R1 pushes V_out toward...",
+     "options": [
+      "0 V",
+      "Vin",
+      "Negative",
+      "Half"
+     ],
+     "answer": 1,
+     "explain": "R2 dominates the ratio."
+    }
+   ],
+   "gi": 14
+  },
+  {
+   "n": 5,
+   "id": "i5",
+   "level": "intermediate",
+   "title": "Series–parallel combos",
+   "summary": "Mixing the two connection styles.",
+   "theory": [
+    {
+     "type": "p",
+     "text": "Real circuits blend series and parallel. Solve them step by step: replace parallel groups with one equivalent resistor, then treat the result as series."
+    },
+    {
+     "type": "eq",
+     "text": "R_eq(parallel) then add series parts"
+    },
+    {
+     "type": "p",
+     "text": "This \"reduce the network\" method works for any resistor network the simulator solves instantly."
+    },
+    {
+     "type": "tip",
+     "text": "The sim below shows a parallel pair in series with another resistor. Watch how current shares in the pair."
+    }
+   ],
+   "circuit": {
+    "parts": [
+     {
+      "id": "b",
+      "type": "battery",
+      "ax": 1,
+      "ay": 0,
+      "bx": 0,
+      "by": 0,
+      "value": 12
+     },
+     {
+      "id": "r1",
+      "type": "resistor",
+      "ax": 1,
+      "ay": 0,
+      "bx": 2,
+      "by": 0,
+      "value": 100
+     },
+     {
+      "id": "r2",
+      "type": "resistor",
+      "ax": 2,
+      "ay": 0,
+      "bx": 3,
+      "by": 0,
+      "value": 200
+     },
+     {
+      "id": "r3",
+      "type": "resistor",
+      "ax": 3,
+      "ay": 0,
+      "bx": 4,
+      "by": 0,
+      "value": 300
+     },
+     {
+      "id": "wv",
+      "type": "wire",
+      "ax": 2,
+      "ay": 0,
+      "bx": 2,
+      "by": 1
+     },
+     {
+      "id": "r4",
+      "type": "resistor",
+      "ax": 2,
+      "ay": 1,
+      "bx": 4,
+      "by": 1,
+      "value": 200
+     },
+     {
+      "id": "wh",
+      "type": "wire",
+      "ax": 4,
+      "ay": 0,
+      "bx": 4,
+      "by": 1
+     },
+     {
+      "id": "w2",
+      "type": "wire",
+      "ax": 4,
+      "ay": 1,
+      "bx": 0,
+      "by": 1
+     },
+     {
+      "id": "w3",
+      "type": "wire",
+      "ax": 0,
+      "ay": 1,
+      "bx": 0,
+      "by": 0
+     },
+     {
+      "id": "g",
+      "type": "ground",
+      "ax": 0,
+      "ay": 0,
+      "bx": 0,
+      "by": 0
+     }
+    ]
+   },
+   "quiz": [
+    {
+     "q": "To simplify a network you first...",
+     "options": [
+      "Add all resistors",
+      "Replace parallel groups with equivalents",
+      "Remove the battery",
+      "Double everything"
+     ],
+     "answer": 1,
+     "explain": "Reduce parallel blocks, then add series."
+    },
+    {
+     "q": "A 200 Ω and 200 Ω parallel pair equals...",
+     "options": [
+      "400 Ω",
+      "100 Ω",
+      "200 Ω",
+      "50 Ω"
+     ],
+     "answer": 1,
+     "explain": "Equal parallel resistors halve: 100 Ω."
+    },
+    {
+     "q": "After reducing, series resistors are...",
+     "options": [
+      "Multiplied",
+      "Added",
+      "Divided",
+      "Ignored"
+     ],
+     "answer": 1,
+     "explain": "Series resistances sum."
+    }
+   ],
+   "gi": 15
+  },
+  {
+   "n": 6,
+   "id": "i6",
+   "level": "intermediate",
+   "title": "Fuses & circuit breakers",
+   "summary": "Protecting wires from too much current.",
+   "theory": [
+    {
+     "type": "p",
+     "text": "A fuse is a thin wire that *melts* and opens the circuit if current gets too high, preventing fires. A circuit breaker is a reusable switch that trips on overload."
+    },
+    {
+     "type": "p",
+     "text": "Both protect the *wiring*, not your devices. They sit in series with the load."
+    },
+    {
+     "type": "tip",
+     "text": "Conceptually, a fuse is a switch that opens by itself. Try a very low-resistance \"short\" in the sandbox to imagine the danger."
+    }
+   ],
+   "circuit": {
+    "parts": [
+     {
+      "id": "b",
+      "type": "battery",
+      "ax": 1,
+      "ay": 0,
+      "bx": 0,
+      "by": 0,
+      "value": 9
+     },
+     {
+      "id": "s",
+      "type": "switch",
+      "ax": 1,
+      "ay": 0,
+      "bx": 2,
+      "by": 0,
+      "state": "closed"
+     },
+     {
+      "id": "l",
+      "type": "lamp",
+      "ax": 2,
+      "ay": 0,
+      "bx": 3,
+      "by": 0,
+      "value": 100
+     },
+     {
+      "id": "w1",
+      "type": "wire",
+      "ax": 3,
+      "ay": 0,
+      "bx": 3,
+      "by": 1
+     },
+     {
+      "id": "w2",
+      "type": "wire",
+      "ax": 3,
+      "ay": 1,
+      "bx": 0,
+      "by": 1
+     },
+     {
+      "id": "w3",
+      "type": "wire",
+      "ax": 0,
+      "ay": 1,
+      "bx": 0,
+      "by": 0
+     },
+     {
+      "id": "g",
+      "type": "ground",
+      "ax": 0,
+      "ay": 0,
+      "bx": 0,
+      "by": 0
+     }
+    ]
+   },
+   "quiz": [
+    {
+     "q": "A fuse protects the...",
+     "options": [
+      "Device",
+      "Wiring",
+      "Battery chemistry",
+      "User’s eyes"
+     ],
+     "answer": 1,
+     "explain": "It stops overheating of wires."
+    },
+    {
+     "q": "A fuse \"blows\" by...",
+     "options": [
+      "Exploding",
+      "Melting open",
+      "Flipping",
+      "Charging"
+     ],
+     "answer": 1,
+     "explain": "Excess current heats the link until it opens."
+    },
+    {
+     "q": "A circuit breaker differs because it is...",
+     "options": [
+      "Cheaper",
+      "Reusable",
+      "Made of glass",
+      "Always on"
+     ],
+     "answer": 1,
+     "explain": "It can be reset after tripping."
+    }
+   ],
+   "gi": 16
+  },
+  {
+   "n": 7,
+   "id": "i7",
+   "level": "intermediate",
+   "title": "Capacitors",
+   "summary": "Components that store charge.",
+   "theory": [
+    {
+     "type": "p",
+     "text": "A capacitor stores energy in an electric field between two plates. In DC it charges once, then blocks further current (acts open). In AC it continuously charges and discharges."
+    },
+    {
+     "type": "eq",
+     "text": "Q = C × V      (charge = capacitance × voltage)"
+    },
+    {
+     "type": "def",
+     "term": "Farad (F)",
+     "text": "The unit of capacitance. Typical capacitors are microfarads (µF) or smaller."
+    },
+    {
+     "type": "tip",
+     "text": "In steady DC the capacitor holds the full supply voltage across its plates (check the voltmeter!) while steady current drops to zero. Switch to AC in the advanced lessons to see it pass alternating current."
+    }
+   ],
+   "circuit": {
+    "parts": [
+     {
+      "id": "vt1",
+      "type": "wire",
+      "ax": 2,
+      "ay": 1,
+      "bx": 2,
+      "by": 0
+     },
+     {
+      "id": "vm",
+      "type": "voltmeter",
+      "ax": 2,
+      "ay": 0,
+      "bx": 3,
+      "by": 0
+     },
+     {
+      "id": "vt2",
+      "type": "wire",
+      "ax": 3,
+      "ay": 0,
+      "bx": 3,
+      "by": 1
+     },
+     {
+      "id": "b",
+      "type": "battery",
+      "ax": 1,
+      "ay": 1,
+      "bx": 0,
+      "by": 1,
+      "value": 9
+     },
+     {
+      "id": "r",
+      "type": "resistor",
+      "ax": 1,
+      "ay": 1,
+      "bx": 2,
+      "by": 1,
+      "value": 1000
+     },
+     {
+      "id": "c",
+      "type": "capacitor",
+      "ax": 2,
+      "ay": 1,
+      "bx": 3,
+      "by": 1,
+      "value": 0.00001
+     },
+     {
+      "id": "w1",
+      "type": "wire",
+      "ax": 3,
+      "ay": 1,
+      "bx": 3,
+      "by": 2
+     },
+     {
+      "id": "w2",
+      "type": "wire",
+      "ax": 3,
+      "ay": 2,
+      "bx": 0,
+      "by": 2
+     },
+     {
+      "id": "w3",
+      "type": "wire",
+      "ax": 0,
+      "ay": 2,
+      "bx": 0,
+      "by": 1
+     },
+     {
+      "id": "g",
+      "type": "ground",
+      "ax": 0,
+      "ay": 1,
+      "bx": 0,
+      "by": 1
+     }
+    ]
+   },
+   "quiz": [
+    {
+     "q": "A capacitor stores energy in a(n)...",
+     "options": [
+      "Magnetic field",
+      "Electric field",
+      "Spring",
+      "Battery"
+     ],
+     "answer": 1,
+     "explain": "Between its plates, as separated charge."
+    },
+    {
+     "q": "In steady DC, a capacitor acts like a(n)...",
+     "options": [
+      "Short",
+      "Open circuit",
+      "Resistor",
+      "Battery"
+     ],
+     "answer": 1,
+     "explain": "Once charged, no more DC current flows."
+    },
+    {
+     "q": "Capacitance is measured in...",
+     "options": [
+      "Ohms",
+      "Farads",
+      "Volts",
+      "Amperes"
+     ],
+     "answer": 1,
+     "explain": "The farad (F)."
+    }
+   ],
+   "gi": 17
+  },
+  {
+   "n": 8,
+   "id": "i8",
+   "level": "intermediate",
+   "title": "Inductors",
+   "summary": "Coils that resist changes in current.",
+   "theory": [
+    {
+     "type": "p",
+     "text": "An inductor is a coil of wire. Current through it makes a magnetic field, and it *resists changes* in current — it opposes sudden starts and stops."
+    },
+    {
+     "type": "eq",
+     "text": "V = L × dI/dt"
+    },
+    {
+     "type": "def",
+     "term": "Henry (H)",
+     "text": "The unit of inductance. In DC steady state an inductor behaves like a short wire."
+    },
+    {
+     "type": "p",
+     "text": "Inductors are the magnetic cousins of capacitors; together they tune and filter AC circuits."
+    }
+   ],
+   "circuit": {
+    "parts": [
+     {
+      "id": "b",
+      "type": "battery",
+      "ax": 1,
+      "ay": 0,
+      "bx": 0,
+      "by": 0,
+      "value": 9
+     },
+     {
+      "id": "r",
+      "type": "resistor",
+      "ax": 1,
+      "ay": 0,
+      "bx": 2,
+      "by": 0,
+      "value": 100
+     },
+     {
+      "id": "l",
+      "type": "inductor",
+      "ax": 2,
+      "ay": 0,
+      "bx": 3,
+      "by": 0,
+      "value": 0.05
+     },
+     {
+      "id": "w1",
+      "type": "wire",
+      "ax": 3,
+      "ay": 0,
+      "bx": 3,
+      "by": 1
+     },
+     {
+      "id": "w2",
+      "type": "wire",
+      "ax": 3,
+      "ay": 1,
+      "bx": 0,
+      "by": 1
+     },
+     {
+      "id": "w3",
+      "type": "wire",
+      "ax": 0,
+      "ay": 1,
+      "bx": 0,
+      "by": 0
+     },
+     {
+      "id": "g",
+      "type": "ground",
+      "ax": 0,
+      "ay": 0,
+      "bx": 0,
+      "by": 0
+     }
+    ]
+   },
+   "quiz": [
+    {
+     "q": "An inductor stores energy in a...",
+     "options": [
+      "Electric field",
+      "Magnetic field",
+      "Heat",
+      "Light"
+     ],
+     "answer": 1,
+     "explain": "From the current’s magnetic field."
+    },
+    {
+     "q": "In DC steady state an inductor behaves like a...",
+     "options": [
+      "Short",
+      "Open",
+      "Capacitor",
+      "Resistor"
+     ],
+     "answer": 0,
+     "explain": "No changing current, so no induced voltage."
+    },
+    {
+     "q": "Inductance is measured in...",
+     "options": [
+      "Farads",
+      "Henries",
+      "Ohms",
+      "Volts"
+     ],
+     "answer": 1,
+     "explain": "The henry (H)."
+    }
+   ],
+   "gi": 18
+  },
+  {
+   "n": 9,
+   "id": "i9",
+   "level": "intermediate",
+   "title": "Magnetism & electromagnets",
+   "summary": "Electric current makes magnetism.",
+   "theory": [
+    {
+     "type": "p",
+     "text": "Whenever current flows, a magnetic field appears around the wire. Coil the wire and you get an *electromagnet* whose strength grows with current and number of turns."
+    },
+    {
+     "type": "p",
+     "text": "This is the principle behind motors, speakers, relays and transformers."
+    },
+    {
+     "type": "list",
+     "items": [
+      "Straight wire: circular field.",
+      "Coil (solenoid): strong uniform field inside.",
+      "More turns or more current = stronger magnet."
+     ]
+    },
+    {
+     "type": "tip",
+     "text": "This is why the inductor lesson matters: the coil’s field is exactly what stores its energy."
+    }
+   ],
+   "circuit": null,
+   "quiz": [
+    {
+     "q": "A magnetic field appears when...",
+     "options": [
+      "A wire is heated",
+      "Current flows",
+      "A battery is dead",
+      "A switch is open"
+     ],
+     "answer": 1,
+     "explain": "Moving charge creates magnetism."
+    },
+    {
+     "q": "An electromagnet’s strength grows with...",
+     "options": [
+      "Fewer turns",
+      "More turns and more current",
+      "Shorter wire only",
+      "Lower voltage only"
+     ],
+     "answer": 1,
+     "explain": "Both turns and current increase the field."
+    },
+    {
+     "q": "Coiling a wire into a solenoid makes the field...",
+     "options": [
+      "Disappear",
+      "Stronger and uniform inside",
+      "Reverse",
+      "Weaker"
+     ],
+     "answer": 1,
+     "explain": "The turns reinforce each other."
+    }
+   ],
+   "gi": 19
+  },
+  {
+   "n": 10,
+   "id": "i10",
+   "level": "intermediate",
+   "title": "Relays",
+   "summary": "Using a small current to switch a big one.",
+   "theory": [
+    {
+     "type": "p",
+     "text": "A relay is an electromagnet that, when energised, moves a contact to close a separate circuit. A tiny control current can thus switch a large load safely."
+    },
+    {
+     "type": "p",
+     "text": "Relays isolate the control side from the power side — common in cars, industrial controls and home automation."
+    },
+    {
+     "type": "tip",
+     "text": "Conceptually it is a switch whose handle is pulled by an electromagnet instead of your finger."
+    }
+   ],
+   "circuit": null,
+   "quiz": [
+    {
+     "q": "A relay uses an electromagnet to...",
+     "options": [
+      "Store charge",
+      "Move a contact and switch another circuit",
+      "Make light",
+      "Measure current"
+     ],
+     "answer": 1,
+     "explain": "It mechanically switches a separate load."
+    },
+    {
+     "q": "The main benefit of a relay is...",
+     "options": [
+      "Isolation and switching big loads with small signals",
+      "Free energy",
+      "Higher voltage",
+      "Less heat"
+     ],
+     "answer": 0,
+     "explain": "Control and power sides are separated."
+    },
+    {
+     "q": "The control side of a relay is the...",
+     "options": [
+      "Electromagnet coil",
+      "Output contact",
+      "Battery only",
+      "Ground"
+     ],
+     "answer": 0,
+     "explain": "Energising the coil actuates the contact."
+    }
+   ],
+   "gi": 20
+  },
+  {
+   "n": 11,
+   "id": "i11",
+   "level": "intermediate",
+   "title": "Diodes",
+   "summary": "One-way valves for current.",
+   "theory": [
+    {
+     "type": "p",
+     "text": "A diode conducts current in *one direction only*: from its anode to its cathode. Reverse the voltage and it blocks (ideally)."
+    },
+    {
+     "type": "p",
+     "text": "This makes diodes perfect for *rectification* — turning AC into pulsing DC — and for protecting circuits from reversed batteries."
+    },
+    {
+     "type": "tip",
+     "text": "In the sim, flip the battery. Forward, current flows; reversed, the diode blocks it and current drops to ~zero."
+    }
+   ],
+   "circuit": {
+    "parts": [
+     {
+      "id": "b",
+      "type": "battery",
+      "ax": 1,
+      "ay": 0,
+      "bx": 0,
+      "by": 0,
+      "value": 9
+     },
+     {
+      "id": "r",
+      "type": "resistor",
+      "ax": 1,
+      "ay": 0,
+      "bx": 2,
+      "by": 0,
+      "value": 100
+     },
+     {
+      "id": "d",
+      "type": "diode",
+      "ax": 2,
+      "ay": 0,
+      "bx": 3,
+      "by": 0
+     },
+     {
+      "id": "w1",
+      "type": "wire",
+      "ax": 3,
+      "ay": 0,
+      "bx": 3,
+      "by": 1
+     },
+     {
+      "id": "w2",
+      "type": "wire",
+      "ax": 3,
+      "ay": 1,
+      "bx": 0,
+      "by": 1
+     },
+     {
+      "id": "w3",
+      "type": "wire",
+      "ax": 0,
+      "ay": 1,
+      "bx": 0,
+      "by": 0
+     },
+     {
+      "id": "g",
+      "type": "ground",
+      "ax": 0,
+      "ay": 0,
+      "bx": 0,
+      "by": 0
+     }
+    ]
+   },
+   "quiz": [
+    {
+     "q": "A diode conducts from...",
+     "options": [
+      "Cathode to anode",
+      "Anode to cathode",
+      "Both ways",
+      "Neither"
+     ],
+     "answer": 1,
+     "explain": "Forward bias is anode -> cathode."
+    },
+    {
+     "q": "Reversed, an ideal diode...",
+     "options": [
+      "Conducts more",
+      "Blocks current",
+      "Explodes",
+      "Doubles voltage"
+     ],
+     "answer": 1,
+     "explain": "It acts as an open in reverse."
+    },
+    {
+     "q": "Diodes are used for...",
+     "options": [
+      "Rectification",
+      "Storing charge",
+      "Making sound",
+      "Cooling"
+     ],
+     "answer": 0,
+     "explain": "Converting AC toward DC."
+    }
+   ],
+   "gi": 21
+  },
+  {
+   "n": 12,
+   "id": "i12",
+   "level": "intermediate",
+   "title": "LEDs",
+   "summary": "Diodes that emit light.",
+   "theory": [
+    {
+     "type": "p",
+     "text": "A Light Emitting Diode is a diode that glows when forward biased. Like all diodes it is one-way, and it needs a *current-limiting resistor* or it burns out."
+    },
+    {
+     "type": "eq",
+     "text": "R_limit = (V_supply − V_led) / I_led"
+    },
+    {
+     "type": "tip",
+     "text": "In the sim the LED lights only when forward biased and the resistor keeps current sane. Reverse the battery and it stays dark."
+    }
+   ],
+   "circuit": {
+    "parts": [
+     {
+      "id": "b",
+      "type": "battery",
+      "ax": 1,
+      "ay": 0,
+      "bx": 0,
+      "by": 0,
+      "value": 5
+     },
+     {
+      "id": "r",
+      "type": "resistor",
+      "ax": 1,
+      "ay": 0,
+      "bx": 2,
+      "by": 0,
+      "value": 220
+     },
+     {
+      "id": "d",
+      "type": "led",
+      "ax": 2,
+      "ay": 0,
+      "bx": 3,
+      "by": 0
+     },
+     {
+      "id": "w1",
+      "type": "wire",
+      "ax": 3,
+      "ay": 0,
+      "bx": 3,
+      "by": 1
+     },
+     {
+      "id": "w2",
+      "type": "wire",
+      "ax": 3,
+      "ay": 1,
+      "bx": 0,
+      "by": 1
+     },
+     {
+      "id": "w3",
+      "type": "wire",
+      "ax": 0,
+      "ay": 1,
+      "bx": 0,
+      "by": 0
+     },
+     {
+      "id": "g",
+      "type": "ground",
+      "ax": 0,
+      "ay": 0,
+      "bx": 0,
+      "by": 0
+     }
+    ]
+   },
+   "quiz": [
+    {
+     "q": "An LED is a diode that...",
+     "options": [
+      "Stores energy",
+      "Emits light when forward biased",
+      "Blocks both ways",
+      "Amplifies"
+     ],
+     "answer": 1,
+     "explain": "Light Emitting Diode."
+    },
+    {
+     "q": "An LED needs a series resistor to...",
+     "options": [
+      "Make it brighter only",
+      "Limit current",
+      "Reverse the voltage",
+      "Store charge"
+     ],
+     "answer": 1,
+     "explain": "Without it the LED draws too much current."
+    },
+    {
+     "q": "Reverse the battery on an LED and it...",
+     "options": [
+      "Glows brighter",
+      "Stays off (blocks)",
+      "Changes colour",
+      "Melts"
+     ],
+     "answer": 1,
+     "explain": "Diodes block reverse current."
+    }
+   ],
+   "gi": 22
+  },
+  {
+   "n": 1,
+   "id": "a1",
+   "level": "advanced",
+   "title": "AC vs DC",
+   "summary": "Why the mains alternates.",
+   "theory": [
+    {
+     "type": "p",
+     "text": "*DC* (direct current) flows one way at a steady value — batteries. *AC* (alternating current) reverses direction periodically — wall outlets. AC is easy to transform to high voltage for long-distance transmission."
+    },
+    {
+     "type": "p",
+     "text": "The simulator now uses phasor (complex) math to find AC voltages and currents, and the oscilloscope shows the waveforms."
+    },
+    {
+     "type": "tip",
+     "text": "Switch the source below to AC and watch the electrons oscillate and the scope draw a sine wave."
+    }
+   ],
+   "circuit": {
+    "parts": [
+     {
+      "id": "a",
+      "type": "acsrc",
+      "ax": 1,
+      "ay": 0,
+      "bx": 0,
+      "by": 0,
+      "value": 10
+     },
+     {
+      "id": "r",
+      "type": "resistor",
+      "ax": 1,
+      "ay": 0,
+      "bx": 2,
+      "by": 0,
+      "value": 100
+     },
+     {
+      "id": "am",
+      "type": "ammeter",
+      "ax": 2,
+      "ay": 0,
+      "bx": 3,
+      "by": 0
+     },
+     {
+      "id": "w1",
+      "type": "wire",
+      "ax": 3,
+      "ay": 0,
+      "bx": 3,
+      "by": 1
+     },
+     {
+      "id": "w2",
+      "type": "wire",
+      "ax": 3,
+      "ay": 1,
+      "bx": 0,
+      "by": 1
+     },
+     {
+      "id": "w3",
+      "type": "wire",
+      "ax": 0,
+      "ay": 1,
+      "bx": 0,
+      "by": 0
+     },
+     {
+      "id": "g",
+      "type": "ground",
+      "ax": 0,
+      "ay": 0,
+      "bx": 0,
+      "by": 0
+     }
+    ]
+   },
+   "quiz": [
+    {
+     "q": "Wall outlets supply...",
+     "options": [
+      "DC",
+      "AC",
+      "Neither",
+      "Static"
+     ],
+     "answer": 1,
+     "explain": "Mains power alternates."
+    },
+    {
+     "q": "A battery supplies...",
+     "options": [
+      "AC",
+      "DC",
+      "Both",
+      "None"
+     ],
+     "answer": 1,
+     "explain": "Batteries are direct current."
+    },
+    {
+     "q": "AC is preferred for transmission because it can be...",
+     "options": [
+      "Stored easily",
+      "Transformed to high voltage",
+      "Made DC",
+      "Reversed"
+     ],
+     "answer": 1,
+     "explain": "Transformers step voltage up/down efficiently."
+    }
+   ],
+   "gi": 23
+  },
+  {
+   "n": 2,
+   "id": "a2",
+   "level": "advanced",
+   "title": "Sine waves & frequency",
+   "summary": "Describing alternating voltage.",
+   "theory": [
+    {
+     "type": "p",
+     "text": "AC voltage follows a sine wave: v(t) = V_peak × sin(2π f t). *Frequency* f is in hertz (Hz) — cycles per second. Mains is 50 or 60 Hz."
+    },
+    {
+     "type": "eq",
+     "text": "v(t) = V_peak · sin(2π f t + φ)"
+    },
+    {
+     "type": "def",
+     "term": "Period",
+     "text": "The time for one full cycle: T = 1 / f."
+    },
+    {
+     "type": "tip",
+     "text": "In the sim, raise the frequency slider and the scope compresses — more cycles fit on screen."
+    }
+   ],
+   "circuit": {
+    "parts": [
+     {
+      "id": "a",
+      "type": "acsrc",
+      "ax": 1,
+      "ay": 0,
+      "bx": 0,
+      "by": 0,
+      "value": 12
+     },
+     {
+      "id": "r",
+      "type": "resistor",
+      "ax": 1,
+      "ay": 0,
+      "bx": 2,
+      "by": 0,
+      "value": 220
+     },
+     {
+      "id": "w1",
+      "type": "wire",
+      "ax": 2,
+      "ay": 0,
+      "bx": 2,
+      "by": 1
+     },
+     {
+      "id": "w2",
+      "type": "wire",
+      "ax": 2,
+      "ay": 1,
+      "bx": 0,
+      "by": 1
+     },
+     {
+      "id": "w3",
+      "type": "wire",
+      "ax": 0,
+      "ay": 1,
+      "bx": 0,
+      "by": 0
+     },
+     {
+      "id": "g",
+      "type": "ground",
+      "ax": 0,
+      "ay": 0,
+      "bx": 0,
+      "by": 0
+     }
+    ]
+   },
+   "quiz": [
+    {
+     "q": "Frequency is measured in...",
+     "options": [
+      "Volts",
+      "Hertz",
+      "Ohms",
+      "Seconds"
+     ],
+     "answer": 1,
+     "explain": "Cycles per second = hertz."
+    },
+    {
+     "q": "A 50 Hz signal has a period of...",
+     "options": [
+      "50 s",
+      "0.02 s",
+      "1 s",
+      "2 s"
+     ],
+     "answer": 1,
+     "explain": "T = 1/50 = 0.02 s."
+    },
+    {
+     "q": "Higher frequency means...",
+     "options": [
+      "Fewer cycles per second",
+      "More cycles per second",
+      "DC",
+      "Lower voltage"
+     ],
+     "answer": 1,
+     "explain": "Hz counts cycles each second."
+    }
+   ],
+   "gi": 24
+  },
+  {
+   "n": 3,
+   "id": "a3",
+   "level": "advanced",
+   "title": "RMS values",
+   "summary": "The \"DC equivalent\" of AC.",
+   "theory": [
+    {
+     "type": "p",
+     "text": "Because AC swings positive and negative, its average is zero. *RMS* (root-mean-square) is the equivalent DC value that delivers the same power."
+    },
+    {
+     "type": "eq",
+     "text": "V_rms = V_peak / √2     (for a sine wave)"
+    },
+    {
+     "type": "p",
+     "text": "Mains \"230 V\" or \"120 V\" are RMS values. The actual peak is √2 times higher."
+    },
+    {
+     "type": "tip",
+     "text": "The sim’s AC readings are RMS, just like a real multimeter."
+    }
+   ],
+   "circuit": {
+    "parts": [
+     {
+      "id": "vt1",
+      "type": "wire",
+      "ax": 1,
+      "ay": 1,
+      "bx": 1,
+      "by": 0
+     },
+     {
+      "id": "vm",
+      "type": "voltmeter",
+      "ax": 1,
+      "ay": 0,
+      "bx": 2,
+      "by": 0
+     },
+     {
+      "id": "vt2",
+      "type": "wire",
+      "ax": 2,
+      "ay": 0,
+      "bx": 2,
+      "by": 1
+     },
+     {
+      "id": "a",
+      "type": "acsrc",
+      "ax": 1,
+      "ay": 1,
+      "bx": 0,
+      "by": 1,
+      "value": 10
+     },
+     {
+      "id": "r",
+      "type": "resistor",
+      "ax": 1,
+      "ay": 1,
+      "bx": 2,
+      "by": 1,
+      "value": 100
+     },
+     {
+      "id": "am",
+      "type": "ammeter",
+      "ax": 2,
+      "ay": 1,
+      "bx": 3,
+      "by": 1
+     },
+     {
+      "id": "w1",
+      "type": "wire",
+      "ax": 3,
+      "ay": 1,
+      "bx": 3,
+      "by": 2
+     },
+     {
+      "id": "w2",
+      "type": "wire",
+      "ax": 3,
+      "ay": 2,
+      "bx": 0,
+      "by": 2
+     },
+     {
+      "id": "w3",
+      "type": "wire",
+      "ax": 0,
+      "ay": 2,
+      "bx": 0,
+      "by": 1
+     },
+     {
+      "id": "g",
+      "type": "ground",
+      "ax": 0,
+      "ay": 1,
+      "bx": 0,
+      "by": 1
+     }
+    ]
+   },
+   "quiz": [
+    {
+     "q": "RMS is the AC value equal in power to...",
+     "options": [
+      "Peak DC",
+      "A DC of the same heating effect",
+      "Zero",
+      "Double the peak"
+     ],
+     "answer": 1,
+     "explain": "RMS matches DC heating power."
+    },
+    {
+     "q": "For a sine, V_rms = V_peak /",
+     "options": [
+      "2",
+      "√2",
+      "π",
+      "½"
+     ],
+     "answer": 1,
+     "explain": "V_rms = V_peak/√2 ≈ 0.707 V_peak."
+    },
+    {
+     "q": "Mains \"230 V\" is a(n) ... value.",
+     "options": [
+      "Peak",
+      "RMS",
+      "Instantaneous",
+      "DC"
+     ],
+     "answer": 1,
+     "explain": "Listed voltages are RMS."
+    }
+   ],
+   "gi": 25
+  },
+  {
+   "n": 4,
+   "id": "a4",
+   "level": "advanced",
+   "title": "Capacitive reactance",
+   "summary": "How capacitors oppose AC.",
+   "theory": [
+    {
+     "type": "p",
+     "text": "A capacitor’s opposition to AC is *capacitive reactance* Xc. It falls as frequency rises — capacitors pass high frequencies and block low ones."
+    },
+    {
+     "type": "eq",
+     "text": "Xc = 1 / (2π f C)"
+    },
+    {
+     "type": "p",
+     "text": "In an RC circuit the current *leads* the voltage. The scope shows the current wave peaking before the voltage wave."
+    },
+    {
+     "type": "tip",
+     "text": "In the sim, raise frequency and the capacitor current grows as Xc shrinks."
+    }
+   ],
+   "circuit": {
+    "parts": [
+     {
+      "id": "a",
+      "type": "acsrc",
+      "ax": 1,
+      "ay": 0,
+      "bx": 0,
+      "by": 0,
+      "value": 10
+     },
+     {
+      "id": "r",
+      "type": "resistor",
+      "ax": 1,
+      "ay": 0,
+      "bx": 2,
+      "by": 0,
+      "value": 100
+     },
+     {
+      "id": "c",
+      "type": "capacitor",
+      "ax": 2,
+      "ay": 0,
+      "bx": 3,
+      "by": 0,
+      "value": 0.00001
+     },
+     {
+      "id": "am",
+      "type": "ammeter",
+      "ax": 3,
+      "ay": 0,
+      "bx": 4,
+      "by": 0
+     },
+     {
+      "id": "w1",
+      "type": "wire",
+      "ax": 4,
+      "ay": 0,
+      "bx": 4,
+      "by": 1
+     },
+     {
+      "id": "w2",
+      "type": "wire",
+      "ax": 4,
+      "ay": 1,
+      "bx": 0,
+      "by": 1
+     },
+     {
+      "id": "w3",
+      "type": "wire",
+      "ax": 0,
+      "ay": 1,
+      "bx": 0,
+      "by": 0
+     },
+     {
+      "id": "g",
+      "type": "ground",
+      "ax": 0,
+      "ay": 0,
+      "bx": 0,
+      "by": 0
+     }
+    ]
+   },
+   "quiz": [
+    {
+     "q": "Capacitive reactance Xc =",
+     "options": [
+      "2π f C",
+      "1/(2π f C)",
+      "1/(2π f L)",
+      "R × C"
+     ],
+     "answer": 1,
+     "explain": "Xc = 1/(2π f C)."
+    },
+    {
+     "q": "As frequency rises, Xc...",
+     "options": [
+      "Rises",
+      "Falls",
+      "Stays fixed",
+      "Doubles"
+     ],
+     "answer": 1,
+     "explain": "More cycles charge/discharge the cap faster."
+    },
+    {
+     "q": "In an RC circuit, current ... voltage.",
+     "options": [
+      "Lags",
+      "Leads",
+      "Equals",
+      "Ignores"
+     ],
+     "answer": 1,
+     "explain": "Capacitive current leads voltage."
+    }
+   ],
+   "gi": 26
+  },
+  {
+   "n": 5,
+   "id": "a5",
+   "level": "advanced",
+   "title": "Inductive reactance",
+   "summary": "How inductors oppose AC.",
+   "theory": [
+    {
+     "type": "p",
+     "text": "An inductor’s opposition to AC is *inductive reactance* XL. It grows with frequency — inductors block high frequencies and pass low ones."
+    },
+    {
+     "type": "eq",
+     "text": "XL = 2π f L"
+    },
+    {
+     "type": "p",
+     "text": "In an RL circuit the current *lags* the voltage — the opposite phase to a capacitor."
+    },
+    {
+     "type": "tip",
+     "text": "In the sim, raise frequency and the inductor current drops as XL grows."
+    }
+   ],
+   "circuit": {
+    "parts": [
+     {
+      "id": "a",
+      "type": "acsrc",
+      "ax": 1,
+      "ay": 0,
+      "bx": 0,
+      "by": 0,
+      "value": 10
+     },
+     {
+      "id": "r",
+      "type": "resistor",
+      "ax": 1,
+      "ay": 0,
+      "bx": 2,
+      "by": 0,
+      "value": 47
+     },
+     {
+      "id": "l",
+      "type": "inductor",
+      "ax": 2,
+      "ay": 0,
+      "bx": 3,
+      "by": 0,
+      "value": 0.1
+     },
+     {
+      "id": "am",
+      "type": "ammeter",
+      "ax": 3,
+      "ay": 0,
+      "bx": 4,
+      "by": 0
+     },
+     {
+      "id": "w1",
+      "type": "wire",
+      "ax": 4,
+      "ay": 0,
+      "bx": 4,
+      "by": 1
+     },
+     {
+      "id": "w2",
+      "type": "wire",
+      "ax": 4,
+      "ay": 1,
+      "bx": 0,
+      "by": 1
+     },
+     {
+      "id": "w3",
+      "type": "wire",
+      "ax": 0,
+      "ay": 1,
+      "bx": 0,
+      "by": 0
+     },
+     {
+      "id": "g",
+      "type": "ground",
+      "ax": 0,
+      "ay": 0,
+      "bx": 0,
+      "by": 0
+     }
+    ]
+   },
+   "quiz": [
+    {
+     "q": "Inductive reactance XL =",
+     "options": [
+      "1/(2π f L)",
+      "2π f L",
+      "1/(2π f C)",
+      "R / L"
+     ],
+     "answer": 1,
+     "explain": "XL = 2π f L."
+    },
+    {
+     "q": "As frequency rises, XL...",
+     "options": [
+      "Falls",
+      "Rises",
+      "Vanishes",
+      "Stays fixed"
+     ],
+     "answer": 1,
+     "explain": "Inductors resist fast changes."
+    },
+    {
+     "q": "In an RL circuit, current ... voltage.",
+     "options": [
+      "Leads",
+      "Lags",
+      "Equals",
+      "Cancels"
+     ],
+     "answer": 1,
+     "explain": "Inductive current lags voltage."
+    }
+   ],
+   "gi": 27
+  },
+  {
+   "n": 6,
+   "id": "a6",
+   "level": "advanced",
+   "title": "Impedance & phasors",
+   "summary": "AC resistance is complex.",
+   "theory": [
+    {
+     "type": "p",
+     "text": "In AC, resistance and reactance combine into *impedance* Z, a complex number. The phase angle tells you how much current leads or lags voltage."
+    },
+    {
+     "type": "eq",
+     "text": "Z = R + jX      |Z| = √(R² + X²)"
+    },
+    {
+     "type": "p",
+     "text": "Phasors are arrows representing magnitude and phase; the simulator solves the whole network as complex numbers at once."
+    },
+    {
+     "type": "tip",
+     "text": "The RLC sim below shows both reactances fighting: near resonance their effects cancel and current peaks."
+    }
+   ],
+   "circuit": {
+    "parts": [
+     {
+      "id": "a",
+      "type": "acsrc",
+      "ax": 1,
+      "ay": 0,
+      "bx": 0,
+      "by": 0,
+      "value": 10
+     },
+     {
+      "id": "r",
+      "type": "resistor",
+      "ax": 1,
+      "ay": 0,
+      "bx": 2,
+      "by": 0,
+      "value": 30
+     },
+     {
+      "id": "l",
+      "type": "inductor",
+      "ax": 2,
+      "ay": 0,
+      "bx": 3,
+      "by": 0,
+      "value": 0.05
+     },
+     {
+      "id": "c",
+      "type": "capacitor",
+      "ax": 3,
+      "ay": 0,
+      "bx": 4,
+      "by": 0,
+      "value": 0.00001
+     },
+     {
+      "id": "am",
+      "type": "ammeter",
+      "ax": 4,
+      "ay": 0,
+      "bx": 5,
+      "by": 0
+     },
+     {
+      "id": "w1",
+      "type": "wire",
+      "ax": 5,
+      "ay": 0,
+      "bx": 5,
+      "by": 1
+     },
+     {
+      "id": "w2",
+      "type": "wire",
+      "ax": 5,
+      "ay": 1,
+      "bx": 0,
+      "by": 1
+     },
+     {
+      "id": "w3",
+      "type": "wire",
+      "ax": 0,
+      "ay": 1,
+      "bx": 0,
+      "by": 0
+     },
+     {
+      "id": "g",
+      "type": "ground",
+      "ax": 0,
+      "ay": 0,
+      "bx": 0,
+      "by": 0
+     }
+    ]
+   },
+   "quiz": [
+    {
+     "q": "Impedance Z =",
+     "options": [
+      "R − X",
+      "R + jX",
+      "R / X",
+      "R × X"
+     ],
+     "answer": 1,
+     "explain": "Z combines resistance and reactance as a complex number."
+    },
+    {
+     "q": "|Z| =",
+     "options": [
+      "R + X",
+      "√(R²+X²)",
+      "R×X",
+      "R−X"
+     ],
+     "answer": 1,
+     "explain": "Magnitude is the Pythagorean sum."
+    },
+    {
+     "q": "A purely resistive load has phase angle...",
+     "options": [
+      "90°",
+      "0°",
+      "45°",
+      "180°"
+     ],
+     "answer": 1,
+     "explain": "Current and voltage are in phase."
+    }
+   ],
+   "gi": 28
+  },
+  {
+   "n": 7,
+   "id": "a7",
+   "level": "advanced",
+   "title": "Transformers",
+   "summary": "Changing voltage with magnetism.",
+   "theory": [
+    {
+     "type": "p",
+     "text": "A transformer has two coils sharing a magnetic core. An AC input in the primary induces a proportional AC output in the secondary. The ratio of turns sets the voltage ratio."
+    },
+    {
+     "type": "eq",
+     "text": "V_secondary / V_primary = N_secondary / N_primary"
+    },
+    {
+     "type": "p",
+     "text": "Step-up raises voltage (lowers current); step-down does the reverse. This is why the grid transmits at high voltage."
+    },
+    {
+     "type": "tip",
+     "text": "Transformers only work with AC — they rely on a *changing* magnetic field."
+    }
+   ],
+   "circuit": null,
+   "quiz": [
+    {
+     "q": "A transformer changes...",
+     "options": [
+      "DC to AC",
+      "AC voltage level",
+      "Resistance",
+      "Frequency"
+     ],
+     "answer": 1,
+     "explain": "By the turns ratio, for AC only."
+    },
+    {
+     "q": "If secondary turns double the primary, voltage...",
+     "options": [
+      "Halves",
+      "Doubles",
+      "Stays same",
+      "Vanishes"
+     ],
+     "answer": 1,
+     "explain": "V_s/V_p = N_s/N_p."
+    },
+    {
+     "q": "Transformers require...",
+     "options": [
+      "DC",
+      "AC (changing field)",
+      "No core",
+      "A battery"
+     ],
+     "answer": 1,
+     "explain": "A steady field induces no voltage."
+    }
+   ],
+   "gi": 29
+  },
+  {
+   "n": 8,
+   "id": "a8",
+   "level": "advanced",
+   "title": "Three-phase power",
+   "summary": "How industry moves huge power.",
+   "theory": [
+    {
+     "type": "p",
+     "text": "Three-phase power uses three AC waveforms, each offset by 120°. It delivers constant power and runs large motors efficiently with fewer wires."
+    },
+    {
+     "type": "p",
+     "text": "Homes usually get one phase; factories use all three. The line-to-line voltage is √3 times the phase voltage."
+    },
+    {
+     "type": "eq",
+     "text": "V_line = √3 × V_phase"
+    },
+    {
+     "type": "tip",
+     "text": "Think of three scope traces evenly spaced — that is three-phase."
+    }
+   ],
+   "circuit": null,
+   "quiz": [
+    {
+     "q": "Three-phase uses how many offset waveforms?",
+     "options": [
+      "One",
+      "Two",
+      "Three (120° apart)",
+      "Six"
+     ],
+     "answer": 2,
+     "explain": "Three sine waves, 120° shifted."
+    },
+    {
+     "q": "V_line relates to V_phase by...",
+     "options": [
+      "× 2",
+      "× √3",
+      "÷ 3",
+      "No relation"
+     ],
+     "answer": 1,
+     "explain": "V_line = √3 × V_phase."
+    },
+    {
+     "q": "A key advantage of three-phase is...",
+     "options": [
+      "Constant power delivery",
+      "Lower frequency",
+      "No wires",
+      "DC only"
+     ],
+     "answer": 0,
+     "explain": "Power never drops to zero."
+    }
+   ],
+   "gi": 30
+  },
+  {
+   "n": 9,
+   "id": "a9",
+   "level": "advanced",
+   "title": "Electric motors",
+   "summary": "Turning electricity into rotation.",
+   "theory": [
+    {
+     "type": "p",
+     "text": "A motor uses the force between a current-carrying coil and a magnetic field (Lorentz force) to produce torque. Commutators or electronics keep the rotor turning."
+    },
+    {
+     "type": "eq",
+     "text": "F = B × I × L   (force on a wire in a field)"
+    },
+    {
+     "type": "p",
+     "text": "DC motors use brushes and a commutator; AC motors often use rotating magnetic fields. Generators do the reverse — motion makes electricity."
+    },
+    {
+     "type": "tip",
+     "text": "Every motor is also, briefly, a generator: it fights the supply with a back-EMF as it spins faster."
+    }
+   ],
+   "circuit": null,
+   "quiz": [
+    {
+     "q": "A motor produces rotation from...",
+     "options": [
+      "A battery’s weight",
+      "Force on current in a magnetic field",
+      "Heat",
+      "Light"
+     ],
+     "answer": 1,
+     "explain": "Lorentz force on the coil."
+    },
+    {
+     "q": "A generator does the reverse: it makes...",
+     "options": [
+      "Light from motion",
+      "Electricity from motion",
+      "Magnets from wire",
+      "Heat from cold"
+     ],
+     "answer": 1,
+     "explain": "Motion induces voltage."
+    },
+    {
+     "q": "Back-EMF in a spinning motor...",
+     "options": [
+      "Helps the supply",
+      "Opposes the supply",
+      "Is zero",
+      "Doubles voltage"
+     ],
+     "answer": 1,
+     "explain": "It limits current as speed rises."
+    }
+   ],
+   "gi": 31
+  },
+  {
+   "n": 10,
+   "id": "a10",
+   "level": "advanced",
+   "title": "Transistors (BJT)",
+   "summary": "The switch and amplifier behind all chips.",
+   "theory": [
+    {
+     "type": "p",
+     "text": "A bipolar transistor has three terminals: base, collector, emitter. A small base current *controls* a larger collector current — it amplifies and switches."
+    },
+    {
+     "type": "eq",
+     "text": "I_c ≈ β × I_b   (current gain β)"
+    },
+    {
+     "type": "p",
+     "text": "Used as a switch it turns a motor or LED on/off from a tiny signal; used as an amplifier it boosts audio and sensor signals."
+    },
+    {
+     "type": "tip",
+     "text": "This is why diodes mattered: the transistor is built from layered semiconductor junctions."
+    }
+   ],
+   "circuit": null,
+   "quiz": [
+    {
+     "q": "A transistor’s three terminals are...",
+     "options": [
+      "+, −, ground",
+      "Base, Collector, Emitter",
+      "Anode, Cathode, Gate",
+      "Line, Load, Earth"
+     ],
+     "answer": 1,
+     "explain": "B, C, E."
+    },
+    {
+     "q": "A small base current controls a larger...",
+     "options": [
+      "Emitter current",
+      "Collector current",
+      "Magnetic field only",
+      "Nothing"
+     ],
+     "answer": 1,
+     "explain": "That is the amplifying action."
+    },
+    {
+     "q": "As a switch, a transistor can turn a load on from a...",
+     "options": [
+      "Large battery",
+      "Tiny control signal",
+      "Magnet",
+      "Capacitor"
+     ],
+     "answer": 1,
+     "explain": "Low-power signal drives a high-power load."
+    }
+   ],
+   "gi": 32
+  },
+  {
+   "n": 11,
+   "id": "a11",
+   "level": "advanced",
+   "title": "Operational amplifiers",
+   "summary": "The universal analog building block.",
+   "theory": [
+    {
+     "type": "p",
+     "text": "An op-amp is a high-gain differential amplifier. With a few resistors in feedback it becomes an inverter, follower, summer or filter."
+    },
+    {
+     "type": "eq",
+     "text": "V_out = A × (V+ − V−)   (then feedback sets the gain)"
+    },
+    {
+     "type": "p",
+     "text": "The golden rules: with negative feedback, the op-amp drives its two inputs to (nearly) the same voltage and draws no input current."
+    },
+    {
+     "type": "tip",
+     "text": "Op-amps are the workhorses of sensors, audio and control systems."
+    }
+   ],
+   "circuit": null,
+   "quiz": [
+    {
+     "q": "An op-amp amplifies the difference between its...",
+     "options": [
+      "Two inputs",
+      "Supply and ground",
+      "Output and input",
+      "Case and pin"
+     ],
+     "answer": 0,
+     "explain": "V_out = A(V+ − V−)."
+    },
+    {
+     "q": "Negative feedback makes the inputs...",
+     "options": [
+      "Very different",
+      "Nearly equal",
+      "Shorted to ground",
+      "Reversed"
+     ],
+     "answer": 1,
+     "explain": "The golden rule with feedback."
+    },
+    {
+     "q": "With feedback, an op-amp can become a...",
+     "options": [
+      "Inverter or filter",
+      "Battery",
+      "Transformer",
+      "Fuse"
+     ],
+     "answer": 0,
+     "explain": "Configured by external resistors."
+    }
+   ],
+   "gi": 33
+  },
+  {
+   "n": 12,
+   "id": "a12",
+   "level": "advanced",
+   "title": "Power factor",
+   "summary": "Using AC power efficiently.",
+   "theory": [
+    {
+     "type": "p",
+     "text": "In AC, not all current does useful work. *Power factor* = real power / apparent power. Reactive loads (motors, inductors) shift current out of phase, wasting capacity."
+    },
+    {
+     "type": "eq",
+     "text": "PF = cos(φ)      P_real = V_rms × I_rms × cos(φ)"
+    },
+    {
+     "type": "p",
+     "text": "Capacitors are added to \"correct\" power factor, bringing current back in phase and freeing up the grid."
+    },
+    {
+     "type": "tip",
+     "text": "The RLC sim earlier showed phase shift in action — power factor is its practical consequence."
+    }
+   ],
+   "circuit": {
+    "parts": [
+     {
+      "id": "a",
+      "type": "acsrc",
+      "ax": 1,
+      "ay": 0,
+      "bx": 0,
+      "by": 0,
+      "value": 12
+     },
+     {
+      "id": "r",
+      "type": "resistor",
+      "ax": 1,
+      "ay": 0,
+      "bx": 2,
+      "by": 0,
+      "value": 47
+     },
+     {
+      "id": "l",
+      "type": "inductor",
+      "ax": 2,
+      "ay": 0,
+      "bx": 3,
+      "by": 0,
+      "value": 0.08
+     },
+     {
+      "id": "c",
+      "type": "capacitor",
+      "ax": 3,
+      "ay": 0,
+      "bx": 4,
+      "by": 0,
+      "value": 0.00001
+     },
+     {
+      "id": "am",
+      "type": "ammeter",
+      "ax": 4,
+      "ay": 0,
+      "bx": 5,
+      "by": 0
+     },
+     {
+      "id": "w1",
+      "type": "wire",
+      "ax": 5,
+      "ay": 0,
+      "bx": 5,
+      "by": 1
+     },
+     {
+      "id": "w2",
+      "type": "wire",
+      "ax": 5,
+      "ay": 1,
+      "bx": 0,
+      "by": 1
+     },
+     {
+      "id": "w3",
+      "type": "wire",
+      "ax": 0,
+      "ay": 1,
+      "bx": 0,
+      "by": 0
+     },
+     {
+      "id": "g",
+      "type": "ground",
+      "ax": 0,
+      "ay": 0,
+      "bx": 0,
+      "by": 0
+     }
+    ]
+   },
+   "quiz": [
+    {
+     "q": "Power factor =",
+     "options": [
+      "V / I",
+      "cos(φ)",
+      "R / X",
+      "P × Q"
+     ],
+     "answer": 1,
+     "explain": "PF = cos(phase angle)."
+    },
+    {
+     "q": "A purely inductive load has power factor...",
+     "options": [
+      "1",
+      "0 (current 90° lag)",
+      "−1",
+      "0.5"
+     ],
+     "answer": 1,
+     "explain": "All current is reactive."
+    },
+    {
+     "q": "Adding capacitors can...",
+     "options": [
+      "Worsen PF",
+      "Correct (improve) PF",
+      "Raise frequency",
+      "Lower voltage"
+     ],
+     "answer": 1,
+     "explain": "They cancel lagging inductive current."
+    }
+   ],
+   "gi": 34
+  }
+ ]
+}

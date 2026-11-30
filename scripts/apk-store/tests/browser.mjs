@@ -25,9 +25,9 @@ await context.route(`${repo}/releases/download/**`, route => route.fulfill({ sta
 const base = process.env.SITE_URL || 'http://127.0.0.1:4173';
 try {
   await page.goto(`${base}/APK-Maker/downloads/`);
-  await page.waitForFunction(() => document.querySelectorAll('#app-grid a[data-download]').length === 10);
+  await page.waitForFunction(() => document.querySelectorAll('#app-grid a[data-download]').length === 11);
   assert.match(await page.title(), /APK-Maker/);
-  assert.equal(await page.locator('.app-card').count(), 10);
+  assert.equal(await page.locator('.app-card').count(), 11);
   await page.locator('#filters [data-category="music"]').click();
   assert.equal(await page.locator('.app-card').count(), 4);
   await page.locator('#search').fill('piano');

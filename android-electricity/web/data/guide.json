@@ -1,0 +1,214 @@
+{
+ "title": "ElecSim Reference Handbook",
+ "chapters": [
+  {
+   "title": "1. Foundations",
+   "body": [
+    {
+     "h": "Charge & current"
+    },
+    {
+     "p": "Electric charge (coulombs) is carried by electrons in wires. Current I (amperes) is charge per second: I = Q/t."
+    },
+    {
+     "h": "Voltage"
+    },
+    {
+     "p": "Voltage V (volts) is electric potential difference — the push that drives current. Measured across two points."
+    },
+    {
+     "eq": "V = W / Q"
+    },
+    {
+     "h": "Resistance & Ohm’s Law"
+    },
+    {
+     "p": "Resistance R (ohms) opposes current. Ohm’s Law: V = I × R."
+    },
+    {
+     "eq": "I = V / R     R = V / I"
+    },
+    {
+     "bullets": [
+      "Conductors: copper, aluminium. Insulators: plastic, glass, air.",
+      "A closed loop is required for current."
+     ]
+    }
+   ]
+  },
+  {
+   "title": "2. Power & energy",
+   "body": [
+    {
+     "h": "Power"
+    },
+    {
+     "p": "Power P (watts) is the rate of energy use. P = V × I = I²R = V²/R."
+    },
+    {
+     "h": "Energy & bills"
+    },
+    {
+     "p": "Energy = Power × time. Utility metering uses kilowatt-hours: 1 kWh = 1 kW for 1 hour."
+    },
+    {
+     "eq": "E(kWh) = P(kW) × t(h)"
+    }
+   ]
+  },
+  {
+   "title": "3. Circuit laws",
+   "body": [
+    {
+     "h": "Kirchhoff’s Current Law (KCL)"
+    },
+    {
+     "p": "At any node, current in equals current out (charge is conserved)."
+    },
+    {
+     "eq": "Σ I_in = Σ I_out"
+    },
+    {
+     "h": "Kirchhoff’s Voltage Law (KVL)"
+    },
+    {
+     "p": "Around any loop, voltage rises equal voltage drops; the sum is zero."
+    },
+    {
+     "eq": "Σ V = 0  (around a loop)"
+    },
+    {
+     "h": "Series vs parallel"
+    },
+    {
+     "bullets": [
+      "Series: same current, R_total = R1+R2+…",
+      "Parallel: same voltage, 1/R_total = 1/R1 + 1/R2 + …"
+     ]
+    }
+   ]
+  },
+  {
+   "title": "4. Passive components",
+   "body": [
+    {
+     "h": "Resistors"
+    },
+    {
+     "p": "Set current; divide voltages; limit LED current."
+    },
+    {
+     "h": "Capacitors"
+    },
+    {
+     "p": "Store energy in an electric field, Q = C·V. Block DC, pass AC. Xc = 1/(2π f C)."
+    },
+    {
+     "h": "Inductors"
+    },
+    {
+     "p": "Store energy in a magnetic field. Short in DC steady state. XL = 2π f L."
+    },
+    {
+     "h": "Diodes & LEDs"
+    },
+    {
+     "p": "Conduct one way (anode -> cathode). LEDs emit light and need a current-limiting resistor."
+    }
+   ]
+  },
+  {
+   "title": "5. AC theory",
+   "body": [
+    {
+     "h": "Sine waves"
+    },
+    {
+     "p": "v(t) = V_peak·sin(2π f t + φ). Frequency f in Hz; period T = 1/f."
+    },
+    {
+     "h": "RMS"
+    },
+    {
+     "p": "RMS is the DC-equivalent heating value: V_rms = V_peak/√2 for a sine."
+    },
+    {
+     "h": "Impedance & phasors"
+    },
+    {
+     "p": "Z = R + jX, |Z| = √(R²+X²). Reactance shifts current phase vs voltage."
+    },
+    {
+     "bullets": [
+      "RC: current leads voltage.",
+      "RL: current lags voltage.",
+      "RLC near resonance: reactances cancel, current peaks."
+     ]
+    }
+   ]
+  },
+  {
+   "title": "6. Machines & electronics",
+   "body": [
+    {
+     "h": "Transformers"
+    },
+    {
+     "p": "AC only. V_s/V_p = N_s/N_p. Step up/down by turns ratio."
+    },
+    {
+     "h": "Three-phase"
+    },
+    {
+     "p": "Three 120°-offset sines; V_line = √3·V_phase; constant power."
+    },
+    {
+     "h": "Motors & generators"
+    },
+    {
+     "p": "Force F = B·I·L turns current into torque; generators reverse it. Back-EMF limits motor current."
+    },
+    {
+     "h": "Transistors"
+    },
+    {
+     "p": "BJT: base current controls collector current (I_c ≈ β·I_b). Switch and amplify."
+    },
+    {
+     "h": "Op-amps"
+    },
+    {
+     "p": "High-gain diff amp; with feedback becomes inverter/filter/etc. PF = cos(φ)."
+    }
+   ]
+  },
+  {
+   "title": "7. Safety & practice",
+   "body": [
+    {
+     "h": "Protection"
+    },
+    {
+     "p": "Fuses and breakers protect wiring from overload by opening the circuit."
+    },
+    {
+     "h": "Power factor"
+    },
+    {
+     "p": "cos(φ) = real/apparent power. Capacitors correct lagging loads."
+    },
+    {
+     "h": "Good habits"
+    },
+    {
+     "bullets": [
+      "Never short a battery.",
+      "Use the right current-limiting resistor for LEDs.",
+      "Measure voltage in parallel, current in series.",
+      "Respect mains voltage — it is dangerous."
+     ]
+    }
+   ]
+  }
+ ]
+}

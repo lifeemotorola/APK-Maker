@@ -7,6 +7,7 @@ const drawings = {
   book: '<path d="M12 6c-3-3-6-3-10-2v15c4-1 7-1 10 2 3-3 6-3 10-2V4c-4-1-7-1-10 2Zm0 0v15"/>',
   camera: '<rect x="2" y="6" width="20" height="15" rx="3"/><path d="m7 6 2-3h6l2 3"/><circle cx="12" cy="13" r="4"/>',
   code: '<path d="m7 6-6 6 6 6m10-12 6 6-6 6M14 3l-4 18"/>',
+  bolt: '<path d="M13 2 4 14h6l-1 8 9-12h-6z"/>',
   feather: '<path d="M20 3C9 0 3 10 7 17c7 4 17-2 13-14ZM3 22 16 9m-9 8h7m-2-5V7"/>',
   wave: '<path d="M2 12h3l3-8 5 16 3-12 3 4h3"/>',
   headphones: '<path d="M3 14v-3a9 9 0 0 1 18 0v3"/><rect x="2" y="11" width="5" height="10" rx="2"/><rect x="17" y="11" width="5" height="10" rx="2"/>',
