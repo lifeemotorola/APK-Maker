@@ -55,6 +55,7 @@ cp "$WEB/index.html" "$WEB/styles.css" "$WEB/icons.js" "$WEB/engine.js" "$WEB/ap
 
 node "$WEB/gen_course.js" "$WWW/data"
 node "$WEB/test_course.js" "$WWW/data"
+node "$WEB/test_ui.cjs" "$WWW/data"
 
 find "$WWW" -name '.DS_Store' -delete 2>/dev/null || true
 
