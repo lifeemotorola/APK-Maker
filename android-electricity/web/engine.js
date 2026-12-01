@@ -100,6 +100,8 @@
       case 'wire': return { kind: 'g', g: 1e6 };            // ~0 ohm
       case 'switch': return (p.state === 'closed')
           ? { kind: 'g', g: 1e6 } : { kind: 'g', g: 1e-9 };  // open ~1e9 ohm
+      case 'breaker': return (p.state !== 'open')
+          ? { kind: 'g', g: 1e5 } : { kind: 'g', g: 1e-9 };  // closed MCB contact ~10 mOhm
       case 'resistor': return { kind: 'g', g: 1 / Math.max(num(p.value, 1000), 1e-6) };
       case 'lamp': {
         var r = Math.max(num(p.value, 100), 1e-6);
@@ -125,6 +127,8 @@
       case 'wire': return { kind: 'y', y: C(1e6, 0) };
       case 'switch': return (p.state === 'closed')
           ? { kind: 'y', y: C(1e6, 0) } : { kind: 'y', y: C(1e-9, 0) };
+      case 'breaker': return (p.state !== 'open')
+          ? { kind: 'y', y: C(1e5, 0) } : { kind: 'y', y: C(1e-9, 0) };
       case 'resistor': return { kind: 'y', y: C(1 / Math.max(num(p.value, 1000), 1e-6), 0) };
       case 'lamp': return { kind: 'y', y: C(1 / Math.max(num(p.value, 100), 1e-6), 0) };
       case 'voltmeter': return { kind: 'y', y: C(1e-9, 0) };
@@ -195,7 +199,33 @@
   }
 
   /* ----------------------------- DC solver ------------------------------ */
-  function solveDC(parts) {
+  function checkBreakerTrips(parts, result) {
+    var tripped = {};
+    var any = false;
+    if (!result || !result.ok || !result.currents) return { any: false, tripped: tripped };
+    parts.forEach(function (p) {
+      if (p.type !== 'breaker' || p.state === 'open') return;
+      var lim = Math.max(num(p.value, 16), 0.01);
+      var c = result.currents[p.id];
+      var iMag = c ? cAbs(c) : 0;
+      if (iMag > lim * 1.0001) { tripped[p.id] = iMag; any = true; }
+    });
+    return { any: any, tripped: tripped };
+  }
+
+  function withTrippedOpen(parts, tripped) {
+    return parts.map(function (p) {
+      if (p.type === 'breaker' && tripped[p.id]) {
+        var cp = {};
+        for (var k in p) if (Object.prototype.hasOwnProperty.call(p, k)) cp[k] = p[k];
+        cp.state = 'open';
+        return cp;
+      }
+      return p;
+    });
+  }
+
+  function solveDC(parts, _skipTrip) {
     var net = buildNetlist(parts);
     var N = net.nodes.length;
     if (N <= 1) return emptyResult(net, parts, false);
@@ -224,16 +254,35 @@
       });
       if (!changed) break;
     }
+    if (!_skipTrip) {
+      var chk = checkBreakerTrips(parts, result);
+      if (chk.any) {
+        result = solveDC(withTrippedOpen(parts, chk.tripped), true);
+        result.tripped = chk.tripped;
+        return result;
+      }
+    }
+    if (result) result.tripped = {};
     return result;
   }
 
   /* ----------------------------- AC solver ------------------------------ */
-  function solveAC(parts, freq) {
+  function solveAC(parts, freq, _skipTrip) {
     var net = buildNetlist(parts);
     var N = net.nodes.length;
     if (N <= 1) return emptyResult(net, parts, true);
     var w = 2 * Math.PI * freq;
-    return mnaSolve(net, parts, function (p) { return acElement(p, w); }, true, w, null);
+    var result = mnaSolve(net, parts, function (p) { return acElement(p, w); }, true, w, null);
+    if (!_skipTrip) {
+      var chk = checkBreakerTrips(parts, result);
+      if (chk.any) {
+        result = solveAC(withTrippedOpen(parts, chk.tripped), freq, true);
+        result.tripped = chk.tripped;
+        return result;
+      }
+    }
+    if (result) result.tripped = {};
+    return result;
   }
 
   /* ------------------------------ MNA core ------------------------------ */

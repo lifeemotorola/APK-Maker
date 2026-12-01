@@ -346,13 +346,37 @@ async function runSuite() {
   assert.strictEqual(runtimeErrors.length, 0, 'boot errors: ' + runtimeErrors.join('; '));
   assert.ok(app.querySelector('.hero'), 'Home hero rendered on boot');
 
-  // 1. Sandbox regression test (verifies synchronous createSim -> onSolve -> readouts + icon helper I)
-  app.querySelector('[data-go="sandbox"]').click();
-  assert.ok(app.querySelector('#sb-host .sim-wrap'), 'Sandbox simulator mounted');
+  // Verify all 10 real-world studio hardware images exist on disk and render on Home
+  const expectedImgs = ['breaker', 'switch', 'lamp', 'outlet', 'battery', 'resistor', 'capacitor', 'inductor', 'diode', 'led'];
+  for (const name of expectedImgs) {
+    const imgPath = path.join(WEB, 'img', 'parts', name + '.jpg');
+    assert.ok(fs.existsSync(imgPath) && fs.statSync(imgPath).size > 1024, `Studio image ${name}.jpg exists and non-empty`);
+  }
+  const hwCards = app.querySelectorAll('.hw-card');
+  assert.strictEqual(hwCards.length, 10, 'All 10 real-world hardware bench cards rendered on Home');
+
+  // Clicking first hardware card (MCB Breaker) launches Sandbox with House wiring preset
+  hwCards[0].click();
+  assert.ok(app.querySelector('#sb-host .sim-wrap'), 'Sandbox simulator mounted from hardware card');
+  assert.ok(app.querySelector('#sb-host image'), 'Real-world <image> tiles rendered inside circuit SVG');
   assert.ok(app.querySelector('#sb-ro .readouts'), 'Sandbox readouts rendered immediately without TypeError');
+  assert.ok(app.querySelector('#sb-ro .ro-thumb'), 'Real-world thumbnails rendered inside readouts');
   assert.ok(app.querySelector('#sb-ctl .ctrl'), 'Sandbox live controls rendered');
 
-  for (const preset of ['lamp', 'parallel', 'led', 'rlc']) {
+  // Test MCB overload trip in House wiring (120V / 5 Ohm = 24A > 16A)
+  const lampSlider = app.querySelector('#sb-ctl .ctl-range[data-id="lmp"]');
+  assert.ok(lampSlider, 'House wiring ceiling lamp slider exists');
+  lampSlider.value = '5';
+  lampSlider.dispatchEvent({ type: 'input' });
+  assert.ok(app.querySelector('#sb-ro .trip-banner'), 'MCB breaker overload trip banner rendered');
+
+  // Toggle Schematic <-> Real world view
+  app.querySelector('.view-seg button[data-v="schematic"]').click();
+  assert.strictEqual(app.querySelector('#sb-host image'), null, 'Schematic mode uses vector symbols');
+  app.querySelector('.view-seg button[data-v="real"]').click();
+  assert.ok(app.querySelector('#sb-host image'), 'Real-world mode restores studio hardware images');
+
+  for (const preset of ['house', 'lamp', 'parallel', 'led', 'rlc']) {
     const pb = app.querySelector(`[data-preset="${preset}"]`);
     assert.ok(pb, `Preset button ${preset} exists`);
     pb.click();
@@ -373,11 +397,12 @@ async function runSuite() {
     if (flip) flip.click();
   }
 
-  // Place component in Sandbox + exercise inspector
+  // Place component in Sandbox + exercise inspector (with studio thumbnail)
   app.querySelector('.sim-tools .tool[data-tool="battery"]').click();
-  app.querySelector('.sim-stage').dispatchEvent({ type: 'pointerdown', clientX: 56, clientY: 186 });
+  app.querySelector('.sim-stage').dispatchEvent({ type: 'pointerdown', clientX: 72, clientY: 242 });
   const insp = doc.body.querySelector('.inspector');
   assert.ok(insp, 'Inspector opened on placed battery');
+  assert.ok(insp.querySelector('.insp-thumb'), 'Inspector displays real-world hardware thumbnail');
   insp.querySelector('#insp-val').value = '15';
   insp.querySelector('#insp-val').dispatchEvent({ type: 'input' });
   insp.querySelector('#insp-rot').click();

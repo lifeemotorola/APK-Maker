@@ -52,6 +52,7 @@ node "$WEB/engine.test.cjs"
 rm -rf "$WWW"
 mkdir -p "$WWW/data"
 cp "$WEB/index.html" "$WEB/styles.css" "$WEB/icons.js" "$WEB/engine.js" "$WEB/app.js" "$WEB/favicon.svg" "$WWW/"
+cp -R "$WEB/img" "$WWW/img"
 
 node "$WEB/gen_course.js" "$WWW/data"
 node "$WEB/test_course.js" "$WWW/data"

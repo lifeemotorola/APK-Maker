@@ -81,7 +81,7 @@
   }
 
   /* ------------------------------ state ---------------------------------- */
-  function defaultState() { return { quiz: {}, done: {}, exam: null, name: '', theme: 'day', stars: {}, days: {}, sandbox: null }; }
+  function defaultState() { return { quiz: {}, done: {}, exam: null, name: '', theme: 'day', simView: 'real', stars: {}, days: {}, sandbox: null }; }
   var S = defaultState();
 
   /* ------------------------------ course data ---------------------------- */
@@ -115,37 +115,80 @@
 
   /* ============================== SIMULATOR ============================== */
   /* Real-time circuit engine + grid editor + electron animation + scope.   */
-  var CELL = 52, PAD = 30;
   function cloneParts(p) { return p.map(function (x) { return Object.assign({}, x); }); }
   function partAnchor(p) {
     if (p.ax != null) return { cx: Math.min(p.ax, p.bx), cy: Math.min(p.ay, p.by) };
     return { cx: p.x | 0, cy: p.y | 0 };
   }
   var DEFAULT_VALUE = {
-    battery: 9, acsrc: 10, resistor: 1000, lamp: 100, capacitor: 1e-5,
-    inductor: 1e-2, currentsrc: 0.01, switch: 'closed'
+    battery: 9, acsrc: 120, resistor: 1000, lamp: 100, capacitor: 1e-5,
+    inductor: 1e-2, currentsrc: 0.01, breaker: 16, switch: 'closed'
   };
   var PART_LABEL = {
-    wire: 'Wire', battery: 'Battery', acsrc: 'AC source', resistor: 'Resistor', lamp: 'Lamp',
-    switch: 'Switch', capacitor: 'Capacitor', inductor: 'Inductor', diode: 'Diode', led: 'LED',
-    ground: 'Ground', voltmeter: 'Voltmeter', ammeter: 'Ammeter', currentsrc: 'Current source'
+    wire: 'Wire', battery: 'Battery', acsrc: 'AC outlet', resistor: 'Resistor', lamp: 'Ceiling lamp',
+    switch: 'Wall switch', breaker: 'MCB breaker', capacitor: 'Capacitor', inductor: 'Inductor',
+    diode: 'Diode', led: 'LED', ground: 'Ground', voltmeter: 'Voltmeter', ammeter: 'Ammeter',
+    currentsrc: 'Current source'
   };
+  var PART_IMG = {
+    breaker: '/img/parts/breaker.jpg',
+    switch: '/img/parts/switch.jpg',
+    lamp: '/img/parts/lamp.jpg',
+    acsrc: '/img/parts/outlet.jpg',
+    battery: '/img/parts/battery.jpg',
+    resistor: '/img/parts/resistor.jpg',
+    capacitor: '/img/parts/capacitor.jpg',
+    inductor: '/img/parts/inductor.jpg',
+    diode: '/img/parts/diode.jpg',
+    led: '/img/parts/led.jpg'
+  };
+  var HARDWARE_BENCH = [
+    { type: 'breaker', title: '2-Pole MCB Breaker', tag: 'Protection . L / N', desc: 'Thermal-magnetic DIN breaker that trips open automatically on overload or short circuit.', preset: 'house' },
+    { type: 'switch', title: 'Wall Rocker Switch', tag: 'Control . Single-pole', desc: 'Interrupts the live conductor to switch room lighting or loads safely on and off.', preset: 'house' },
+    { type: 'lamp', title: 'Ceiling Lamp Holder', tag: 'Load . E27 Socket', desc: 'Batten ceiling socket with brass screw shell that converts electrical power into light.', preset: 'house' },
+    { type: 'acsrc', title: 'AC Wall Outlet', tag: 'Supply . 120/240 V AC', desc: 'Tamper-resistant grounded duplex receptacle delivering sinusoidal AC mains voltage.', preset: 'house' },
+    { type: 'battery', title: '9V DC Battery', tag: 'Supply . 9 V DC', desc: 'Electrochemical DC source maintaining steady potential between + and - snap terminals.', preset: 'lamp' },
+    { type: 'resistor', title: 'Axial Resistor', tag: 'Passive . Ohms', desc: 'Carbon-film color-coded resistor that limits current and sets precise voltage drops.', preset: 'parallel' },
+    { type: 'capacitor', title: 'Electrolytic Capacitor', tag: 'Reactive . Farads', desc: 'Polarized aluminum capacitor storing energy in an electric field; blocks steady DC, passes AC.', preset: 'rlc' },
+    { type: 'inductor', title: 'Toroidal Inductor', tag: 'Reactive . Henrys', desc: 'Copper-wound ferrite coil storing magnetic flux and opposing rapid current changes.', preset: 'rlc' },
+    { type: 'diode', title: '1N4007 Diode', tag: 'Semiconductor . PN', desc: 'Silicon rectifier conducting forward from anode to silver-band cathode for AC-to-DC conversion.', preset: 'led' },
+    { type: 'led', title: '5mm Red LED', tag: 'Optoelectronic . ~2 V', desc: 'Light-emitting diode that glows brightly when forward-biased through a current-limiting resistor.', preset: 'led' }
+  ];
 
   function createSim(initialParts, opts) {
     opts = opts || {};
+    function isRealView() { return S.simView !== 'schematic'; }
+    function cellPx() { return isRealView() ? 68 : 52; }
+    function padPx() { return isRealView() ? 38 : 30; }
+
     var root = document.createElement('div');
     root.className = 'sim-wrap';
     root.innerHTML =
       '<div class="sim-head">' +
         '<span class="mode">' + I(opts.modeIcon || 'bolt') + '<span class="mode-txt">Simulation</span></span>' +
-        '<span class="mode-sub muted"></span>' +
+        '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end">' +
+          '<span class="mode-sub muted"></span>' +
+          '<div class="view-seg no-print">' +
+            '<button type="button" data-v="real" class="' + (isRealView() ? 'on' : '') + '">' + I('image') + 'Real world</button>' +
+            '<button type="button" data-v="schematic" class="' + (!isRealView() ? 'on' : '') + '">' + I('bolt') + 'Schematic</button>' +
+          '</div>' +
+        '</div>' +
       '</div>' +
       '<div class="sim-stage" style="overflow:auto">' +
-        '<svg class="sim-svg" xmlns="http://www.w3.org/2000/svg"></svg>' +
+        '<svg class="sim-svg" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"></svg>' +
         '<canvas class="sim-canvas"></canvas>' +
       '</div>' +
       (opts.editable ? '<div class="sim-tools"></div>' : '') +
       '<div class="scope-host no-print"></div>';
+
+    $all('.view-seg button', root).forEach(function (vb) {
+      vb.onclick = function () {
+        S.simView = vb.getAttribute('data-v');
+        $all('.view-seg button', root).forEach(function (x) { x.classList.toggle('on', x === vb); });
+        kvSet('state', S);
+        render();
+      };
+    });
 
     var stage = $('.sim-stage', root);
     var svg = $('.sim-svg', root);
@@ -170,8 +213,8 @@
     function isAC() { return hasAC(); }
 
     /* ---- coordinate transform ---- */
-    function sx(gx) { return PAD + (gx - minX) * CELL; }
-    function sy(gy) { return PAD + (gy - minY) * CELL; }
+    function sx(gx) { return padPx() + (gx - minX) * cellPx(); }
+    function sy(gy) { return padPx() + (gy - minY) * cellPx(); }
     function bounds() {
       var xs = [], ys = [];
       parts.forEach(function (p) {
@@ -183,8 +226,8 @@
       minX = Math.min.apply(null, xs); minY = Math.min.apply(null, ys);
       maxX = Math.max.apply(null, xs); maxY = Math.max.apply(null, ys);
       if (opts.editable) { maxX += 1; maxY += 1; }
-      W = Math.max(220, (maxX - minX) * CELL + PAD * 2);
-      H = Math.max(150, (maxY - minY) * CELL + PAD * 2);
+      W = Math.max(240, (maxX - minX) * cellPx() + padPx() * 2);
+      H = Math.max(165, (maxY - minY) * cellPx() + padPx() * 2);
     }
     function termPts(p) {
       return Engine.termCoords(p);
@@ -223,6 +266,42 @@
       var tr = 'translate(' + mx + ',' + my + ') rotate(' + ang + ')';
       var isVert = Math.abs(B.y - A.y) > Math.abs(B.x - A.x);
       var label = valueLabel(p);
+      var isTripped = !!(result && result.tripped && result.tripped[p.id]);
+      if (isRealView() && PART_IMG[p.type]) {
+        var boxSz = 42, halfBox = boxSz / 2;
+        var realLbl = '';
+        if (label) {
+          if (isVert) realLbl = '<text x="' + (mx + halfBox + 6).toFixed(1) + '" y="' + (my + 4).toFixed(1) + '" text-anchor="start" font-size="10.5" font-weight="700" fill="#dbe7ff">' + esc(label) + '</text>';
+          else realLbl = '<text x="' + mx.toFixed(1) + '" y="' + (my + halfBox + 13).toFixed(1) + '" text-anchor="middle" font-size="10.5" font-weight="700" fill="#dbe7ff">' + esc(label) + '</text>';
+        }
+        var copper = '<line x1="' + A.x.toFixed(1) + '" y1="' + A.y.toFixed(1) + '" x2="' + B.x.toFixed(1) + '" y2="' + B.y.toFixed(1) + '" stroke="#d9934c" stroke-width="3.2"/>';
+        var glowReal = '';
+        if (p.type === 'lamp') {
+          var pwR = powerOf(p);
+          var glR = Math.max(0, Math.min(1, Math.sqrt(pwR / 1.5)));
+          if (pwR > 0.01) glowReal = '<circle cx="' + mx.toFixed(1) + '" cy="' + my.toFixed(1) + '" r="' + (halfBox + 6 + 9 * glR).toFixed(1) + '" fill="rgba(255,209,102,' + (0.36 * glR).toFixed(2) + ')"/>';
+        } else if (p.type === 'led' && magCurrent(p) > 2e-4) {
+          glowReal = '<circle cx="' + mx.toFixed(1) + '" cy="' + my.toFixed(1) + '" r="' + (halfBox + 9).toFixed(1) + '" fill="rgba(255,82,82,0.34)"/>';
+        }
+        var borderCol = isTripped ? '#ff6b6b' : ((p.type === 'switch' || p.type === 'breaker') && p.state === 'open' ? '#ffd166' : '#4cc9f0');
+        var opacityAttr = ((p.type === 'switch' || p.type === 'breaker') && (p.state === 'open' || isTripped)) ? ' opacity="0.72"' : '';
+        var badge = '';
+        if (p.type === 'breaker' || p.type === 'switch') {
+          var bCol = isTripped ? '#ff5252' : (p.state === 'open' ? '#ffd166' : '#5ee68a');
+          badge = '<circle cx="' + (mx + halfBox - 5).toFixed(1) + '" cy="' + (my - halfBox + 5).toFixed(1) + '" r="4.2" fill="' + bCol + '" stroke="#0a1330" stroke-width="1.2"/>';
+        }
+        var pol = '';
+        if (p.type === 'battery' || p.type === 'diode' || p.type === 'led') {
+          var ux = (B.x - A.x) / (len || 1), uy = (B.y - A.y) / (len || 1);
+          var pxA = mx - ux * (halfBox + 7), pyA = my - uy * (halfBox + 7);
+          pol = '<text x="' + pxA.toFixed(1) + '" y="' + (pyA + 3.5).toFixed(1) + '" text-anchor="middle" font-size="10" font-weight="800" fill="#5ee68a">+</text>';
+        }
+        var imgUrl = PART_IMG[p.type];
+        return '<g class="comp" data-id="' + esc(p.id) + '">' + glowReal + copper +
+          '<rect x="' + (mx - halfBox).toFixed(1) + '" y="' + (my - halfBox).toFixed(1) + '" width="' + boxSz + '" height="' + boxSz + '" rx="9" fill="#ffffff" stroke="' + borderCol + '" stroke-width="2"/>' +
+          '<image x="' + (mx - halfBox + 3).toFixed(1) + '" y="' + (my - halfBox + 3).toFixed(1) + '" width="' + (boxSz - 6) + '" height="' + (boxSz - 6) + '" href="' + imgUrl + '" xlink:href="' + imgUrl + '" preserveAspectRatio="xMidYMid meet"' + opacityAttr + '/>' +
+          badge + pol + '</g>' + realLbl;
+      }
       var lbl = '';
       if (label) {
         if (isVert) lbl = '<text x="' + (mx + d + 7).toFixed(1) + '" y="' + (my + 4).toFixed(1) + '" text-anchor="start" font-size="11" fill="#cfe0ff">' + esc(label) + '</text>';
@@ -267,6 +346,15 @@
           return '<g transform="' + tr + '">' + lead +
             '<circle cx="' + (-d) + '" cy="0" r="2.5" fill="#9fb6e6"/><circle cx="' + d + '" cy="0" r="2.5" fill="#9fb6e6"/>' +
             (closed ? '<line x1="' + (-d) + '" y1="0" x2="' + d + '" y2="0" stroke="#5ee68a" stroke-width="2.6"/>' : gap) + '</g>' + lbl;
+        }
+        case 'breaker': {
+          var bClosed = p.state !== 'open' && !isTripped;
+          var bCol2 = isTripped ? '#ff6b6b' : (bClosed ? '#5ee68a' : '#ffd166');
+          return '<g transform="' + tr + '">' + lead +
+            '<rect x="' + (-d) + '" y="-8" width="' + (2 * d) + '" height="16" rx="3" fill="#0a1330" stroke="' + bCol2 + '" stroke-width="2"/>' +
+            (bClosed ? '<path d="M' + (-d * 0.6) + ' 0 a ' + (d * 0.6) + ' 5 0 0 1 ' + (d * 1.2) + ' 0" stroke="' + bCol2 + '" stroke-width="2.2" fill="none"/>'
+                     : '<line x1="' + (-d * 0.55) + '" y1="3" x2="' + (d * 0.55) + '" y2="-4" stroke="' + bCol2 + '" stroke-width="2.2"/>') +
+            '</g>' + lbl;
         }
         case 'capacitor':
           return '<g transform="' + tr + '">' +
@@ -316,7 +404,11 @@
       if (p.type === 'capacitor') return Engine.formatSI(p.value || 0, 'F');
       if (p.type === 'inductor') return Engine.formatSI(p.value || 0, 'H');
       if (p.type === 'currentsrc') return Engine.formatSI(p.value || 0, 'A');
-      if (p.type === 'switch') return p.state === 'open' ? 'open' : 'closed';
+      if (p.type === 'breaker') {
+        if (result && result.tripped && result.tripped[p.id]) return 'TRIPPED';
+        return (p.state === 'open' ? 'OFF . ' : 'C') + Math.round(p.value || 16) + 'A';
+      }
+      if (p.type === 'switch') return p.state === 'open' ? 'OFF' : 'ON';
       return '';
     }
     function powerOf(p) {
@@ -502,7 +594,16 @@
     /* ---- readouts ---- */
     function readoutsHTML() {
       if (!result) return '';
-      var rows = '';
+      var rows = '', banner = '';
+      if (result.tripped) {
+        Object.keys(result.tripped).forEach(function (id) {
+          var bp = parts.find(function (q) { return q.id === id; });
+          var flt = result.tripped[id];
+          var lim = bp ? (bp.value || 16) : 16;
+          banner += '<div class="trip-banner">' + I('shield') +
+            '<span>MCB breaker tripped on overload (' + esc(Engine.formatSI(flt, 'A')) + ' exceeded ' + esc(Engine.formatSI(lim, 'A')) + ' rating). Increase load resistance or raise rating to restore power.</span></div>';
+        });
+      }
       parts.forEach(function (p) {
         if (p.type === 'wire' || p.type === 'ground') return;
         var c = result.currents[p.id] || { re: 0, im: 0 };
@@ -513,15 +614,17 @@
         if (vp[nA] && vp[nB]) vd = Math.hypot((vp[nA].re - vp[nB].re), (vp[nA].im - vp[nB].im));
         var curI = isAC() ? Math.hypot(c.re, c.im) : Math.abs(c.re);
         var icon = iconForPart(p.type);
+        var thumb = PART_IMG[p.type] ? '<img class="ro-thumb" src="' + PART_IMG[p.type] + '" alt="">' : I(icon);
         var big;
         if (p.type === 'voltmeter') big = Engine.formatSI(vd, 'V');
         else if (p.type === 'ammeter') big = Engine.formatSI(curI, 'A');
         else if (p.type === 'lamp') big = powerOf(p).toFixed(2) + ' W';
+        else if (p.type === 'breaker' && result.tripped && result.tripped[p.id]) big = 'TRIPPED';
         else big = Engine.formatSI(curI, 'A');
-        rows += '<div class="ro"><div class="ro-k">' + I(icon) + esc(PART_LABEL[p.type] || p.type) + '</div>' +
+        rows += '<div class="ro"><div class="ro-k">' + thumb + esc(PART_LABEL[p.type] || p.type) + '</div>' +
           '<div class="ro-v">' + esc(big) + (p.type === 'voltmeter' || p.type === 'ammeter' ? '' : ' <small>' + Engine.formatSI(vd, 'V') + ' drop</small>') + '</div></div>';
       });
-      return rows ? '<div class="readouts">' + rows + '</div>' : '';
+      return banner + (rows ? '<div class="readouts">' + rows + '</div>' : '');
     }
     function nodeIndex(coord) {
       if (!result || !result.nodes) return 0;
@@ -534,17 +637,18 @@
     function iconForPart(t) {
       return ({ wire: 'wire', ground: 'ground', currentsrc: 'current',
         battery: 'battery', acsrc: 'wave', resistor: 'slider', lamp: 'bulb', switch: 'toggle',
-        capacitor: 'capacitor', inductor: 'inductor', diode: 'diode', led: 'led', voltmeter: 'voltmeter',
-        ammeter: 'ammeter' })[t] || 'zap';
+        breaker: 'breaker', capacitor: 'capacitor', inductor: 'inductor', diode: 'diode',
+        led: 'led', voltmeter: 'voltmeter', ammeter: 'ammeter' })[t] || 'zap';
     }
 
     /* ---- editable tools ---- */
     function renderTools() {
-      var tools = ['select', 'wire', 'battery', 'acsrc', 'resistor', 'lamp', 'switch', 'capacitor', 'inductor', 'diode', 'led', 'ground', 'voltmeter', 'ammeter'];
+      var tools = ['select', 'wire', 'breaker', 'switch', 'lamp', 'acsrc', 'battery', 'resistor', 'capacitor', 'inductor', 'diode', 'led', 'ground', 'voltmeter', 'ammeter'];
       var html = '';
       tools.forEach(function (tp) {
         var ic = tp === 'select' ? 'target' : (PART_LABEL[tp] ? iconForPart(tp) : 'grid');
-        html += '<button class="tool' + (tool === tp ? ' active' : '') + '" data-tool="' + tp + '" title="' + esc(PART_LABEL[tp] || 'Select') + '">' + I(ic || 'grid') + '</button>';
+        var inner = PART_IMG[tp] ? '<img class="tool-img" src="' + PART_IMG[tp] + '" alt="">' : I(ic || 'grid');
+        html += '<button class="tool' + (tool === tp ? ' active' : '') + '" data-tool="' + tp + '" title="' + esc(PART_LABEL[tp] || 'Select') + '">' + inner + '</button>';
       });
       var tb = $('.sim-tools', root); tb.innerHTML = html;
       $all('.tool', tb).forEach(function (b) {
@@ -555,7 +659,7 @@
       var rect = stage.getBoundingClientRect();
       var px = (ev.clientX - rect.left) + stage.scrollLeft;
       var py = (ev.clientY - rect.top) + stage.scrollTop;
-      return { px: px, py: py, fx: (px - PAD) / CELL + minX, fy: (py - PAD) / CELL + minY };
+      return { px: px, py: py, fx: (px - padPx()) / cellPx() + minX, fy: (py - padPx()) / cellPx() + minY };
     }
     function hitPartAt(px, py) {
       var best = null, bestD = 22;
@@ -615,7 +719,7 @@
     function placePart(type, cx, cy, rot) {
       var np = { id: 'u' + (Date.now() % 100000) + Math.floor(Math.random() * 1000), type: type, x: cx, y: cy, rot: rot || 0 };
       if (DEFAULT_VALUE[type] != null && type !== 'switch') np.value = DEFAULT_VALUE[type];
-      if (type === 'switch') np.state = 'closed';
+      if (type === 'switch' || type === 'breaker') np.state = 'closed';
       parts.push(np);
       selected = np; render(); openInspector(np);
       notifyChange();
@@ -644,16 +748,18 @@
       inspector = document.createElement('div');
       inspector.className = 'inspector';
       var vctl = '';
-      var hasVal = (p.type === 'battery' || p.type === 'acsrc' || p.type === 'resistor' || p.type === 'lamp' || p.type === 'capacitor' || p.type === 'inductor' || p.type === 'currentsrc');
+      var hasVal = (p.type === 'battery' || p.type === 'acsrc' || p.type === 'resistor' || p.type === 'lamp' || p.type === 'capacitor' || p.type === 'inductor' || p.type === 'currentsrc' || p.type === 'breaker');
       if (hasVal) {
         var rg = rangeFor(p.type);
-        vctl = '<div class="field"><label>Value</label>' +
+        var valTitle = (p.type === 'breaker') ? 'Trip current rating' : 'Value';
+        vctl = '<div class="field"><label>' + valTitle + '</label>' +
           '<input type="range" min="' + rg.min + '" max="' + rg.max + '" step="' + rg.step + '" value="' + (p.value != null ? p.value : rg.min) + '" id="insp-val">' +
           '<span class="ctrl-val" id="insp-val-t">' + esc(Engine.formatSI(p.value || 0, unitFor(p.type))) + '</span></div>';
       }
-      var toggle = (p.type === 'switch') ? '<div class="field"><label>State</label><div class="toggle"><button data-s="closed" class="' + (p.state !== 'open' ? 'on' : '') + '">Closed</button><button data-s="open" class="' + (p.state === 'open' ? 'on' : '') + '">Open</button></div></div>' : '';
+      var toggle = (p.type === 'switch' || p.type === 'breaker') ? '<div class="field"><label>State</label><div class="toggle"><button data-s="closed" class="' + (p.state !== 'open' ? 'on' : '') + '">Closed (ON)</button><button data-s="open" class="' + (p.state === 'open' ? 'on' : '') + '">Open (OFF)</button></div></div>' : '';
+      var headLead = PART_IMG[p.type] ? '<img class="insp-thumb" src="' + PART_IMG[p.type] + '" alt="">' : I(iconForPart(p.type));
       inspector.innerHTML =
-        '<h4>' + I(iconForPart(p.type)) + esc(PART_LABEL[p.type] || p.type) + '</h4>' +
+        '<h4>' + headLead + '<span>' + esc(PART_LABEL[p.type] || p.type) + '</span></h4>' +
         vctl + toggle +
         '<div class="insp-btns">' +
           (p.type !== 'ground' ? '<button class="btn sm ghost" id="insp-rot">' + I('rotate') + ' Rotate</button>' : '') +
@@ -678,7 +784,9 @@
     }
     function closeInspector() { if (inspector) { inspector.remove(); inspector = null; } }
     function rangeFor(type) {
-      if (type === 'battery' || type === 'acsrc') return { min: 0, max: 24, step: 0.5 };
+      if (type === 'battery') return { min: 0, max: 24, step: 0.5 };
+      if (type === 'acsrc') return { min: 0, max: 240, step: 1 };
+      if (type === 'breaker') return { min: 1, max: 63, step: 1 };
       if (type === 'resistor' || type === 'lamp') return { min: 1, max: 10000, step: 1 };
       if (type === 'capacitor') return { min: 1e-7, max: 5e-3, step: 1e-7 };
       if (type === 'inductor') return { min: 1e-4, max: 2, step: 1e-4 };
@@ -686,7 +794,7 @@
       return { min: 0, max: 10, step: 1 };
     }
     function unitFor(type) {
-      return ({ battery: 'V', acsrc: 'V', resistor: 'Ω', lamp: 'Ω', capacitor: 'F', inductor: 'H', currentsrc: 'A' })[type] || '';
+      return ({ battery: 'V', acsrc: 'V', breaker: 'A', resistor: 'Ω', lamp: 'Ω', capacitor: 'F', inductor: 'H', currentsrc: 'A' })[type] || '';
     }
 
     /* ---- auto controls (live parameters) ---- */
@@ -699,7 +807,12 @@
       parts.forEach(function (p) {
         if (p.type === 'switch') {
           html += '<div class="ctrl"><div class="ctrl-top"><span>' + esc(PART_LABEL[p.type]) + '</span></div>' +
-            '<div class="toggle" data-id="' + p.id + '"><button data-s="closed" class="' + (p.state !== 'open' ? 'on' : '') + '">Closed</button><button data-s="open" class="' + (p.state === 'open' ? 'on' : '') + '">Open</button></div></div>';
+            '<div class="toggle" data-id="' + p.id + '"><button data-s="closed" class="' + (p.state !== 'open' ? 'on' : '') + '">Closed (ON)</button><button data-s="open" class="' + (p.state === 'open' ? 'on' : '') + '">Open (OFF)</button></div></div>';
+        } else if (p.type === 'breaker') {
+          var brg = rangeFor('breaker');
+          html += '<div class="ctrl"><div class="ctrl-top"><span>' + esc(PART_LABEL[p.type]) + ' . Trip rating</span><span class="ctrl-val" id="ctl-' + p.id + '-t">' + esc(Engine.formatSI(p.value || 16, 'A')) + '</span></div>' +
+            '<input type="range" min="' + brg.min + '" max="' + brg.max + '" step="' + brg.step + '" value="' + (p.value != null ? p.value : 16) + '" data-id="' + p.id + '" class="ctl-range">' +
+            '<div style="margin-top:6px"><div class="toggle" data-id="' + p.id + '"><button data-s="closed" class="' + (p.state !== 'open' ? 'on' : '') + '">Breaker ON</button><button data-s="open" class="' + (p.state === 'open' ? 'on' : '') + '">Breaker OFF</button></div></div></div>';
         } else if (['battery', 'acsrc', 'resistor', 'lamp', 'capacitor', 'inductor', 'currentsrc'].indexOf(p.type) >= 0) {
           var rg = rangeFor(p.type);
           var flipBtn = (p.type === 'battery') ? ' <button class="btn sm ghost ctl-flip" data-flip="' + p.id + '" style="padding:3px 9px;font-size:11.5px">' + I('refresh') + ' Flip +/-</button>' : '';
@@ -822,29 +935,62 @@
     bindNav();
   }
 
+  function goSandboxPreset(preset) {
+    screen = { name: 'sandbox', preset: preset };
+    navStack.push(screen);
+    if (navStack.length > 40) navStack.shift();
+    render(); window.scrollTo(0, 0);
+  }
+  function hwCardsHTML() {
+    return '<div class="hw-grid">' + HARDWARE_BENCH.map(function (it) {
+      return '<button type="button" class="hw-card" data-hw-preset="' + esc(it.preset) + '">' +
+        '<div class="hw-photo"><img src="' + PART_IMG[it.type] + '" alt="' + esc(it.title) + '" loading="lazy"></div>' +
+        '<div class="hw-tag">' + esc(it.tag) + '</div>' +
+        '<h4>' + esc(it.title) + '</h4>' +
+        '<p>' + esc(it.desc) + '</p></button>';
+    }).join('') + '</div>';
+  }
+  function bindHardwareCards() {
+    $all('[data-hw-preset]', app).forEach(function (b) {
+      b.onclick = function () { goSandboxPreset(b.getAttribute('data-hw-preset')); };
+    });
+  }
+  function lessonHardwareHTML(parts) {
+    var seen = {}, chips = '';
+    (parts || []).forEach(function (p) {
+      if (!PART_IMG[p.type] || seen[p.type]) return;
+      seen[p.type] = true;
+      chips += '<span class="lesson-hw-chip"><img src="' + PART_IMG[p.type] + '" alt=""><span>' + esc(PART_LABEL[p.type] || p.type) + '</span></span>';
+    });
+    return chips ? '<div class="lesson-hw">' + chips + '</div>' : '';
+  }
+
   function renderHome() {
     h(topbar('', false) +
       '<div class="hero">' +
         '<h1>Electricity, <span class="grad">live.</span></h1>' +
-        '<p>Build real circuits and watch current flow in real time. Start as a beginner and work up to AC, motors and transistors — fully offline.</p>' +
+        '<p>Build real circuits with real-world electrical hardware and schematic views. Watch current flow from beginner basics to AC, breakers, lamps and semiconductors — 100% offline.</p>' +
         '<div class="stat-strip">' +
           '<span class="chip">' + I('layers') + doneCount() + ' / ' + (COURSE ? COURSE.topics.length : '?') + ' lessons</span>' +
           '<span class="chip">' + I('flame') + streak() + ' day streak</span>' +
-          '<span class="chip">' + I('bolt') + 'DC + AC engine</span>' +
+          '<span class="chip">' + I('bolt') + 'Real-world + Schematic</span>' +
         '</div>' +
         '<button class="btn big amber" data-go="levels">' + I('rocket') + ' Start learning</button>' +
         '<button class="btn big ghost" data-go="sandbox">' + I('grid') + ' Open the sandbox</button>' +
       '</div>' +
+      '<div class="group-label">Real-world hardware bench (tap to simulate)</div>' +
+      hwCardsHTML() +
       '<div class="group-label">Why ElecSim</div>' +
       '<div class="card-list">' +
-        card('bolt', 'Real-time simulation', 'Every circuit is solved with a real circuit engine (Modified Nodal Analysis). Change a value and the electrons move instantly.') +
-        card('layers', 'Beginner to pro', '30+ lessons take you from what a charge is, to Ohm’s law, to AC phasors, transformers, motors and transistors.') +
-        card('target', 'Learn by doing', 'Tweak voltages, flip switches, watch lamps glow and meters read. Then prove it with a quiz.') +
+        card('bolt', 'Real-time simulation', 'Every circuit is solved with Modified Nodal Analysis. Switch seamlessly between real-world hardware photos and IEC/IEEE schematics.') +
+        card('layers', 'Beginner to pro', '34 lessons take you from charge and Ohm’s law to residential breakers, AC phasors, transformers, motors and transistors.') +
+        card('target', 'Learn by doing', 'Flip wall switches, test MCB overload trips, watch ceiling lamps glow and multimeters read. Then prove it with a quiz.') +
         card('shield', 'Private & offline', 'No account, no network. Your progress stays on your device.') +
       '</div>' +
       '<div class="credit">by ' + esc(APP_AUTHOR) + ' &middot; v' + APP_VERSION + '</div>' +
       navbar('home'));
     $all('[data-go]', app).forEach(function (b) { b.onclick = function () { goTab(b.getAttribute('data-go')); }; });
+    bindHardwareCards();
   }
   function card(icon, title, body) {
     return '<div class="card"><div class="row-between"><div style="font-weight:700;font-size:16px">' + esc(title) + '</div><span style="color:var(--accent);width:26px;height:26px;display:grid;place-items:center">' + I(icon) + '</span></div><p class="muted" style="margin:6px 0 0">' + esc(body) + '</p></div>';
@@ -900,7 +1046,7 @@
     h(topbar(t.title, true) +
       '<div class="group-label" style="margin-top:6px">' + esc(lv.name) + ' &middot; Lesson ' + t.n + '</div>' +
       '<div class="card"><div id="theory"></div></div>' +
-      (t.circuit ? '<div class="group-label">Live simulation</div><div id="sim-host"></div><div id="controls-host"></div><div id="readouts-host"></div>' : '') +
+      (t.circuit ? '<div class="group-label">Live simulation</div>' + lessonHardwareHTML(t.circuit.parts) + '<div id="sim-host"></div><div id="controls-host"></div><div id="readouts-host"></div>' : '') +
       '<div class="group-label">Check your understanding</div>' +
       '<button class="btn big" data-quiz="' + t.id + '">' + I('target') + ' Take the quiz</button>' +
       navbar('levels'));
@@ -1008,6 +1154,19 @@
   /* ---- sandbox ---- */
   var sandboxSim = null;
   var SANDBOX_PRESETS = {
+    house: function () {
+      return [
+        { id: 'ac', type: 'acsrc', ax: 1, ay: 0, bx: 0, by: 0, value: 120 },
+        { id: 'mcb', type: 'breaker', ax: 1, ay: 0, bx: 2, by: 0, value: 16, state: 'closed' },
+        { id: 'sw', type: 'switch', ax: 2, ay: 0, bx: 3, by: 0, state: 'closed' },
+        { id: 'lmp', type: 'lamp', ax: 3, ay: 0, bx: 4, by: 0, value: 100 },
+        { id: 'w1', type: 'wire', ax: 4, ay: 0, bx: 4, by: 1 },
+        { id: 'w2a', type: 'wire', ax: 4, ay: 1, bx: 2, by: 1 },
+        { id: 'w2b', type: 'wire', ax: 2, ay: 1, bx: 0, by: 1 },
+        { id: 'w3', type: 'wire', ax: 0, ay: 1, bx: 0, by: 0 },
+        { id: 'g', type: 'ground', ax: 0, ay: 0, bx: 0, by: 0 }
+      ];
+    },
     lamp: function () { return defaultSandbox(); },
     parallel: function () {
       return [
@@ -1050,11 +1209,13 @@
     }
   };
   function renderSandbox() {
-    var seed = S.sandbox || defaultSandbox();
+    var seed = (screen.preset && SANDBOX_PRESETS[screen.preset]) ? SANDBOX_PRESETS[screen.preset]() : (S.sandbox || defaultSandbox());
+    delete screen.preset;
     h(topbar('Sandbox', true) +
       '<div class="group-label" style="margin-top:6px">Build any circuit</div>' +
-      '<p class="note">Pick a tool below the canvas, then tap between two grid dots to place a part (or tap Select to inspect, rotate, flip or delete).</p>' +
+      '<p class="note">Pick a real-world part below the canvas, then tap between two grid dots to wire it (or toggle Real world / Schematic in the header).</p>' +
       '<div class="stat-strip" style="justify-content:flex-start;margin:8px 0">' +
+        '<button class="btn sm ghost" data-preset="house">' + I('breaker') + ' House wiring</button>' +
         '<button class="btn sm ghost" data-preset="lamp">' + I('bulb') + ' Lamp loop</button>' +
         '<button class="btn sm ghost" data-preset="parallel">' + I('layers') + ' Parallel</button>' +
         '<button class="btn sm ghost" data-preset="led">' + I('led') + ' Switch + LED</button>' +
@@ -1124,8 +1285,12 @@
             '<div style="flex:1"><h4>' + esc(c.title) + '</h4><p class="muted" style="margin:2px 0 0">' + esc((c.body || []).length) + ' sections</p></div>' +
             I('chevR') + '</div>';
         }).join('') +
-      '</div>' + navbar('guide'));
+      '</div>' +
+      '<div class="group-label">Real-world hardware catalog (tap to test live)</div>' +
+      hwCardsHTML() +
+      navbar('guide'));
     $all('[data-ch]', app).forEach(function (b) { b.onclick = function () { go('guideChapter', { id: parseInt(b.getAttribute('data-ch'), 10) }); }; });
+    bindHardwareCards();
   }
   function renderGuideChapter(i) {
     var c = GUIDE.chapters[i];
