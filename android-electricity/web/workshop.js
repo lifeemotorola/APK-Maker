@@ -29,7 +29,7 @@
   var IMG = {
     panel: '/img/parts/panel.jpg', jbox: '/img/parts/jbox.jpg', wirenut: '/img/parts/wirenut.jpg',
     breaker: '/img/parts/breaker.jpg', breakerOff: '/img/parts/breaker_off.jpg',
-    switch: '/img/parts/switch.jpg', lamp: '/img/parts/lamp.jpg', lampOn: '/img/parts/lamp_on.jpg',
+    switch: '/img/parts/switch.jpg', switch2: '/img/parts/switch2.jpg', lamp: '/img/parts/lamp.jpg', lampOn: '/img/parts/lamp_on.jpg',
     outlet: '/img/parts/outlet.jpg', multimeter: '/img/parts/multimeter.jpg'
   };
 
@@ -87,6 +87,15 @@
         { t: 'g', x: 28, y: 70, kind: 'green', cap: 1, label: 'G', lx: -12, ly: 3, name: 'ground screw' }
       ]
     },
+    switch2: {
+      title: '2-gang switch', img: IMG.switch2, w: 84, h: 100,
+      terms: [
+        { t: 'com', x: 72, y: 10, kind: 'dark', cap: 1, label: 'L', lx: 0, ly: -10, name: 'L / COM line-in (dark screw)' },
+        { t: 'l1', x: 72, y: 32, kind: 'brass', cap: 1, label: 'L1', lx: 13, ly: 3, name: 'L1 output, gang 1 (brass)' },
+        { t: 'l2', x: 72, y: 54, kind: 'brass', cap: 1, label: 'L2', lx: 13, ly: 3, name: 'L2 output, gang 2 (brass)' },
+        { t: 'g', x: 28, y: 70, kind: 'green', cap: 1, label: 'G', lx: -12, ly: 3, name: 'ground screw' }
+      ]
+    },
     lamp: {
       title: 'Ceiling lamp holder', img: IMG.lamp, imgOn: IMG.lampOn, w: 64, h: 104,
       terms: [
@@ -108,6 +117,21 @@
 
   /* -------------------------------- missions ---------------------------- */
   var MISSIONS = [
+    {
+      id: 'w0', n: 1, title: 'Always-on light (lamp holder)', level: 'Beginner', breaker: 15,
+      brief: 'Your first connection: feed a ceiling lamp holder straight from the breaker through the junction box. Hot to the brass L screw, neutral to the silver N screw, and bond the metal box to ground.',
+      devices: [
+        { id: 'lamp1', type: 'lamp', x: 236, y: 8, label: 'Ceiling light' }
+      ],
+      solution: [
+        ['panel.load', 'jb.A', 'black'], ['jb.A', 'lamp1.L', 'black'],
+        ['panel.nb1', 'jb.B', 'white'], ['jb.B', 'lamp1.N', 'white'],
+        ['panel.gb1', 'jb.G', 'green'], ['jb.G', 'jb.box', 'green']
+      ],
+      checks: [
+        { label: 'Lamp lights at full 100 W as soon as the breaker is ON', set: {}, expect: { lamp1: true } }
+      ]
+    },
     {
       id: 'w1', n: 1, title: 'Switched ceiling light', level: 'Beginner', breaker: 15,
       brief: 'Feed a 100 W ceiling light from a 15 A breaker. Run cable from the panel to the junction box, splice it to a wall switch and the lamp holder, and bond every metal part to ground.',
@@ -179,6 +203,44 @@
       ]
     },
     {
+      id: 'w7', n: 7, title: 'Two receptacles with pigtails', level: 'Intermediate', breaker: 20,
+      brief: 'Feed two duplex receptacles from one junction box. Instead of looping through the outlets, pigtail: splice the hot, neutral and ground in the box and run a short lead to each outlet, so one loose outlet never kills the other.',
+      devices: [
+        { id: 'out2', type: 'outlet', x: 130, y: 432, label: 'Outlet 1' },
+        { id: 'out1', type: 'outlet', x: 252, y: 432, label: 'Outlet 2' }
+      ],
+      solution: [
+        ['panel.load', 'jb.A', 'black'], ['jb.A', 'out2.h1', 'black'], ['jb.A', 'out1.h1', 'black'],
+        ['panel.nb1', 'jb.B', 'white'], ['jb.B', 'out2.n1', 'white'], ['jb.B', 'out1.n1', 'white'],
+        ['panel.gb1', 'jb.G', 'green'], ['jb.G', 'jb.box', 'green'], ['jb.G', 'out2.g', 'green'], ['jb.G', 'out1.g', 'green']
+      ],
+      checks: [
+        { label: 'Both receptacle testers read CORRECT', set: {}, expect: { out1: 'correct', out2: 'correct' } }
+      ]
+    },
+    {
+      id: 'w8', n: 8, title: '2-gang switch, two lights', level: 'Intermediate', breaker: 15,
+      brief: 'A 2-gang switch has two rockers in one plate. The line hot lands once on the common L screw and an internal bridge feeds both gangs. L1 switches lamp 1, L2 switches lamp 2, and both lamps share the neutral.',
+      devices: [
+        { id: 'lamp1', type: 'lamp', x: 196, y: 8, label: 'Lamp 1' },
+        { id: 'lamp2', type: 'lamp', x: 284, y: 8, label: 'Lamp 2' },
+        { id: 'sw1', type: 'switch2', x: 22, y: 432, label: '2-gang switch' }
+      ],
+      solution: [
+        ['panel.load', 'jb.A', 'black'], ['jb.A', 'sw1.com', 'black'],
+        ['sw1.l1', 'jb.B', 'red'], ['jb.B', 'lamp1.L', 'black'],
+        ['sw1.l2', 'jb.C', 'red'], ['jb.C', 'lamp2.L', 'black'],
+        ['panel.nb1', 'jb.D', 'white'], ['jb.D', 'lamp1.N', 'white'], ['jb.D', 'lamp2.N', 'white'],
+        ['panel.gb1', 'jb.G', 'green'], ['jb.G', 'jb.box', 'green'], ['jb.G', 'sw1.g', 'green']
+      ],
+      checks: [
+        { label: 'Gang 1 ON, gang 2 ON: both lamps lit', set: { sw1: true, 'sw1:b': true }, expect: { lamp1: true, lamp2: true } },
+        { label: 'Gang 1 ON, gang 2 OFF: only lamp 1 lit', set: { sw1: true, 'sw1:b': false }, expect: { lamp1: true, lamp2: false } },
+        { label: 'Gang 1 OFF, gang 2 ON: only lamp 2 lit', set: { sw1: false, 'sw1:b': true }, expect: { lamp1: false, lamp2: true } },
+        { label: 'Both gangs OFF: both lamps dark', set: { sw1: false, 'sw1:b': false }, expect: { lamp1: false, lamp2: false } }
+      ]
+    },
+    {
       id: 'w5', n: 5, title: 'Stairway 3-way switching', level: 'Pro', breaker: 15,
       brief: 'Control one light from the top and bottom of a stairway. Line hot goes to COMMON of switch 1, two travelers link T1-T1 and T2-T2 through the box, and COMMON of switch 2 feeds the lamp.',
       devices: [
@@ -214,6 +276,10 @@
       checks: []
     }
   ];
+
+  var ORDER = ['w0', 'w1', 'w2', 'w7', 'w8', 'w4', 'w3', 'w5', 'w6'];
+  MISSIONS.sort(function (x, y) { return ORDER.indexOf(x.id) - ORDER.indexOf(y.id); });
+  MISSIONS.forEach(function (m, i) { m.n = i + 1; });
 
   /* ------------------------------ helpers ------------------------------- */
   function esc(s) {
@@ -302,6 +368,10 @@
       else if (dv.type === 'switch3') {
         parts.push(seg(dv.id + ':1', 'switch', dv.id + '.com', dv.id + '.t1', { state: on ? 'closed' : 'open' }));
         parts.push(seg(dv.id + ':2', 'switch', dv.id + '.com', dv.id + '.t2', { state: on ? 'open' : 'closed' }));
+      } else if (dv.type === 'switch2') {
+        var onB = !!(state.sw && state.sw[dv.id + ':b']);
+        parts.push(seg(dv.id + ':1', 'switch', dv.id + '.com', dv.id + '.l1', { state: on ? 'closed' : 'open' }));
+        parts.push(seg(dv.id + ':2', 'switch', dv.id + '.com', dv.id + '.l2', { state: onB ? 'closed' : 'open' }));
       } else if (dv.type === 'lamp') parts.push(seg(dv.id, 'lamp', dv.id + '.L', dv.id + '.N', { value: LAMP_OHMS }));
       else if (dv.type === 'outlet' && state.tester && state.tester[dv.id]) {
         parts.push(seg(dv.id + ':hn', 'resistor', dv.id + '.h1', dv.id + '.n1', { value: 20000 }));
@@ -369,6 +439,7 @@
     mission.devices.forEach(function (dv) {
       if (dv.type === 'switch') links.push([dv.id + '.s1', dv.id + '.s2']);
       if (dv.type === 'switch3') { links.push([dv.id + '.com', dv.id + '.t1']); links.push([dv.id + '.com', dv.id + '.t2']); }
+      if (dv.type === 'switch2') { links.push([dv.id + '.com', dv.id + '.l1']); links.push([dv.id + '.com', dv.id + '.l2']); }
     });
     for (var pass = 0; pass < 6; pass++) {
       links.forEach(function (l) {
@@ -404,7 +475,7 @@
     var shortMsg = '';
     if (nets.role('panel.load') === 'short') shortMsg = 'The breaker LOAD conductor is tied straight to neutral or ground.';
     mission.devices.forEach(function (dv) {
-      var pairs = dv.type === 'switch' ? [[dv.id + '.s1', dv.id + '.s2']] : dv.type === 'switch3' ? [[dv.id + '.com', dv.id + '.t1'], [dv.id + '.com', dv.id + '.t2']] : [];
+      var pairs = dv.type === 'switch' ? [[dv.id + '.s1', dv.id + '.s2']] : dv.type === 'switch3' ? [[dv.id + '.com', dv.id + '.t1'], [dv.id + '.com', dv.id + '.t2']] : dv.type === 'switch2' ? [[dv.id + '.com', dv.id + '.l1'], [dv.id + '.com', dv.id + '.l2']] : [];
       pairs.forEach(function (p) {
         var r1 = nets.role(p[0]), r2 = nets.role(p[1]);
         var hotSide = (r1 === 'line' || r1 === 'switched') || (r2 === 'line' || r2 === 'switched');
@@ -437,8 +508,8 @@
     });
     var switchedNeutral = [];
     mission.devices.forEach(function (dv) {
-      if (dv.type !== 'switch' && dv.type !== 'switch3') return;
-      var ts = dv.type === 'switch' ? ['s1', 's2'] : ['com', 't1', 't2'];
+      if (dv.type !== 'switch' && dv.type !== 'switch3' && dv.type !== 'switch2') return;
+      var ts = dv.type === 'switch' ? ['s1', 's2'] : dv.type === 'switch2' ? ['com', 'l1', 'l2'] : ['com', 't1', 't2'];
       var onNeutral = ts.some(function (t) { return nets.role(dv.id + '.' + t) === 'neutral'; });
       var onHot = ts.some(function (t) { var r = nets.role(dv.id + '.' + t); return r === 'line' || r === 'switched'; });
       if (onNeutral && !onHot) switchedNeutral.push(dv.label + ' is breaking the neutral, so the lamp socket stays live when OFF');
@@ -508,7 +579,10 @@
   }
   function allOn(mission) {
     var s = {};
-    mission.devices.forEach(function (dv) { if (dv.type === 'switch' || dv.type === 'switch3') s[dv.id] = true; });
+    mission.devices.forEach(function (dv) {
+      if (dv.type === 'switch' || dv.type === 'switch3' || dv.type === 'switch2') s[dv.id] = true;
+      if (dv.type === 'switch2') s[dv.id + ':b'] = true;
+    });
     return s;
   }
   function devLabel(mission, id) {
@@ -645,6 +719,18 @@
         s += '<image href="' + def.imgOn + '" class="ws-lit" data-ws-lit="' + dv.id + '" x="' + (dv.x + 4) + '" y="' + (dv.y + 2) + '" width="56" height="56" opacity="' + lvl.toFixed(2) + '" preserveAspectRatio="xMidYMid slice"/>';
         s += '<rect x="' + dv.x + '" y="' + (dv.y + 66) + '" width="64" height="26" rx="5" fill="#f1ede4" stroke="#b7ad98"/>';
         s += '<text x="' + (dv.x + 32) + '" y="' + (dv.y + 64) + '" text-anchor="middle" class="ws-dlabel">' + esc(dv.label) + '</text>';
+      } else if (dv.type === 'switch2') {
+        var g1 = !!(st.sw && st.sw[dv.id]), g2 = !!(st.sw && st.sw[dv.id + ':b']);
+        s += '<g class="ws-tap">';
+        s += '<rect x="' + dv.x + '" y="' + dv.y + '" width="60" height="64" rx="8" fill="#fff" stroke="' + (g1 || g2 ? '#2fbf55' : '#c9d2e2') + '" stroke-width="2"/>';
+        s += '<image href="' + def.img + '" x="' + (dv.x + 4) + '" y="' + (dv.y + 2) + '" width="52" height="60" preserveAspectRatio="xMidYMid slice"/>';
+        s += '<rect x="' + (dv.x + 14) + '" y="' + (dv.y + (g1 ? 20 : 34)) + '" width="12" height="9" rx="2" fill="' + (g1 ? '#2fbf55' : '#9aa5b4') + '" opacity=".85"/>';
+        s += '<rect x="' + (dv.x + 34) + '" y="' + (dv.y + (g2 ? 20 : 34)) + '" width="12" height="9" rx="2" fill="' + (g2 ? '#2fbf55' : '#9aa5b4') + '" opacity=".85"/>';
+        s += '<rect x="' + dv.x + '" y="' + dv.y + '" width="30" height="64" fill="transparent" data-ws-sw="' + dv.id + '"/>';
+        s += '<rect x="' + (dv.x + 30) + '" y="' + dv.y + '" width="30" height="64" fill="transparent" data-ws-sw="' + dv.id + ':b"/>';
+        s += '</g>';
+        s += '<text x="' + (dv.x + 30) + '" y="' + (dv.y + 88) + '" text-anchor="middle" class="ws-dlabel">' + esc(dv.label) + '</text>';
+        s += '<text x="' + (dv.x + 30) + '" y="' + (dv.y + 100) + '" text-anchor="middle" class="ws-dstate ' + (g1 || g2 ? 'on' : '') + '">1 ' + (g1 ? 'ON' : 'OFF') + ' . 2 ' + (g2 ? 'ON' : 'OFF') + '</text>';
       } else if (dv.type === 'switch' || dv.type === 'switch3') {
         var on = !!(st.sw && st.sw[dv.id]);
         s += '<g class="ws-tap">';
@@ -719,13 +805,29 @@
     var st = {
       wires: [], power: false, tripped: false, sw: {}, tester: {}, strikes: 0
     };
-    mission.devices.forEach(function (dv) { if (dv.type === 'switch' || dv.type === 'switch3') st.sw[dv.id] = true; });
+    Object.assign(st.sw, allOn(mission));
     if (opts.saved && opts.saved.wires) {
       st.wires = opts.saved.wires.filter(function (w) { return terms.map[w.a] && terms.map[w.b] && COLORS[w.color]; }).map(function (w) { return { a: w.a, b: w.b, color: w.color }; });
       st.strikes = opts.saved.strikes | 0;
       st.demo = !!opts.saved.demo;
     }
     var ui = { color: 'black', pending: null, selWire: null, meter: false, hint: null, showGhost: false, report: null, sheet: false, meterRead: null };
+    // Guided ("wire it with me") mode: only the next job-sheet conductor may be run.
+    var guide = (opts.guide && mission.solution.length) ? opts.guide : null;
+    var guideDone = false, guideMiss = 0;
+    if (guide) ui.sheet = true;
+    function guideStep() { return guide ? nextHint(mission, st.wires) : null; }
+    function guideWhy(h) { return (guide && guide.whys && h) ? (guide.whys[h.index] || '') : ''; }
+    function checkGuideDone() {
+      if (!guide || guideDone || guideStep() || !st.power || st.tripped) return;
+      var rep = inspect(mission, terms, st);
+      if (rep.pass) {
+        guideDone = true;
+        ui.report = rep;
+        sfx('win');
+        if (guide.onDone) guide.onDone(rep, guideMiss);
+      }
+    }
     var history = [];
     var sim = null;
 
@@ -778,9 +880,13 @@
       if (name === 'main') {
         st.power = !st.power;
         ui.pending = null;
-        if (st.power) {
+        if (st.power && guide && guideStep()) {
+          st.power = false;
+          toast('Finish every step of the job sheet before restoring power.', 'lock');
+        } else if (st.power) {
           resolve(true);
           if (!st.tripped) toast('MAIN ON: circuit energised at 120 V. Flip the switches to test.', 'bolt');
+          checkGuideDone();
         } else { sim = null; sfx('click'); toast('MAIN OFF: circuit locked out. Safe to work.', 'lock'); }
       } else if (name === 'reset') {
         if (!st.tripped) { toast('Branch breaker is ON. It trips by itself on an overload or short.', 'info'); return; }
@@ -846,6 +952,20 @@
         return;
       }
       ui.selWire = null;
+      if (guide) {
+        var gs = guideStep();
+        if (!gs) { toast(st.power ? 'All conductors are in and the circuit is live. Flip the switches and watch it work.' : 'All conductors are in. Restore power: tap MAIN ON.', 'check'); return; }
+        if (st.power) return shock('touch wiring');
+        var want = !ui.pending ? [gs.a, gs.b] : [ui.pending === gs.a ? gs.b : gs.a];
+        if (ui.pending === id) { ui.pending = null; draw(); return; }
+        if (want.indexOf(id) < 0) {
+          guideMiss++;
+          sfx('trip');
+          toast('Not that one (' + terms.map[id].name + '). ' + (ui.pending ? 'Finish at ' + terms.map[want[0]].name + '.' : 'Start at ' + terms.map[gs.a].name + ' or ' + terms.map[gs.b].name + '.'), 'info');
+          return;
+        }
+        ui.color = gs.color;
+      }
       if (!ui.pending) { ui.pending = id; sfx('probe'); draw(); return; }
       if (ui.pending === id) { ui.pending = null; draw(); return; }
       var a = ui.pending;
@@ -861,6 +981,17 @@
       if (ui.meter) {
         msg = ui.meterRead ? '<b>' + esc(ui.meterRead.name) + '</b>: ' + ui.meterRead.v.toFixed(1) + ' V AC to ground' : 'Voltage tester: tap any screw, bar or wire nut.';
         cls = ' meter';
+      } else if (guide && !ui.pending && guideStep()) {
+        var gs = guideStep();
+        msg = '<span class="ws-step-n">Step ' + (gs.index + 1) + ' of ' + mission.solution.length + '</span> Run a <b>' + COLORS[gs.color].label.toUpperCase() + '</b> wire from <b>' + esc(terms.map[gs.a].name) + '</b> to <b>' + esc(terms.map[gs.b].name) + '</b>.' +
+          (guideWhy(gs) ? '<span class="ws-why">' + esc(guideWhy(gs)) + '</span>' : '');
+        cls = ' hint guided';
+      } else if (guide && !guideStep() && !st.power) {
+        msg = '<span class="ws-step-n">All ' + mission.solution.length + ' conductors in</span> Close up the box and restore power: tap <b>MAIN ON</b>.';
+        cls = ' live';
+      } else if (guide && guideDone) {
+        msg = '<span class="ws-step-n">It works!</span> The live test passed. Flip the switches and watch the lamps, or use the tester on any screw.';
+        cls = ' live';
       } else if (ui.pending) {
         msg = 'Run a <b>' + COLORS[ui.color].label.toUpperCase() + '</b> wire from <b>' + esc(terms.map[ui.pending].name) + '</b>: now tap the other end.';
         cls = ' pending';
@@ -897,6 +1028,10 @@
           rows += '<div class="ws-ro"><img src="' + IMG.outlet + '" alt=""><div><b>' + esc(dv.label) + '</b><span>' +
             (plugged ? 'Tester: ' + (live() && tp ? esc(tp.text) : 'no power') : 'Tester unplugged') + '</span></div>' +
             '<button type="button" class="btn sm ghost" data-ws-tester="' + dv.id + '">' + (plugged ? 'Unplug' : 'Plug in tester') + '</button></div>';
+        } else if (dv.type === 'switch2') {
+          var a1 = !!st.sw[dv.id], a2 = !!st.sw[dv.id + ':b'];
+          rows += '<div class="ws-ro"><img src="' + IMG.switch2 + '" alt=""><div><b>' + esc(dv.label) + '</b><span>Gang 1 ' + (a1 ? 'ON' : 'OFF') + ' . Gang 2 ' + (a2 ? 'ON' : 'OFF') + '</span></div>' +
+            '<button type="button" class="btn sm ghost" data-ws-sw="' + dv.id + '">Flip 1</button><button type="button" class="btn sm ghost" data-ws-sw="' + dv.id + ':b">Flip 2</button></div>';
         } else {
           var on = !!st.sw[dv.id];
           rows += '<div class="ws-ro"><img src="' + IMG.switch + '" alt=""><div><b>' + esc(dv.label) + '</b><span>' + (dv.type === 'switch3' ? (on ? 'UP' : 'DOWN') : (on ? 'ON' : 'OFF')) + '</span></div>' +
@@ -942,6 +1077,7 @@
     }
 
     function draw() {
+      if (guide) { ui.hint = st.power ? null : guideStep(); ui.showGhost = !!ui.hint; }
       var counts = wireCounts(st.wires);
       if (st.power && !sim) resolve(false);
       var ctx = { pending: ui.pending, selWire: ui.selWire, counts: counts, hint: ui.hint, showGhost: ui.showGhost, meter: ui.meter, live: live(), sim: sim };
@@ -957,11 +1093,11 @@
           '<div class="ws-stage' + (ctx.live ? ' live' : '') + (ui.meter ? ' metering' : '') + '">' + boardSVG(mission, terms, st, ctx) + '</div>' +
           '<div class="ws-actions">' +
             '<button type="button" class="btn ' + (st.power ? 'ws-off' : 'amber') + '" data-ws-act="main" id="ws-main">' + icon('power') + (st.power ? ' MAIN OFF (lock out)' : ' MAIN ON (restore power)') + '</button>' +
-            '<div class="ws-tools">' +
+            '<div class="ws-tools' + (guide ? ' g2' : '') + '">' +
               '<button type="button" class="btn sm ghost" data-ws-act="undo" id="ws-undo">' + icon('undo') + ' Undo</button>' +
               '<button type="button" class="btn sm ghost' + (ui.meter ? ' on' : '') + '" data-ws-act="meter" id="ws-meter">' + icon('probe') + ' Tester</button>' +
-              '<button type="button" class="btn sm ghost" data-ws-act="hint" id="ws-hint">' + icon('bulb') + ' Next wire</button>' +
-              '<button type="button" class="btn sm ghost" data-ws-act="clear" id="ws-clear">' + icon('trash') + ' Strip all</button>' +
+              (guide ? '' : '<button type="button" class="btn sm ghost" data-ws-act="hint" id="ws-hint">' + icon('bulb') + ' Next wire</button>' +
+              '<button type="button" class="btn sm ghost" data-ws-act="clear" id="ws-clear">' + icon('trash') + ' Strip all</button>') +
             '</div>' +
             '<button type="button" class="btn big" data-ws-act="inspect" id="ws-inspect">' + icon('shield') + ' Run inspection</button>' +
           '</div>' +
@@ -1016,6 +1152,7 @@
       simulation: function () { return sim; },
       inspect: function () { return inspect(mission, terms, st); },
       tap: tapTerminal,
+      guideDone: function () { return guideDone; },
       act: act,
       setColor: function (c) { if (COLORS[c]) ui.color = c; draw(); },
       destroy: function () { host.innerHTML = ''; }

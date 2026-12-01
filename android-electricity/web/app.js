@@ -11,11 +11,12 @@
 (function () {
   'use strict';
 
-  var APP_VERSION = '2.1';
+  var APP_VERSION = '2.2';
   var APP_AUTHOR = 'Emmanuel Suah';
   var Engine = window.ElecEngine;
   var Tools = window.ElecTools;
   var Workshop = window.ElecWorkshop;
+  var WClass = window.ElecWiringClass;
 
   /* ------------------------ audio, haptics & share ----------------------- */
   var audioCtx = null;
@@ -171,7 +172,7 @@
     return {
       quiz: {}, done: {}, exam: null, name: '', theme: 'day', simView: 'real',
       sound: true, stars: {}, labs: {}, savedCircuits: [], activeTool: 'resistor',
-      days: {}, sandbox: null, workshop: {}, wstars: {}
+      days: {}, sandbox: null, workshop: {}, wstars: {}, wclass: {}
     };
   }
   var S = defaultState();
@@ -1331,6 +1332,8 @@
   function workshopTotal() { return workshopJobs().length; }
   function workshopDoneCount() { return workshopJobs().filter(function (m) { return S.wstars && S.wstars[m.id] > 0; }).length; }
   function workshopStarTotal() { return workshopJobs().reduce(function (a, m) { return a + ((S.wstars && S.wstars[m.id]) || 0); }, 0); }
+  function wclassTotal() { return (WClass && WClass.LESSONS) ? WClass.LESSONS.length : 0; }
+  function wclassDoneCount() { return ((WClass && WClass.LESSONS) || []).filter(function (l) { return S.wclass && S.wclass[l.id]; }).length; }
   function starCount() {
     return Object.keys(S.stars || {}).filter(function (k) { return S.stars[k]; }).length;
   }
@@ -1350,6 +1353,8 @@
       case 'labs': renderLabs(); break;
       case 'lab': renderLab(screen.id); break;
       case 'workshop': renderWorkshop(); break;
+      case 'wclass': renderWClass(); break;
+      case 'wlesson': renderWLesson(screen.id); break;
       case 'wjob': renderWorkshopJob(screen.id); break;
       case 'guide': renderGuide(); break;
       case 'guideChapter': renderGuideChapter(screen.id); break;
@@ -1406,6 +1411,7 @@
           '<span class="chip">' + I('flame') + streak() + ' day streak</span>' +
         '</div>' +
         '<button class="btn big amber" data-go="workshop" id="home-workshop">' + I('cable') + ' Hands-on wiring workshop</button>' +
+        '<button class="btn big ghost" id="home-wclass">' + I('book') + ' Wiring class: step-by-step lessons</button>' +
         '<button class="btn big ghost" data-go="levels">' + I('rocket') + ' Start learning</button>' +
         '<div class="two-col" style="margin-top:8px">' +
           '<button class="btn ghost" style="width:100%" data-go="sandbox">' + I('grid') + ' Open sandbox</button>' +
@@ -1427,6 +1433,7 @@
       navbar('home'));
     $all('[data-go]', app).forEach(function (b) { b.onclick = function () { goTab(b.getAttribute('data-go')); }; });
     var hl = $('#home-labs', app); if (hl) hl.onclick = function () { go('labs'); };
+    var hwc = $('#home-wclass', app); if (hwc) hwc.onclick = function () { go('wclass'); };
     bindHardwareCards();
   }
   function card(icon, title, body) {
@@ -1443,6 +1450,7 @@
         '<button type="button" class="btn sm ghost" id="learn-open-labs">' + I('alert') + ' Fault-finding lab (' + solvedLabCount() + '/' + totalLabs + ')</button>' +
         '<button type="button" class="btn sm ghost" id="learn-open-guide">' + I('book') + ' Field guide</button>' +
         '<button type="button" class="btn sm ghost" id="learn-open-workshop">' + I('cable') + ' Wiring workshop</button>' +
+        '<button type="button" class="btn sm ghost" id="learn-open-wclass">' + I('book') + ' Wiring class (' + wclassDoneCount() + '/' + wclassTotal() + ')</button>' +
       '</div>' +
       '<div id="learn-results"></div>' +
       '<div class="card-list" id="levels-list">' +
@@ -1460,6 +1468,7 @@
     var labBtn = $('#learn-open-labs', app); if (labBtn) labBtn.onclick = function () { go('labs'); };
     var gdBtn = $('#learn-open-guide', app); if (gdBtn) gdBtn.onclick = function () { go('guide'); };
     var wkBtn = $('#learn-open-workshop', app); if (wkBtn) wkBtn.onclick = function () { goTab('workshop'); };
+    var wcBtn = $('#learn-open-wclass', app); if (wcBtn) wcBtn.onclick = function () { go('wclass'); };
     var starOnly = false;
     var sInput = $('#learn-search', app), sRes = $('#learn-results', app), lvList = $('#levels-list', app), stBtn = $('#learn-star-filter', app);
     function updateFilter() {
@@ -2374,6 +2383,9 @@
     var jobs = workshopJobs();
     var i = jobs.indexOf(m);
     if (m.free || i <= 0) return true;
+    if (S.wstars && S.wstars[m.id] > 0) return true;
+    var taught = WClass && WClass.lessonForMission(m.id);
+    if (taught && S.wclass && S.wclass[taught.id]) return true;
     return !!(S.wstars && S.wstars[jobs[i - 1].id] > 0);
   }
   function renderWorkshop() {
@@ -2392,6 +2404,12 @@
       ].map(function (it) {
         return '<div class="ws-mat"><img src="' + it[0] + '" alt="' + esc(it[1]) + '" loading="lazy"><b>' + esc(it[1]) + '</b><span>' + esc(it[2]) + '</span></div>';
       }).join('') + '</div>' +
+      '<div class="card level-card" id="ws-open-class" style="margin-top:12px">' +
+        '<div class="lc-ico">' + I('book') + '</div>' +
+        '<div style="flex:1"><h3>Wiring class</h3>' +
+        '<p>Step-by-step lessons: lamp holder, switch, receptacle, pigtails, 2-gang switch, 3-way and more (' + wclassDoneCount() + ' / ' + wclassTotal() + ' done).</p></div>' +
+        I('chevR') +
+      '</div>' +
       '<div class="progressbar" style="margin:12px 0"><i style="width:' + (workshopTotal() ? 100 * workshopDoneCount() / workshopTotal() : 0) + '%"></i></div>' +
       '<div class="card-list">' + ms.map(function (m) {
         var stars = (S.wstars && S.wstars[m.id]) || 0;
@@ -2410,10 +2428,11 @@
       }).join('') + '</div>' +
       '<div class="tip"><b>Shop rule:</b> the MAIN breaker must be OFF while you touch any conductor. Working live costs you a star, just like a real inspection.</div>' +
       navbar('workshop'));
+    var oc = $('#ws-open-class', app); if (oc) oc.onclick = function () { go('wclass'); };
     $all('[data-wjob]', app).forEach(function (b) {
       b.onclick = function () {
         var m = Workshop.missionById(b.getAttribute('data-wjob'));
-        if (!workshopUnlocked(m)) { toast('Pass the previous wiring job first', 'lock'); return; }
+        if (!workshopUnlocked(m)) { toast('Pass the previous job, or finish its Wiring class lesson first', 'lock'); return; }
         go('wjob', { id: m.id });
       };
     });
@@ -2472,6 +2491,115 @@
       inst.act('autowire');
       toast('Finished job loaded. Study each conductor, then try it yourself with Fresh board.', 'eye');
     };
+  }
+
+  /* ============================ WIRING CLASS ============================ */
+  var SCREW_FILL = { brass: ['#e0b23a', '#7a5a00'], silver: ['#dfe5ec', '#66717f'], green: ['#36b24f', '#145a22'], dark: ['#3a3d45', '#0b0c0f'], black: ['#1d1f24', '#000'], white: ['#f4f4f2', '#8d96a8'], wgreen: ['#2e9e44', '#145a22'] };
+  function screwDot(kind) {
+    var c = SCREW_FILL[kind] || SCREW_FILL.brass;
+    var isWire = kind === 'black' || kind === 'white' || kind === 'wgreen';
+    if (isWire) return '<svg viewBox="0 0 40 20" class="wl-dot"><rect x="2" y="6" width="36" height="8" rx="4" fill="' + c[0] + '" stroke="' + c[1] + '" stroke-width="1.5"/></svg>';
+    return '<svg viewBox="0 0 20 20" class="wl-dot"><circle cx="10" cy="10" r="8" fill="' + c[0] + '" stroke="' + c[1] + '" stroke-width="1.6"/><path d="M5.5 5.5 14.5 14.5" stroke="' + c[1] + '" stroke-width="1.8"/></svg>';
+  }
+  function wclassImg(key) { return (Workshop && Workshop.IMG && Workshop.IMG[key]) || PART_IMG.switch; }
+  function renderWClass() {
+    var ls = (WClass && WClass.LESSONS) || [];
+    h(topbar('Wiring Class', true) +
+      '<div class="screen-title">Wiring class</div>' +
+      '<div class="screen-sub">Learn how to connect each device step by step: what every screw does, the rules, then wire it with a guide on the live board, quiz yourself and practise solo.</div>' +
+      '<div class="progressbar" style="margin-bottom:12px"><i style="width:' + (ls.length ? 100 * wclassDoneCount() / ls.length : 0) + '%"></i></div>' +
+      '<div class="card-list">' + ls.map(function (l, i) {
+        var done = !!(S.wclass && S.wclass[l.id]);
+        var m = l.mission && Workshop ? Workshop.missionById(l.mission) : null;
+        return '<div class="card lesson-row wl-row' + (done ? ' done' : '') + '" data-wlesson="' + esc(l.id) + '">' +
+          '<img class="wl-thumb" src="' + wclassImg(l.device) + '" alt="">' +
+          '<div style="flex:1"><h4>' + (i + 1) + '. ' + esc(l.title) + '</h4>' +
+          '<div class="lr-sub">' + (m ? '<span class="tag">' + I('cable') + ' Guided wiring: ' + m.solution.length + ' steps</span>' : '<span class="tag">' + I('shield') + ' Safety basics</span>') +
+          '<span class="tag">' + l.quiz.length + ' quiz</span>' +
+          (done ? '<span class="tag" style="color:var(--good)">Completed</span>' : '') + '</div></div>' +
+          '<span style="color:var(--muted)">' + I(done ? 'check' : 'chevR') + '</span></div>';
+      }).join('') + '</div>' +
+      navbar('workshop'));
+    $all('[data-wlesson]', app).forEach(function (b) { b.onclick = function () { go('wlesson', { id: b.getAttribute('data-wlesson') }); }; });
+  }
+  function renderWLesson(id) {
+    var ls = WClass.LESSONS;
+    var L = WClass.lessonById(id);
+    var idx = ls.indexOf(L);
+    var nextL = ls[idx + 1] || null;
+    var m = L.mission ? Workshop.missionById(L.mission) : null;
+    var wired = !m, answers = {}, sec = 1;
+    S.wclass = S.wclass || {};
+    h(topbar('Lesson ' + (idx + 1) + ' of ' + ls.length, true) +
+      '<div class="card wl-head"><img src="' + wclassImg(L.device) + '" alt=""><div><div class="wl-title">' + esc(L.title) + '</div><div class="muted" style="font-size:13.5px">' + esc(L.goal) + '</div></div></div>' +
+      '<div class="group-label">' + (sec++) + '. Know the device</div>' +
+      '<div class="card"><p style="margin:0 0 10px">' + esc(L.intro) + '</p>' +
+        '<div class="wl-anatomy">' + L.anatomy.map(function (a) {
+          return '<div class="wl-part">' + (a.img ? '<img src="' + wclassImg(a.img) + '" alt="">' : '<span class="wl-dot-wrap">' + screwDot(a.dot) + '</span>') +
+            '<div><b>' + esc(a.name) + '</b><span>' + esc(a.text) + '</span></div></div>';
+        }).join('') + '</div></div>' +
+      '<div class="group-label">' + (sec++) + '. Key rules</div>' +
+      '<div class="card"><ul class="wl-rules">' + L.rules.map(function (r) { return '<li><span class="ws-ck">' + I('check') + '</span><span>' + esc(r) + '</span></li>'; }).join('') + '</ul></div>' +
+      (m ? '<div class="group-label">' + (sec++) + '. Wire it with me</div>' +
+        '<div class="tip"><b>How it works:</b> the board shows one conductor at a time. Tap the two glowing terminals to run it, read why, and keep going. When every wire is in, tap MAIN ON to test it live.</div>' +
+        '<div id="wl-board"></div>' : '') +
+      '<div class="group-label">' + (sec++) + '. Check your understanding</div>' +
+      '<div id="wl-quiz"></div>' +
+      '<div id="wl-finish"></div>' +
+      navbar('workshop'));
+
+    function finish() {
+      var quizOk = L.quiz.every(function (q, qi) { return answers[qi] === q.a; });
+      var fin = $('#wl-finish', app); if (!fin) return;
+      if (!(wired && quizOk) && !S.wclass[L.id]) {
+        fin.innerHTML = '<div class="card wl-progress muted">' + (m ? (wired ? I('check') + ' Wiring done. ' : 'Finish the guided wiring. ') : '') + (quizOk ? I('check') + ' Quiz done.' : 'Answer every question correctly to complete the lesson.') + '</div>';
+        return;
+      }
+      if (!S.wclass[L.id]) { S.wclass[L.id] = true; kvSet('state', S); sfx('win'); toast('Lesson complete: ' + L.title, 'trophy'); }
+      fin.innerHTML = '<div class="card wl-done"><div class="wl-title" style="color:var(--good)">' + I('trophy') + ' Lesson complete</div>' +
+        '<p class="muted" style="margin:4px 0 0">' + (m ? 'Now do it without the guide: no hints, no glowing terminals, a full inspection and up to 3 stars.' : 'You know the safety rules. Next, connect your first light.') + '</p>' +
+        (m ? '<button type="button" class="btn big amber" id="wl-practice">' + I('cable') + ' Practise solo: ' + esc(m.title) + '</button>' : '') +
+        (nextL ? '<button type="button" class="btn big ' + (m ? 'ghost' : 'amber') + '" id="wl-next">' + I('arrowR') + ' Next lesson: ' + esc(nextL.title) + '</button>' :
+          '<button type="button" class="btn big ghost" id="wl-all">' + I('list') + ' All lessons</button>') + '</div>';
+      var pr = $('#wl-practice', fin); if (pr) pr.onclick = function () { go('wjob', { id: m.id }); };
+      var nx = $('#wl-next', fin); if (nx) nx.onclick = function () { go('wlesson', { id: nextL.id }); };
+      var al = $('#wl-all', fin); if (al) al.onclick = function () { go('wclass'); };
+    }
+    function drawQuiz() {
+      var host = $('#wl-quiz', app);
+      host.innerHTML = L.quiz.map(function (q, qi) {
+        var ans = answers[qi];
+        return '<div class="card wl-q"><div class="wl-qt">' + (qi + 1) + '. ' + esc(q.q) + '</div>' +
+          q.o.map(function (o, oi) {
+            var cls = ans === oi ? (oi === q.a ? ' right' : ' wrong') : '';
+            return '<button type="button" class="opt wl-opt' + cls + '" data-wq="' + qi + '" data-wo="' + oi + '">' + esc(o) + '</button>';
+          }).join('') +
+          (ans != null ? '<div class="wl-why ' + (ans === q.a ? 'ok' : 'bad') + '">' + (ans === q.a ? '<b>Correct.</b> ' : '<b>Not quite.</b> ') + esc(q.why) + '</div>' : '') +
+          '</div>';
+      }).join('');
+      $all('[data-wq]', host).forEach(function (b) {
+        b.onclick = function () {
+          var qi = +b.getAttribute('data-wq'), oi = +b.getAttribute('data-wo');
+          answers[qi] = oi;
+          sfx(oi === L.quiz[qi].a ? 'probe' : 'trip');
+          drawQuiz();
+          finish();
+        };
+      });
+    }
+    var inst = null;
+    if (m) {
+      inst = Workshop.mount($('#wl-board', app), m.id, {
+        icon: I, sfx: sfx, toast: toast,
+        guide: {
+          whys: L.whys || [],
+          onDone: function () { wired = true; toast('It works! The live test passed.', 'check'); finish(); }
+        }
+      });
+      currentSim = { destroy: function () { inst.destroy(); } };
+    }
+    drawQuiz();
+    finish();
   }
 
   function renderGuide() {
@@ -2597,6 +2725,7 @@
         '<div class="field"><label>Your name (for certificate)</label><input id="pname" value="' + esc(S.name) + '" placeholder="Your name" maxlength="40"></div>' +
         '<div class="row-between"><span class="count">Lessons completed</span><b>' + doneCount() + ' / ' + (COURSE ? COURSE.topics.length : 0) + '</b></div>' +
         '<div class="progressbar" style="margin:8px 0"><i style="width:' + (100 * doneCount() / (COURSE ? COURSE.topics.length : 1)) + '%"></i></div>' +
+        '<div class="row-between"><span class="count">Wiring class lessons</span><b>' + wclassDoneCount() + ' / ' + wclassTotal() + '</b></div>' +
         '<div class="row-between"><span class="count">Wiring jobs passed</span><b>' + workshopDoneCount() + ' / ' + workshopTotal() + ' (' + workshopStarTotal() + ' stars)</b></div>' +
         '<div class="row-between"><span class="count">Fault labs repaired</span><b>' + solvedLabCount() + ' / ' + totalLabs + '</b></div>' +
         '<div class="row-between"><span class="count">Bookmarked lessons</span><b>' + starCount() + '</b></div>' +

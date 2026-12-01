@@ -9,7 +9,7 @@ const path = require('path');
 const vm = require('vm');
 const ctx = vm.createContext({ Math, JSON, Object, Array, String, Number, Boolean, isFinite, parseInt, parseFloat });
 ctx.window = ctx;
-for (const f of ['engine.js', 'workshop.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, f), 'utf8'), ctx, { filename: f });
+for (const f of ['engine.js', 'workshop.js', 'wclass.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, f), 'utf8'), ctx, { filename: f });
 const WS = ctx.ElecWorkshop;
 
 let failures = 0;
@@ -80,6 +80,26 @@ check('empty board fails inspection', !WS.inspect('w2', { wires: [] }).pass);
 // Hint walks the job sheet.
 const h = WS.nextHint(WS.missionById('w1'), W(WS.missionById('w1').solution.slice(0, 3)));
 check('next-wire hint follows job sheet', h && h.index === 3);
+
+// Wiring class: every guided lesson explains each job-sheet step exactly once.
+const WC = ctx.ElecWiringClass;
+check('wiring class has 9 lessons', WC.LESSONS.length === 9);
+for (const L of WC.LESSONS) {
+  if (L.mission) {
+    const m = WS.missionById(L.mission);
+    check(L.id + ' guided steps match ' + m.id + ' (' + m.solution.length + ')', m.id === L.mission && (L.whys || []).length === m.solution.length, (L.whys || []).length + ' whys');
+  }
+  check(L.id + ' quiz answers valid', L.quiz.length >= 3 && L.quiz.every(q => q.a >= 0 && q.a < q.o.length && q.why));
+}
+// 2-gang switch: each gang controls its own lamp.
+const m8 = W(WS.missionById('w8').solution);
+for (const c of [[true, true], [true, false], [false, true], [false, false]]) {
+  s = WS.simulate('w8', { wires: m8, power: true, tripped: false, sw: { sw1: c[0], 'sw1:b': c[1] }, tester: {} });
+  check('2-gang gang1=' + (c[0] ? 'ON' : 'OFF') + ' gang2=' + (c[1] ? 'ON' : 'OFF'), s.lamps.lamp1.on === c[0] && s.lamps.lamp2.on === c[1]);
+}
+// Pigtailed receptacles both correct.
+s = WS.simulate('w7', { wires: W(WS.missionById('w7').solution), power: true, tripped: false, sw: {}, tester: { out1: true, out2: true } });
+check('pigtailed receptacles both read CORRECT', s.testers.out1.code === 'correct' && s.testers.out2.code === 'correct');
 
 if (failures) { console.log('\n' + failures + ' WORKSHOP TEST(S) FAILED'); process.exit(1); }
 console.log('\nALL WORKSHOP TESTS PASSED');
