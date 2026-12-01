@@ -51,7 +51,7 @@ node "$WEB/engine.test.cjs"
 
 rm -rf "$WWW"
 mkdir -p "$WWW/data"
-cp "$WEB/index.html" "$WEB/styles.css" "$WEB/icons.js" "$WEB/engine.js" "$WEB/app.js" "$WEB/favicon.svg" "$WWW/"
+cp "$WEB/index.html" "$WEB/styles.css" "$WEB/icons.js" "$WEB/engine.js" "$WEB/tools.js" "$WEB/app.js" "$WEB/favicon.svg" "$WWW/"
 cp -R "$WEB/img" "$WWW/img"
 
 node "$WEB/gen_course.js" "$WWW/data"
@@ -90,7 +90,7 @@ rm -f "$BUILD/res.zip" "$BUILD/unsigned.apk" "$BUILD/aligned.apk" "$BUILD"/ElecS
     -I "$TOOLS/android.jar" \
     --manifest "$APP/src/main/AndroidManifest.xml" \
     --min-sdk-version 23 --target-sdk-version 34 \
-    --version-code 1 --version-name 1.0 \
+    --version-code 2 --version-name 2.0 \
     "$BUILD/res.zip" \
     -A "$APP/src/main/assets"
 

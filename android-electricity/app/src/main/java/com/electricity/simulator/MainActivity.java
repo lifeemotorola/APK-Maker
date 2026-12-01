@@ -1,9 +1,15 @@
 package com.electricity.simulator;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.print.PrintManager;
 import android.util.Log;
 import android.view.ViewGroup;
@@ -78,6 +84,61 @@ public class MainActivity extends Activity {
                                     webView.createPrintDocumentAdapter("ElecSim-Certificate"), null);
                         } catch (Throwable t) {
                             Log.e(TAG, "print failed", t);
+                        }
+                    }
+                });
+            }
+
+            @JavascriptInterface
+            @SuppressWarnings("deprecation")
+            public void haptic(final int ms) {
+                try {
+                    Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+                    if (v != null && v.hasVibrator()) {
+                        int dur = Math.max(8, Math.min(120, ms));
+                        if (Build.VERSION.SDK_INT >= 26) {
+                            v.vibrate(VibrationEffect.createOneShot(dur, VibrationEffect.DEFAULT_AMPLITUDE));
+                        } else {
+                            v.vibrate(dur);
+                        }
+                    }
+                } catch (Throwable t) {
+                    Log.w(TAG, "haptic unavailable", t);
+                }
+            }
+
+            @JavascriptInterface
+            public void copyText(final String label, final String text) {
+                webView.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                            if (cm != null) {
+                                cm.setPrimaryClip(ClipData.newPlainText(
+                                        label != null ? label : "ElecSim",
+                                        text != null ? text : ""));
+                            }
+                        } catch (Throwable t) {
+                            Log.w(TAG, "clipboard copy failed", t);
+                        }
+                    }
+                });
+            }
+
+            @JavascriptInterface
+            public void shareText(final String title, final String text) {
+                webView.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            Intent send = new Intent(Intent.ACTION_SEND);
+                            send.setType("text/plain");
+                            if (title != null) send.putExtra(Intent.EXTRA_SUBJECT, title);
+                            send.putExtra(Intent.EXTRA_TEXT, text != null ? text : "");
+                            startActivity(Intent.createChooser(send, title != null ? title : "Share from ElecSim"));
+                        } catch (Throwable t) {
+                            Log.w(TAG, "share failed", t);
                         }
                     }
                 });

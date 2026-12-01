@@ -346,8 +346,17 @@ async function runSuite() {
   ctx.globalThis = ctx;
   ctx.self = ctx;
 
+  const bridgeCalls = { haptics: 0, copies: 0, shares: 0 };
+  ctx.Android = {
+    printPage() { win._printed = true; },
+    haptic() { bridgeCalls.haptics++; },
+    copyText() { bridgeCalls.copies++; },
+    shareText() { bridgeCalls.shares++; }
+  };
+
   vm.runInContext(fs.readFileSync(path.join(WEB, 'icons.js'), 'utf8'), ctx, { filename: 'icons.js' });
   vm.runInContext(fs.readFileSync(path.join(WEB, 'engine.js'), 'utf8'), ctx, { filename: 'engine.js' });
+  vm.runInContext(fs.readFileSync(path.join(WEB, 'tools.js'), 'utf8'), ctx, { filename: 'tools.js' });
   vm.runInContext(fs.readFileSync(path.join(WEB, 'app.js'), 'utf8'), ctx, { filename: 'app.js' });
 
   // Flush boot promises
@@ -425,11 +434,26 @@ async function runSuite() {
   app.querySelector('.view-seg button[data-v="real"]').click();
   assert.ok(app.querySelector('#sb-host image'), 'Real-world mode restores studio hardware images');
 
-  for (const preset of ['house', 'lamp', 'parallel', 'led', 'rlc']) {
+  // Test Live Two-Probe Multimeter mode
+  app.querySelector('[data-preset="house"]').click();
+  const probeBtn = app.querySelector('#sim-probe-btn');
+  assert.ok(probeBtn, 'Probe multimeter button exists in simulator header');
+  probeBtn.click();
+  assert.ok(app.querySelector('#probe-lcd'), 'Live multimeter LCD bar opens in Probe mode');
+  assert.ok(app.querySelector('#probe-lcd').textContent.includes('120'), 'Multimeter LCD reads 120V AC');
+  app.querySelector('#probe-swap').click();
+  app.querySelector('.sim-stage').dispatchEvent({ type: 'pointerdown', clientX: 120, clientY: 50 });
+  probeBtn.click(); // exit probe mode so editable stage placement works below
+  assert.strictEqual(app.querySelector('#probe-lcd'), null, 'Probe bar closes cleanly');
+
+  for (const preset of ['house', 'duallamp', 'lamp', 'parallel', 'led', 'bridge', 'rlc']) {
     const pb = app.querySelector(`[data-preset="${preset}"]`);
     assert.ok(pb, `Preset button ${preset} exists`);
     pb.click();
     assert.ok(app.querySelector('#sb-ro .readouts'), `Preset ${preset} rendered readouts`);
+    if (preset === 'duallamp') {
+      assert.strictEqual(app.querySelectorAll('#sb-host .live-item').length, 2, 'Dual lamps preset renders 2 independent real-time bulbs');
+    }
     const slider = app.querySelector('#sb-ctl .ctl-range');
     if (slider) {
       slider.value = '12';
@@ -446,7 +470,7 @@ async function runSuite() {
     if (flip) flip.click();
   }
 
-  // Place component in Sandbox + exercise inspector (with studio thumbnail)
+  // Place component in Sandbox + exercise inspector (with studio thumbnail) + Undo/Redo + Saved slots + JSON Export/Import
   app.querySelector('.sim-tools .tool[data-tool="battery"]').click();
   app.querySelector('.sim-stage').dispatchEvent({ type: 'pointerdown', clientX: 72, clientY: 242 });
   const insp = doc.body.querySelector('.inspector');
@@ -459,16 +483,97 @@ async function runSuite() {
   insp.querySelector('#insp-del').click();
   assert.strictEqual(doc.body.querySelector('.inspector'), null, 'Inspector closed after delete');
 
+  assert.ok(!app.querySelector('#sb-undo').disabled, 'Undo enabled after circuit edits');
+  app.querySelector('#sb-undo').click();
+  assert.ok(!app.querySelector('#sb-redo').disabled, 'Redo enabled after Undo');
+  app.querySelector('#sb-redo').click();
+
+  const slotName = app.querySelector('#sb-slot-name');
+  slotName.value = 'Test Rig 1';
+  app.querySelector('#sb-slot-add').click();
+  assert.ok(app.querySelector('[data-slot-load="0"]'), 'Named circuit saved to library');
+  app.querySelector('[data-slot-load="0"]').click();
+  app.querySelector('[data-slot-share="0"]').click();
+  assert.ok(bridgeCalls.shares >= 1, 'Android share bridge invoked');
+
+  app.querySelector('#sb-io-toggle').click();
+  assert.ok(app.querySelector('#sb-json-txt'), 'JSON Export/Import drawer opened');
+  app.querySelector('#sb-json-copy').click();
+  assert.ok(bridgeCalls.copies >= 1, 'Android clipboard bridge invoked');
+  app.querySelector('#sb-json-load').click();
+
   app.querySelector('#sb-save').click();
   app.querySelector('#sb-clear').click();
   app.querySelector('#sb-reset').click();
 
-  // 2. Complete Lesson 1 quiz, then unlock all 34 lessons and render EVERY lesson + live sim!
+  // Test Electrician's Toolkit Hub (all 5 calculators) + Fault-Finding Lab (all 6 challenges)
+  app.querySelector('.navbar [data-go="tools"]').click();
+  assert.ok(app.querySelector('#res-val-out').textContent.includes('4.70 kΩ'), '4-Band decoder defaults to 4.70 kOhm');
+  app.querySelector('[data-bm="5"]').click();
+  assert.ok(app.querySelector('#res-val-out').textContent.includes('1.00 kΩ'), '5-Band decoder computes 1.00 kOhm');
+  app.querySelector('[data-tool-tab="ohm"]').click();
+  assert.ok(app.querySelector('#ohm-out').textContent.includes('144.00 W'), 'Ohm/Power solver computes 144 W for 120V / 100 Ohm');
+  app.querySelector('[data-tool-tab="wire"]').click();
+  assert.ok(app.querySelector('#wd-out').textContent.includes('Voltage Drop'), 'Wire Gauge & Voltage Drop calculator rendered');
+  app.querySelector('[data-tool-tab="led"]').click();
+  app.querySelector('[data-vf="3.2"]').click();
+  assert.ok(app.querySelector('#ld-out').textContent.includes('E12 standard'), 'LED E12 series resistor sizer rendered');
+  app.querySelector('[data-tool-tab="energy"]').click();
+  assert.ok(app.querySelector('#en-out').textContent.includes('Battery Backup'), 'kWh & Battery Backup calculator rendered');
+
+  // Open Live Fault-Finding Lab and verify all 6 challenges + solve Fault 2, 3, 4, 6 live!
+  app.querySelector('#tools-go-labs').click();
+  assert.strictEqual(app.querySelectorAll('[data-lab-id]').length, 6, 'All 6 Fault-Finding Lab challenges listed');
+
+  // Solve Fault 2 (lab_trip: raise lamp from 4 Ohm -> 100 Ohm)
+  app.querySelector('[data-lab-id="lab_trip"]').click();
+  assert.strictEqual(app.querySelector('.lab-banner.ok'), null, 'Fault 2 starts unsolved (MCB tripped)');
+  app.querySelector('#lab-hint-btn').click();
+  const f2Slider = app.querySelector('#lab-ctl .ctl-range[data-id="lmp"]');
+  f2Slider.value = '100';
+  f2Slider.dispatchEvent({ type: 'input' });
+  assert.ok(app.querySelector('.lab-banner.ok'), 'Fault 2 solved in real time once overload cleared');
+
+  // Solve Fault 3 (lab_led: flip battery polarity + set resistor to 390 Ohm)
+  app.querySelector('#lab-next-btn').click();
+  app.querySelector('#lab-ctl .ctl-flip').click();
+  const f3Res = app.querySelector('#lab-ctl .ctl-range[data-id="r"]');
+  f3Res.value = '390';
+  f3Res.dispatchEvent({ type: 'input' });
+  assert.ok(app.querySelector('.lab-banner.ok'), 'Fault 3 (reversed LED) solved in real time');
+
+  // Solve Fault 4 (lab_splice: lower corroded joint from 1200 Ohm -> 2 Ohm)
+  app.querySelector('#lab-next-btn').click();
+  const f4Res = app.querySelector('#lab-ctl .ctl-range[data-id="bad_joint"]');
+  f4Res.value = '2';
+  f4Res.dispatchEvent({ type: 'input' });
+  assert.ok(app.querySelector('.lab-banner.ok'), 'Fault 4 (corroded splice) solved in real time');
+
+  // Solve Fault 6 (lab_rlc: sweep AC frequency to 335 Hz resonance!)
+  app.querySelector('.navbar [data-go="tools"]').click();
+  app.querySelector('#tools-go-labs').click();
+  app.querySelector('[data-lab-id="lab_rlc"]').click();
+  const f6Freq = app.querySelector('#ctl-freq');
+  f6Freq.value = '335';
+  f6Freq.dispatchEvent({ type: 'input' });
+  assert.ok(app.querySelector('.lab-banner.ok'), 'Fault 6 (AC RLC resonance) solved at 335 Hz');
+  assert.ok(bridgeCalls.haptics >= 1, 'Android haptic vibration bridge invoked during interactions');
+
+  // 2. Test Learn search + Bookmark star, complete Lesson 1 quiz, then verify all 34 lessons + live sims!
   app.querySelector('.navbar [data-go="levels"]').click();
   assert.strictEqual(app.querySelectorAll('[data-level]').length, topicsJSON.levels.length, 'All levels listed');
+  const learnSearch = app.querySelector('#learn-search');
+  learnSearch.value = 'Ohm';
+  learnSearch.dispatchEvent({ type: 'input' });
+  assert.ok(app.querySelectorAll('#learn-results [data-topic]').length >= 1, 'Instant lesson search finds Ohm lessons');
+  learnSearch.value = '';
+  learnSearch.dispatchEvent({ type: 'input' });
+
   app.querySelector('[data-level]').click();
   app.querySelector('[data-topic]').click();
   assert.ok(app.querySelector('#theory'), 'Lesson 1 theory rendered');
+  app.querySelector('#lesson-star').click();
+  assert.ok(app.querySelector('#lesson-star').classList.contains('on'), 'Lesson 1 bookmarked');
   app.querySelector('[data-quiz]').click();
   for (const q of topicsJSON.topics[0].quiz) {
     app.querySelector(`.opt[data-i="${q.answer}"]`).click();
@@ -567,7 +672,7 @@ async function runSuite() {
   assert.ok(app.querySelector('.hero'), 'Reset returns cleanly to Home');
   assert.strictEqual(runtimeErrors.length, 0, 'Zero console/runtime errors across entire app');
 
-  console.log(`UI tests: PASS (Home, Sandbox + 4 presets + inspector, all ${topicsJSON.topics.length} lessons + ${liveSimLessons} live sims + quizzes, ${guideJSON.chapters.length} guide chapters, 34-q Final Exam + Certificate, Settings, Theme, Back)`);
+  console.log(`UI tests: PASS (Home, Sandbox + 7 presets + Probe meter + Undo/Redo + Saved slots, Toolkit 5 calculators, 6 Fault Labs, all ${topicsJSON.topics.length} lessons + ${liveSimLessons} live sims + search/bookmarks, ${guideJSON.chapters.length} guide chapters, 34-q Final Exam + Certificate, Android bridge)`);
 }
 
 runSuite().catch(err => {
