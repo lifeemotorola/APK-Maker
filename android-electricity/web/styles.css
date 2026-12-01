@@ -236,6 +236,29 @@ input[type=range]{width:100%;accent-color:var(--accent);height:26px}
 .trip-banner{margin-top:8px;padding:9px 12px;border-radius:10px;background:color-mix(in srgb,var(--bad) 18%,var(--card));
   border:1px solid var(--bad);font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px;color:var(--text)}
 .trip-banner .ico{width:18px;height:18px;color:var(--bad);flex:0 0 18px}
+.live-stage{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-top:1px solid #1a2547;background:linear-gradient(180deg,#081128,#0b1634)}
+.live-item{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:12px;background:#0e1b3d;border:1px solid #223566}
+.bulb-stage{position:relative;width:88px;height:88px;flex:0 0 88px;border-radius:14px;background:#ffffff;overflow:hidden;
+  border:2px solid #2c437c;transition:box-shadow .08s linear,border-color .12s}
+.bulb-stage img{position:absolute;inset:4px;width:calc(100% - 8px);height:calc(100% - 8px);object-fit:contain;display:block;pointer-events:none}
+.bulb-stage .bulb-on{opacity:0;will-change:opacity}
+.live-meta{flex:1;min-width:0;color:#eaf0ff}
+.live-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.live-badge{font-size:11px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;padding:3px 9px;border-radius:999px;
+  border:1px solid #2c437c;background:#13234f;color:#9db2de}
+.live-badge.on{background:rgba(255,209,102,.22);border-color:#ffd166;color:#ffd166}
+.live-badge.led-on{background:rgba(255,95,95,.24);border-color:#ff7b7b;color:#ff9e9e}
+.live-watts{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums;color:#fff}
+.live-sub{font-size:12px;color:#9fb2dc;margin-top:2px;font-variant-numeric:tabular-nums}
+.live-bar{height:6px;border-radius:999px;background:#09122b;border:1px solid #223566;overflow:hidden;margin-top:6px}
+.live-bar i{display:block;height:100%;width:0%;background:linear-gradient(90deg,#ffd166,#fff3b0);border-radius:999px;transition:width .06s linear}
+.live-bar.led i{background:linear-gradient(90deg,#ff5252,#ffb3b3)}
+.live-quick{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.live-quick button{border:1px solid #2e4682;border-radius:8px;background:#142552;color:#dbe7ff;font:inherit;font-size:11.5px;
+  font-weight:700;padding:5px 10px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;line-height:1.2}
+.live-quick button svg{width:14px;height:14px;flex:0 0 14px}
+.live-quick button.on{background:#ffd166;border-color:#ffd166;color:#1a1300}
+.live-quick button.tripped{background:#ff5252;border-color:#ff5252;color:#fff}
 
 /* misc */
 .muted{color:var(--muted)}

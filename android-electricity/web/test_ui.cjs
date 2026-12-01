@@ -92,6 +92,15 @@ class MiniElement {
       const camel = key.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
       this.dataset[camel] = val;
     }
+    if (key === 'style') {
+      for (const pair of val.split(';')) {
+        const idx = pair.indexOf(':');
+        if (idx > 0) {
+          const pk = pair.slice(0, idx).trim().replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+          this.style[pk] = pair.slice(idx + 1).trim();
+        }
+      }
+    }
     if (key === 'disabled') this.disabled = true;
   }
   getAttribute(k) {
@@ -172,7 +181,9 @@ class MiniElement {
       setTransform() {}, clearRect() {}, beginPath() {}, moveTo() {}, lineTo() {},
       arc() {}, fill() {}, stroke() {}, fillRect() {}, strokeRect() {}, fillText() {},
       save() {}, restore() {}, translate() {}, rotate() {}, scale() {}, closePath() {},
-      setLineDash() {}, createLinearGradient() { return { addColorStop() {} }; }
+      setLineDash() {},
+      createLinearGradient() { return { addColorStop() {} }; },
+      createRadialGradient() { return { addColorStop() {} }; }
     };
   }
 
@@ -346,16 +357,19 @@ async function runSuite() {
   assert.strictEqual(runtimeErrors.length, 0, 'boot errors: ' + runtimeErrors.join('; '));
   assert.ok(app.querySelector('.hero'), 'Home hero rendered on boot');
 
-  // Verify all 10 real-world studio hardware images exist on disk and render on Home
-  const expectedImgs = ['breaker', 'switch', 'lamp', 'outlet', 'battery', 'resistor', 'capacitor', 'inductor', 'diode', 'led'];
+  // Verify all 15 real-world studio hardware images exist on disk and render on Home
+  const expectedImgs = [
+    'breaker', 'breaker_off', 'switch', 'lamp', 'lamp_on', 'outlet', 'battery',
+    'resistor', 'capacitor', 'inductor', 'diode', 'led', 'led_on', 'multimeter', 'ground'
+  ];
   for (const name of expectedImgs) {
     const imgPath = path.join(WEB, 'img', 'parts', name + '.jpg');
     assert.ok(fs.existsSync(imgPath) && fs.statSync(imgPath).size > 1024, `Studio image ${name}.jpg exists and non-empty`);
   }
   const hwCards = app.querySelectorAll('.hw-card');
-  assert.strictEqual(hwCards.length, 10, 'All 10 real-world hardware bench cards rendered on Home');
+  assert.strictEqual(hwCards.length, 12, 'All 12 real-world hardware bench cards rendered on Home');
 
-  // Clicking first hardware card (MCB Breaker) launches Sandbox with House wiring preset
+  // Clicking first hardware card (Ceiling Lamp & Bulb) launches Sandbox with House wiring preset
   hwCards[0].click();
   assert.ok(app.querySelector('#sb-host .sim-wrap'), 'Sandbox simulator mounted from hardware card');
   assert.ok(app.querySelector('#sb-host image'), 'Real-world <image> tiles rendered inside circuit SVG');
@@ -363,12 +377,47 @@ async function runSuite() {
   assert.ok(app.querySelector('#sb-ro .ro-thumb'), 'Real-world thumbnails rendered inside readouts');
   assert.ok(app.querySelector('#sb-ctl .ctrl'), 'Sandbox live controls rendered');
 
-  // Test MCB overload trip in House wiring (120V / 5 Ohm = 24A > 16A)
+  // Verify real-time bulb ON -> OFF -> ON transitions via quick switch toggle and slider dimming
+  let svgLit = app.querySelector('#sb-host .part-lit[data-lit-id="lmp"]');
+  let stageLit = app.querySelector('#sb-host [data-stage-lit="lmp"]');
+  let stageBadge = app.querySelector('#sb-host [data-stage-badge="lmp"]');
+  assert.ok(svgLit && stageLit && stageBadge, 'Real-time bulb overlay & live-stage spotlight rendered');
+  assert.strictEqual(parseFloat(svgLit.getAttribute('opacity')), 1, 'Bulb starts at full brightness (1.0) on 120V AC');
+  assert.strictEqual(parseFloat(stageLit.style.opacity), 1, 'Live-stage bulb starts glowing (opacity 1.0)');
+  assert.strictEqual(stageBadge.textContent, 'Bulb ON', 'Live-stage badge indicates Bulb ON');
+
+  // Toggle wall switch OFF via live-stage quick button -> bulb turns OFF immediately in real time
+  const quickSw = app.querySelector('#sb-host [data-quick-sw="sw"]');
+  assert.ok(quickSw, 'Quick switch button rendered next to real-time bulb');
+  quickSw.click();
+  svgLit = app.querySelector('#sb-host .part-lit[data-lit-id="lmp"]');
+  stageLit = app.querySelector('#sb-host [data-stage-lit="lmp"]');
+  stageBadge = app.querySelector('#sb-host [data-stage-badge="lmp"]');
+  assert.strictEqual(parseFloat(svgLit.getAttribute('opacity')), 0, 'Bulb turns OFF (opacity 0) immediately when switch opens');
+  assert.strictEqual(parseFloat(stageLit.style.opacity), 0, 'Live-stage bulb turns OFF (opacity 0)');
+  assert.strictEqual(stageBadge.textContent, 'Bulb OFF', 'Live-stage badge indicates Bulb OFF');
+
+  // Toggle wall switch back ON -> bulb lights back up immediately in real time
+  app.querySelector('#sb-host [data-quick-sw="sw"]').click();
+  assert.strictEqual(parseFloat(app.querySelector('#sb-host .part-lit[data-lit-id="lmp"]').getAttribute('opacity')), 1, 'Bulb turns back ON in real time');
+
+  // Dimming AC supply voltage smoothly dims bulb brightness in real time
+  const acSlider = app.querySelector('#sb-ctl .ctl-range[data-id="ac"]');
+  acSlider.value = '40';
+  acSlider.dispatchEvent({ type: 'input' });
+  const dimmedOp = parseFloat(app.querySelector('#sb-host .part-lit[data-lit-id="lmp"]').getAttribute('opacity'));
+  assert.ok(dimmedOp > 0.25 && dimmedOp < 0.85, `Bulb dims smoothly in real time at 40V (opacity=${dimmedOp})`);
+  acSlider.value = '120';
+  acSlider.dispatchEvent({ type: 'input' });
+
+  // Test MCB overload trip in House wiring (120V / 5 Ohm = 24A > 16A) -> trips breaker & extinguishes bulb!
   const lampSlider = app.querySelector('#sb-ctl .ctl-range[data-id="lmp"]');
   assert.ok(lampSlider, 'House wiring ceiling lamp slider exists');
   lampSlider.value = '5';
   lampSlider.dispatchEvent({ type: 'input' });
   assert.ok(app.querySelector('#sb-ro .trip-banner'), 'MCB breaker overload trip banner rendered');
+  assert.strictEqual(parseFloat(app.querySelector('#sb-host .part-lit[data-lit-id="lmp"]').getAttribute('opacity')), 0, 'Tripped MCB automatically turns bulb OFF');
+  assert.ok(app.querySelector('#sb-host').innerHTML.includes('/img/parts/breaker_off.jpg'), 'Tripped MCB switches to breaker_off.jpg');
 
   // Toggle Schematic <-> Real world view
   app.querySelector('.view-seg button[data-v="schematic"]').click();

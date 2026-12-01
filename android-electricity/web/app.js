@@ -140,26 +140,38 @@
     capacitor: '/img/parts/capacitor.jpg',
     inductor: '/img/parts/inductor.jpg',
     diode: '/img/parts/diode.jpg',
-    led: '/img/parts/led.jpg'
+    led: '/img/parts/led.jpg',
+    voltmeter: '/img/parts/multimeter.jpg',
+    ammeter: '/img/parts/multimeter.jpg',
+    ground: '/img/parts/ground.jpg'
+  };
+  var PART_IMG_LIT = {
+    lamp: '/img/parts/lamp_on.jpg',
+    led: '/img/parts/led_on.jpg'
+  };
+  var PART_IMG_OFF = {
+    breaker: '/img/parts/breaker_off.jpg'
   };
   var HARDWARE_BENCH = [
+    { type: 'lamp', title: 'Ceiling Lamp & Bulb', tag: 'Load . Real-time glow', desc: 'A19 bulb in porcelain E27 batten socket that lights up in real time proportional to watts.', preset: 'house' },
     { type: 'breaker', title: '2-Pole MCB Breaker', tag: 'Protection . L / N', desc: 'Thermal-magnetic DIN breaker that trips open automatically on overload or short circuit.', preset: 'house' },
-    { type: 'switch', title: 'Wall Rocker Switch', tag: 'Control . Single-pole', desc: 'Interrupts the live conductor to switch room lighting or loads safely on and off.', preset: 'house' },
-    { type: 'lamp', title: 'Ceiling Lamp Holder', tag: 'Load . E27 Socket', desc: 'Batten ceiling socket with brass screw shell that converts electrical power into light.', preset: 'house' },
+    { type: 'switch', title: 'Wall Rocker Switch', tag: 'Control . Single-pole', desc: 'Interrupts the live conductor to switch the ceiling bulb or loads on and off in real time.', preset: 'house' },
     { type: 'acsrc', title: 'AC Wall Outlet', tag: 'Supply . 120/240 V AC', desc: 'Tamper-resistant grounded duplex receptacle delivering sinusoidal AC mains voltage.', preset: 'house' },
     { type: 'battery', title: '9V DC Battery', tag: 'Supply . 9 V DC', desc: 'Electrochemical DC source maintaining steady potential between + and - snap terminals.', preset: 'lamp' },
-    { type: 'resistor', title: 'Axial Resistor', tag: 'Passive . Ohms', desc: 'Carbon-film color-coded resistor that limits current and sets precise voltage drops.', preset: 'parallel' },
+    { type: 'resistor', title: 'Axial Resistor', tag: 'Passive . Ohms', desc: 'Carbon-film color-coded resistor that limits current and dims or brightens loads.', preset: 'parallel' },
     { type: 'capacitor', title: 'Electrolytic Capacitor', tag: 'Reactive . Farads', desc: 'Polarized aluminum capacitor storing energy in an electric field; blocks steady DC, passes AC.', preset: 'rlc' },
     { type: 'inductor', title: 'Toroidal Inductor', tag: 'Reactive . Henrys', desc: 'Copper-wound ferrite coil storing magnetic flux and opposing rapid current changes.', preset: 'rlc' },
     { type: 'diode', title: '1N4007 Diode', tag: 'Semiconductor . PN', desc: 'Silicon rectifier conducting forward from anode to silver-band cathode for AC-to-DC conversion.', preset: 'led' },
-    { type: 'led', title: '5mm Red LED', tag: 'Optoelectronic . ~2 V', desc: 'Light-emitting diode that glows brightly when forward-biased through a current-limiting resistor.', preset: 'led' }
+    { type: 'led', title: '5mm Red LED', tag: 'Optoelectronic . ~2 V', desc: 'Light-emitting diode that illuminates ruby-red in real time when forward-biased.', preset: 'led' },
+    { type: 'voltmeter', title: 'Digital Multimeter', tag: 'Meter . Volts / Amps', desc: 'High-impedance voltmeter and series ammeter measuring live drop and branch current.', preset: 'rlc' },
+    { type: 'ground', title: 'PE Earth Busbar', tag: 'Safety . 0 V Ref', desc: 'Solid brass protective-earth terminal block Bonding circuits to 0 V reference.', preset: 'house' }
   ];
 
   function createSim(initialParts, opts) {
     opts = opts || {};
     function isRealView() { return S.simView !== 'schematic'; }
-    function cellPx() { return isRealView() ? 68 : 52; }
-    function padPx() { return isRealView() ? 38 : 30; }
+    function cellPx() { return isRealView() ? 78 : 52; }
+    function padPx() { return isRealView() ? 42 : 30; }
 
     var root = document.createElement('div');
     root.className = 'sim-wrap';
@@ -178,6 +190,7 @@
         '<svg class="sim-svg" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"></svg>' +
         '<canvas class="sim-canvas"></canvas>' +
       '</div>' +
+      '<div class="live-stage-host no-print"></div>' +
       (opts.editable ? '<div class="sim-tools"></div>' : '') +
       '<div class="scope-host no-print"></div>';
 
@@ -195,6 +208,7 @@
     var canvas = $('.sim-canvas', root);
     var ctx = canvas.getContext('2d');
     var modeSub = $('.mode-sub', root);
+    var liveHost = $('.live-stage-host', root);
     var scopeHost = $('.scope-host', root);
 
     var parts = cloneParts(initialParts || []);
@@ -205,6 +219,7 @@
     var W = 0, H = 0, minX = 0, minY = 0, maxX = 1, maxY = 1;
     var raf = null, phase = 0, lastTs = 0;
     var partPhase = {};
+    var litLevel = {};
     var api = null;
     function notifySolve() { if (opts.onSolve && api) opts.onSolve(result, parts, api); }
     function notifyChange() { if (opts.onChange && api) opts.onChange(parts, api); }
@@ -268,27 +283,37 @@
       var label = valueLabel(p);
       var isTripped = !!(result && result.tripped && result.tripped[p.id]);
       if (isRealView() && PART_IMG[p.type]) {
-        var boxSz = 42, halfBox = boxSz / 2;
+        if (p.type === 'ground') {
+          var gSz = 26, gHalf = gSz / 2, gx = A.x - 10;
+          return '<g class="comp" data-id="' + esc(p.id) + '">' +
+            '<polyline points="' + A.x.toFixed(1) + ',' + A.y.toFixed(1) + ' ' + gx.toFixed(1) + ',' + (A.y + 10).toFixed(1) + '" fill="none" stroke="#5ee68a" stroke-width="2.2"/>' +
+            '<rect x="' + (gx - gHalf).toFixed(1) + '" y="' + (A.y + 9).toFixed(1) + '" width="' + gSz + '" height="' + gSz + '" rx="6" fill="#ffffff" stroke="#5ee68a" stroke-width="1.6"/>' +
+            '<image x="' + (gx - gHalf + 2).toFixed(1) + '" y="' + (A.y + 11).toFixed(1) + '" width="' + (gSz - 4) + '" height="' + (gSz - 4) + '" href="' + PART_IMG.ground + '" xlink:href="' + PART_IMG.ground + '" preserveAspectRatio="xMidYMid meet"/></g>';
+        }
+        var boxSz = (p.type === 'lamp') ? 56 : 50, halfBox = boxSz / 2;
         var realLbl = '';
         if (label) {
           if (isVert) realLbl = '<text x="' + (mx + halfBox + 6).toFixed(1) + '" y="' + (my + 4).toFixed(1) + '" text-anchor="start" font-size="10.5" font-weight="700" fill="#dbe7ff">' + esc(label) + '</text>';
           else realLbl = '<text x="' + mx.toFixed(1) + '" y="' + (my + halfBox + 13).toFixed(1) + '" text-anchor="middle" font-size="10.5" font-weight="700" fill="#dbe7ff">' + esc(label) + '</text>';
         }
-        var copper = '<line x1="' + A.x.toFixed(1) + '" y1="' + A.y.toFixed(1) + '" x2="' + B.x.toFixed(1) + '" y2="' + B.y.toFixed(1) + '" stroke="#d9934c" stroke-width="3.2"/>';
+        var copper = '<line x1="' + A.x.toFixed(1) + '" y1="' + A.y.toFixed(1) + '" x2="' + B.x.toFixed(1) + '" y2="' + B.y.toFixed(1) + '" stroke="#d9934c" stroke-width="3.4"/>';
+        var bInit = steadyBrightness(p);
         var glowReal = '';
-        if (p.type === 'lamp') {
-          var pwR = powerOf(p);
-          var glR = Math.max(0, Math.min(1, Math.sqrt(pwR / 1.5)));
-          if (pwR > 0.01) glowReal = '<circle cx="' + mx.toFixed(1) + '" cy="' + my.toFixed(1) + '" r="' + (halfBox + 6 + 9 * glR).toFixed(1) + '" fill="rgba(255,209,102,' + (0.36 * glR).toFixed(2) + ')"/>';
-        } else if (p.type === 'led' && magCurrent(p) > 2e-4) {
-          glowReal = '<circle cx="' + mx.toFixed(1) + '" cy="' + my.toFixed(1) + '" r="' + (halfBox + 9).toFixed(1) + '" fill="rgba(255,82,82,0.34)"/>';
+        if (p.type === 'lamp' && bInit > 0.01) {
+          glowReal = '<circle cx="' + mx.toFixed(1) + '" cy="' + my.toFixed(1) + '" r="' + (halfBox + 8 + 14 * bInit).toFixed(1) + '" fill="rgba(255,209,102,' + (0.42 * bInit).toFixed(2) + ')"/>';
+        } else if (p.type === 'led' && bInit > 0.01) {
+          glowReal = '<circle cx="' + mx.toFixed(1) + '" cy="' + my.toFixed(1) + '" r="' + (halfBox + 10 * bInit).toFixed(1) + '" fill="rgba(255,82,82,' + (0.38 * bInit).toFixed(2) + ')"/>';
         }
-        var borderCol = isTripped ? '#ff6b6b' : ((p.type === 'switch' || p.type === 'breaker') && p.state === 'open' ? '#ffd166' : '#4cc9f0');
-        var opacityAttr = ((p.type === 'switch' || p.type === 'breaker') && (p.state === 'open' || isTripped)) ? ' opacity="0.72"' : '';
+        var borderCol = isTripped ? '#ff6b6b' : (p.type === 'lamp' && bInit > 0.02 ? '#ffd166' : (p.type === 'led' && bInit > 0.02 ? '#ff6b6b' : ((p.type === 'switch' || p.type === 'breaker') && p.state === 'open' ? '#ffd166' : '#4cc9f0')));
+        var opacityAttr = (p.type === 'switch' && p.state === 'open') ? ' opacity="0.72"' : '';
         var badge = '';
         if (p.type === 'breaker' || p.type === 'switch') {
           var bCol = isTripped ? '#ff5252' : (p.state === 'open' ? '#ffd166' : '#5ee68a');
-          badge = '<circle cx="' + (mx + halfBox - 5).toFixed(1) + '" cy="' + (my - halfBox + 5).toFixed(1) + '" r="4.2" fill="' + bCol + '" stroke="#0a1330" stroke-width="1.2"/>';
+          badge = '<circle cx="' + (mx + halfBox - 5).toFixed(1) + '" cy="' + (my - halfBox + 5).toFixed(1) + '" r="4.5" fill="' + bCol + '" stroke="#0a1330" stroke-width="1.3"/>';
+        } else if (p.type === 'voltmeter' || p.type === 'ammeter') {
+          var mTag = p.type === 'voltmeter' ? 'V' : 'A';
+          badge = '<rect x="' + (mx + halfBox - 14).toFixed(1) + '" y="' + (my - halfBox + 2).toFixed(1) + '" width="12" height="12" rx="3" fill="#0a1330" stroke="#5ee68a" stroke-width="1"/>' +
+            '<text x="' + (mx + halfBox - 8).toFixed(1) + '" y="' + (my - halfBox + 11).toFixed(1) + '" text-anchor="middle" font-size="8.5" font-weight="800" fill="#5ee68a">' + mTag + '</text>';
         }
         var pol = '';
         if (p.type === 'battery' || p.type === 'diode' || p.type === 'led') {
@@ -296,11 +321,16 @@
           var pxA = mx - ux * (halfBox + 7), pyA = my - uy * (halfBox + 7);
           pol = '<text x="' + pxA.toFixed(1) + '" y="' + (pyA + 3.5).toFixed(1) + '" text-anchor="middle" font-size="10" font-weight="800" fill="#5ee68a">+</text>';
         }
-        var imgUrl = PART_IMG[p.type];
+        var imgUrl = ((p.type === 'breaker') && (p.state === 'open' || isTripped) && PART_IMG_OFF.breaker) ? PART_IMG_OFF.breaker : PART_IMG[p.type];
+        var litImgLayer = '';
+        if (PART_IMG_LIT[p.type]) {
+          var onUrl = PART_IMG_LIT[p.type];
+          litImgLayer = '<image class="part-lit" data-lit-id="' + esc(p.id) + '" x="' + (mx - halfBox + 3).toFixed(1) + '" y="' + (my - halfBox + 3).toFixed(1) + '" width="' + (boxSz - 6) + '" height="' + (boxSz - 6) + '" href="' + onUrl + '" xlink:href="' + onUrl + '" preserveAspectRatio="xMidYMid meet" opacity="' + bInit.toFixed(3) + '"/>';
+        }
         return '<g class="comp" data-id="' + esc(p.id) + '">' + glowReal + copper +
-          '<rect x="' + (mx - halfBox).toFixed(1) + '" y="' + (my - halfBox).toFixed(1) + '" width="' + boxSz + '" height="' + boxSz + '" rx="9" fill="#ffffff" stroke="' + borderCol + '" stroke-width="2"/>' +
+          '<rect x="' + (mx - halfBox).toFixed(1) + '" y="' + (my - halfBox).toFixed(1) + '" width="' + boxSz + '" height="' + boxSz + '" rx="10" fill="#ffffff" stroke="' + borderCol + '" stroke-width="2.2"/>' +
           '<image x="' + (mx - halfBox + 3).toFixed(1) + '" y="' + (my - halfBox + 3).toFixed(1) + '" width="' + (boxSz - 6) + '" height="' + (boxSz - 6) + '" href="' + imgUrl + '" xlink:href="' + imgUrl + '" preserveAspectRatio="xMidYMid meet"' + opacityAttr + '/>' +
-          badge + pol + '</g>' + realLbl;
+          litImgLayer + badge + pol + '</g>' + realLbl;
       }
       var lbl = '';
       if (label) {
@@ -425,6 +455,93 @@
       var c = result.currents[p.id];
       return isAC() ? Math.hypot(c.re, c.im) : Math.abs(c.re);
     }
+    function partVoltageDrop(p) {
+      if (!result || !result.voltages) return 0;
+      var t = termPts(p);
+      var nA = nodeIndex(t[0]), nB = nodeIndex(t[1]);
+      var vp = result.voltages;
+      if (vp[nA] && vp[nB]) return Math.hypot((vp[nA].re - vp[nB].re), (vp[nA].im - vp[nB].im));
+      return 0;
+    }
+    function nominalLampWatts() {
+      var maxV = 0;
+      parts.forEach(function (q) {
+        if ((q.type === 'acsrc' || q.type === 'battery') && (q.value || 0) > maxV) maxV = q.value || 0;
+      });
+      return maxV > 30 ? 100 : 1.2;
+    }
+    function steadyBrightness(p) {
+      if (p.type === 'lamp') {
+        var pw = powerOf(p);
+        if (pw < 0.002) return 0;
+        var nom = nominalLampWatts();
+        return Math.max(0.16, Math.min(1, Math.pow(pw / nom, 0.38)));
+      }
+      if (p.type === 'led') {
+        var im = magCurrent(p);
+        if (im < 1.5e-4) return 0;
+        return Math.max(0.24, Math.min(1, Math.pow(im / 0.015, 0.45)));
+      }
+      return 0;
+    }
+    function renderLiveStage() {
+      if (!liveHost) return;
+      var loads = parts.filter(function (p) { return p.type === 'lamp' || p.type === 'led'; });
+      if (!loads.length) { liveHost.innerHTML = ''; return; }
+      var switchers = parts.filter(function (p) { return p.type === 'switch' || p.type === 'breaker'; });
+      var html = '<div class="live-stage">';
+      loads.forEach(function (p, idx) {
+        var br = steadyBrightness(p);
+        litLevel[p.id] = br;
+        var isLamp = (p.type === 'lamp');
+        var pw = powerOf(p), curI = magCurrent(p), vd = partVoltageDrop(p);
+        var isOn = br > 0.01;
+        var badgeCls = isOn ? (isLamp ? 'live-badge on' : 'live-badge led-on') : 'live-badge';
+        var badgeTxt = isOn ? (isLamp ? 'Bulb ON' : 'LED ON') : (isLamp ? 'Bulb OFF' : 'LED OFF');
+        var metricTxt = isLamp ? (pw.toFixed(2) + ' W') : Engine.formatSI(curI, 'A');
+        var glowShadow = isOn
+          ? (isLamp ? ('0 0 ' + Math.round(10 + 24 * br) + 'px rgba(255,209,102,' + (0.35 + 0.45 * br).toFixed(2) + ')')
+                    : ('0 0 ' + Math.round(10 + 20 * br) + 'px rgba(255,82,82,' + (0.35 + 0.45 * br).toFixed(2) + ')'))
+          : 'none';
+        var borderCol = isOn ? (isLamp ? '#ffd166' : '#ff6b6b') : '#2c437c';
+        var quickHTML = '';
+        if (idx === 0 && switchers.length) {
+          quickHTML = '<div class="live-quick">' + switchers.map(function (sw) {
+            var tripped = !!(result && result.tripped && result.tripped[sw.id]);
+            var closed = sw.state !== 'open' && !tripped;
+            var cls = tripped ? 'tripped' : (closed ? 'on' : '');
+            var txt = (sw.type === 'breaker' ? 'MCB: ' : 'Switch: ') + (tripped ? 'TRIPPED' : (closed ? 'ON (tap OFF)' : 'OFF (tap ON)'));
+            return '<button type="button" class="' + cls + '" data-quick-sw="' + esc(sw.id) + '">' + I(sw.type === 'breaker' ? 'breaker' : 'toggle') + esc(txt) + '</button>';
+          }).join('') + '</div>';
+        }
+        html += '<div class="live-item" data-live-card="' + esc(p.id) + '">' +
+          '<div class="bulb-stage" data-stage-box="' + esc(p.id) + '" style="box-shadow:' + glowShadow + ';border-color:' + borderCol + '">' +
+            '<img class="bulb-base" src="' + PART_IMG[p.type] + '" alt="">' +
+            '<img class="bulb-on" data-stage-lit="' + esc(p.id) + '" src="' + PART_IMG_LIT[p.type] + '" alt="" style="opacity:' + br.toFixed(3) + '">' +
+          '</div>' +
+          '<div class="live-meta">' +
+            '<div class="live-top"><span class="' + badgeCls + '" data-stage-badge="' + esc(p.id) + '">' + badgeTxt + '</span>' +
+              '<span class="live-watts" data-stage-watts="' + esc(p.id) + '">' + esc(metricTxt) + '</span></div>' +
+            '<div class="live-sub" data-stage-sub="' + esc(p.id) + '">' + esc(Engine.formatSI(curI, 'A') + ' . ' + Engine.formatSI(vd, 'V') + ' drop . ' + Math.round(br * 100) + '% brightness') + '</div>' +
+            '<div class="live-bar' + (isLamp ? '' : ' led') + '"><i data-stage-bar="' + esc(p.id) + '" style="width:' + Math.round(br * 100) + '%"></i></div>' +
+            quickHTML +
+          '</div></div>';
+      });
+      html += '</div>';
+      liveHost.innerHTML = html;
+      $all('[data-quick-sw]', liveHost).forEach(function (qb) {
+        qb.onclick = function () {
+          var id = qb.getAttribute('data-quick-sw');
+          var sw = parts.find(function (q) { return q.id === id; });
+          if (!sw) return;
+          sw.state = (sw.state === 'open') ? 'closed' : 'open';
+          solve(); drawSchematic(); notifySolve(); notifyChange();
+          $all('.controls .toggle[data-id="' + id + '"] button').forEach(function (tb) {
+            tb.classList.toggle('on', tb.getAttribute('data-s') === sw.state);
+          });
+        };
+      });
+    }
 
     function drawSchematic() {
       var inner = '';
@@ -438,6 +555,7 @@
       parts.forEach(function (p) { if (p.type !== 'ground') inner += compSVG(p); });
       parts.forEach(function (p) { if (p.type === 'ground') inner += compSVG(p); });
       svg.innerHTML = inner;
+      renderLiveStage();
       var m = $('.mode-txt', root);
       var maxI = 0;
       if (result && result.currents) {
@@ -507,6 +625,46 @@
     }
     function drawElectrons(dt) {
       ctx.clearRect(0, 0, W, H);
+      // Real-time filament / LED brightness & canvas radiant bloom
+      parts.forEach(function (p) {
+        if (p.type !== 'lamp' && p.type !== 'led') return;
+        var baseB = steadyBrightness(p);
+        var target = baseB;
+        if (isAC() && baseB > 0.01 && freq < 45) {
+          var cp = (result && result.currents && result.currents[p.id]) || { re: 0, im: 0 };
+          var s = Math.abs(Math.sin(phase + Math.atan2(cp.im, cp.re)));
+          var ripple = Math.max(0, 1 - freq / 45) * 0.42;
+          target = baseB * ((1 - ripple) + ripple * s);
+        }
+        var prev = (litLevel[p.id] != null) ? litLevel[p.id] : target;
+        var alpha = Math.min(1, dt / 0.045);
+        var cur = prev + (target - prev) * alpha;
+        if (Math.abs(cur - target) < 0.002) cur = target;
+        litLevel[p.id] = cur;
+        var svgImg = $('.part-lit[data-lit-id="' + p.id + '"]', svg);
+        if (svgImg) svgImg.setAttribute('opacity', cur.toFixed(3));
+        var stImg = liveHost ? $('[data-stage-lit="' + p.id + '"]', liveHost) : null;
+        if (stImg) stImg.style.opacity = cur.toFixed(3);
+        var stBar = liveHost ? $('[data-stage-bar="' + p.id + '"]', liveHost) : null;
+        if (stBar) stBar.style.width = Math.round(cur * 100) + '%';
+        if (cur > 0.02 && ctx.createRadialGradient) {
+          var tp = termPts(p);
+          var mx = (sx(tp[0].x) + sx(tp[1].x)) / 2;
+          var my = (sy(tp[0].y) + sy(tp[1].y)) / 2 - (isRealView() && p.type === 'lamp' ? 6 : 0);
+          var rad = (p.type === 'lamp' ? 42 : 28) * (0.55 + 0.55 * cur);
+          var grd = ctx.createRadialGradient(mx, my, 2, mx, my, rad);
+          if (p.type === 'lamp') {
+            grd.addColorStop(0, 'rgba(255,244,185,' + (0.48 * cur).toFixed(3) + ')');
+            grd.addColorStop(0.45, 'rgba(255,205,86,' + (0.24 * cur).toFixed(3) + ')');
+            grd.addColorStop(1, 'rgba(255,205,86,0)');
+          } else {
+            grd.addColorStop(0, 'rgba(255,110,110,' + (0.45 * cur).toFixed(3) + ')');
+            grd.addColorStop(1, 'rgba(255,82,82,0)');
+          }
+          ctx.beginPath(); ctx.arc(mx, my, rad, 0, 2 * Math.PI);
+          ctx.fillStyle = grd; ctx.fill();
+        }
+      });
       parts.forEach(function (p) {
         if (p.type === 'ground' || p.type === 'voltmeter') return;
         var t = termPts(p);
@@ -614,7 +772,10 @@
         if (vp[nA] && vp[nB]) vd = Math.hypot((vp[nA].re - vp[nB].re), (vp[nA].im - vp[nB].im));
         var curI = isAC() ? Math.hypot(c.re, c.im) : Math.abs(c.re);
         var icon = iconForPart(p.type);
-        var thumb = PART_IMG[p.type] ? '<img class="ro-thumb" src="' + PART_IMG[p.type] + '" alt="">' : I(icon);
+        var roSrc = PART_IMG[p.type];
+        if ((p.type === 'lamp' || p.type === 'led') && steadyBrightness(p) > 0.02 && PART_IMG_LIT[p.type]) roSrc = PART_IMG_LIT[p.type];
+        else if (p.type === 'breaker' && (p.state === 'open' || (result.tripped && result.tripped[p.id])) && PART_IMG_OFF.breaker) roSrc = PART_IMG_OFF.breaker;
+        var thumb = roSrc ? '<img class="ro-thumb" src="' + roSrc + '" alt="">' : I(icon);
         var big;
         if (p.type === 'voltmeter') big = Engine.formatSI(vd, 'V');
         else if (p.type === 'ammeter') big = Engine.formatSI(curI, 'A');
@@ -757,7 +918,10 @@
           '<span class="ctrl-val" id="insp-val-t">' + esc(Engine.formatSI(p.value || 0, unitFor(p.type))) + '</span></div>';
       }
       var toggle = (p.type === 'switch' || p.type === 'breaker') ? '<div class="field"><label>State</label><div class="toggle"><button data-s="closed" class="' + (p.state !== 'open' ? 'on' : '') + '">Closed (ON)</button><button data-s="open" class="' + (p.state === 'open' ? 'on' : '') + '">Open (OFF)</button></div></div>' : '';
-      var headLead = PART_IMG[p.type] ? '<img class="insp-thumb" src="' + PART_IMG[p.type] + '" alt="">' : I(iconForPart(p.type));
+      var inspImg = PART_IMG[p.type];
+      if ((p.type === 'lamp' || p.type === 'led') && steadyBrightness(p) > 0.02 && PART_IMG_LIT[p.type]) inspImg = PART_IMG_LIT[p.type];
+      else if (p.type === 'breaker' && (p.state === 'open' || (result && result.tripped && result.tripped[p.id])) && PART_IMG_OFF.breaker) inspImg = PART_IMG_OFF.breaker;
+      var headLead = inspImg ? '<img class="insp-thumb" src="' + inspImg + '" alt="">' : I(iconForPart(p.type));
       inspector.innerHTML =
         '<h4>' + headLead + '<span>' + esc(PART_LABEL[p.type] || p.type) + '</span></h4>' +
         vctl + toggle +
