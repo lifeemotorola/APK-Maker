@@ -11,10 +11,11 @@
 (function () {
   'use strict';
 
-  var APP_VERSION = '2.0';
+  var APP_VERSION = '2.1';
   var APP_AUTHOR = 'Emmanuel Suah';
   var Engine = window.ElecEngine;
   var Tools = window.ElecTools;
+  var Workshop = window.ElecWorkshop;
 
   /* ------------------------ audio, haptics & share ----------------------- */
   var audioCtx = null;
@@ -170,7 +171,7 @@
     return {
       quiz: {}, done: {}, exam: null, name: '', theme: 'day', simView: 'real',
       sound: true, stars: {}, labs: {}, savedCircuits: [], activeTool: 'resistor',
-      days: {}, sandbox: null
+      days: {}, sandbox: null, workshop: {}, wstars: {}
     };
   }
   var S = defaultState();
@@ -1298,9 +1299,9 @@
     var items = [
       ['home', 'home', 'Home'],
       ['levels', 'layers', 'Learn'],
+      ['workshop', 'cable', 'Wire'],
       ['sandbox', 'grid', 'Sandbox'],
       ['tools', 'wrench', 'Tools'],
-      ['guide', 'book', 'Guide'],
       ['profile', 'award', 'You']
     ];
     return '<div class="navbar">' + items.map(function (it) {
@@ -1326,6 +1327,10 @@
     var labs = (Tools && Tools.FAULT_LABS) || [];
     return labs.filter(function (l) { return S.labs && S.labs[l.id]; }).length;
   }
+  function workshopJobs() { return (Workshop && Workshop.MISSIONS) ? Workshop.MISSIONS.filter(function (m) { return !m.free; }) : []; }
+  function workshopTotal() { return workshopJobs().length; }
+  function workshopDoneCount() { return workshopJobs().filter(function (m) { return S.wstars && S.wstars[m.id] > 0; }).length; }
+  function workshopStarTotal() { return workshopJobs().reduce(function (a, m) { return a + ((S.wstars && S.wstars[m.id]) || 0); }, 0); }
   function starCount() {
     return Object.keys(S.stars || {}).filter(function (k) { return S.stars[k]; }).length;
   }
@@ -1344,6 +1349,8 @@
       case 'tools': renderToolsHub(); break;
       case 'labs': renderLabs(); break;
       case 'lab': renderLab(screen.id); break;
+      case 'workshop': renderWorkshop(); break;
+      case 'wjob': renderWorkshopJob(screen.id); break;
       case 'guide': renderGuide(); break;
       case 'guideChapter': renderGuideChapter(screen.id); break;
       case 'exam': renderExam(); break;
@@ -1391,18 +1398,21 @@
     h(topbar('', false) +
       '<div class="hero">' +
         '<h1>Electricity, <span class="grad">live.</span></h1>' +
-        '<p>Build real circuits with real-world electrical hardware and schematic views. Diagnose live faults, size wires and resistors, and master DC/AC power — 100% offline.</p>' +
+        '<p>Wire a real house circuit with your own hands: breaker panel, junction box, wire nuts, switches, lamps and outlets. Build circuits with real-world hardware and schematic views. Diagnose live faults, size wires and resistors, and master DC/AC power — 100% offline.</p>' +
         '<div class="stat-strip">' +
           '<span class="chip">' + I('layers') + doneCount() + ' / ' + (COURSE ? COURSE.topics.length : '?') + ' lessons</span>' +
+          '<span class="chip">' + I('cable') + workshopDoneCount() + ' / ' + workshopTotal() + ' wiring jobs</span>' +
           '<span class="chip">' + I('wrench') + solvedLabCount() + ' / ' + totalLabs + ' fault labs</span>' +
           '<span class="chip">' + I('flame') + streak() + ' day streak</span>' +
         '</div>' +
-        '<button class="btn big amber" data-go="levels">' + I('rocket') + ' Start learning</button>' +
+        '<button class="btn big amber" data-go="workshop" id="home-workshop">' + I('cable') + ' Hands-on wiring workshop</button>' +
+        '<button class="btn big ghost" data-go="levels">' + I('rocket') + ' Start learning</button>' +
         '<div class="two-col" style="margin-top:8px">' +
           '<button class="btn ghost" style="width:100%" data-go="sandbox">' + I('grid') + ' Open sandbox</button>' +
           '<button class="btn ghost" style="width:100%" id="home-labs">' + I('alert') + ' Fault lab (' + solvedLabCount() + '/' + totalLabs + ')</button>' +
         '</div>' +
         '<button class="btn big ghost" data-go="tools">' + I('calc') + ' Electrician toolkit (5 calculators)</button>' +
+        '<button class="btn big ghost" data-go="guide" id="home-guide">' + I('book') + ' Field reference guide</button>' +
       '</div>' +
       '<div class="group-label">Real-world hardware bench (tap to simulate)</div>' +
       hwCardsHTML() +
@@ -1431,6 +1441,8 @@
       '<div class="stat-strip" style="justify-content:flex-start;margin:0 0 12px">' +
         '<button type="button" class="btn sm ghost" id="learn-star-filter">' + I('star') + ' Bookmarked (' + starCount() + ')</button>' +
         '<button type="button" class="btn sm ghost" id="learn-open-labs">' + I('alert') + ' Fault-finding lab (' + solvedLabCount() + '/' + totalLabs + ')</button>' +
+        '<button type="button" class="btn sm ghost" id="learn-open-guide">' + I('book') + ' Field guide</button>' +
+        '<button type="button" class="btn sm ghost" id="learn-open-workshop">' + I('cable') + ' Wiring workshop</button>' +
       '</div>' +
       '<div id="learn-results"></div>' +
       '<div class="card-list" id="levels-list">' +
@@ -1446,6 +1458,8 @@
       '</div>' + navbar('levels'));
     $all('[data-level]', app).forEach(function (b) { b.onclick = function () { go('level', { id: b.getAttribute('data-level') }); }; });
     var labBtn = $('#learn-open-labs', app); if (labBtn) labBtn.onclick = function () { go('labs'); };
+    var gdBtn = $('#learn-open-guide', app); if (gdBtn) gdBtn.onclick = function () { go('guide'); };
+    var wkBtn = $('#learn-open-workshop', app); if (wkBtn) wkBtn.onclick = function () { goTab('workshop'); };
     var starOnly = false;
     var sInput = $('#learn-search', app), sRes = $('#learn-results', app), lvList = $('#levels-list', app), stBtn = $('#learn-star-filter', app);
     function updateFilter() {
@@ -1973,6 +1987,12 @@
         '<p>Diagnose and repair 6 realistic circuit faults (' + solvedLabCount() + ' / ' + totalLabs + ' solved).</p></div>' +
         I('chevR') +
       '</div>' +
+      '<div class="card level-card" id="tools-go-workshop" style="margin-bottom:12px">' +
+        '<div class="lc-ico">' + I('cable') + '</div>' +
+        '<div style="flex:1"><h3>Hands-on Wiring Workshop</h3>' +
+        '<p>Wire panel, junction box, switches, lamps and outlets screw by screw (' + workshopDoneCount() + ' / ' + workshopTotal() + ' jobs passed).</p></div>' +
+        I('chevR') +
+      '</div>' +
       '<div class="tool-tabs">' + tabs.map(function (tb) {
         return '<button type="button" class="tool-tab' + (active === tb[0] ? ' on' : '') + '" data-tool-tab="' + tb[0] + '">' + I(tb[1]) + esc(tb[2]) + '</button>';
       }).join('') + '</div>' +
@@ -1980,6 +2000,7 @@
       navbar('tools'));
 
     $('#tools-go-labs', app).onclick = function () { go('labs'); };
+    $('#tools-go-workshop', app).onclick = function () { goTab('workshop'); };
     $all('[data-tool-tab]', app).forEach(function (b) {
       b.onclick = function () {
         S.activeTool = b.getAttribute('data-tool-tab');
@@ -2348,6 +2369,111 @@
   }
 
   /* ---- guide ---- */
+  /* ======================= HANDS-ON WIRING WORKSHOP ===================== */
+  function workshopUnlocked(m) {
+    var jobs = workshopJobs();
+    var i = jobs.indexOf(m);
+    if (m.free || i <= 0) return true;
+    return !!(S.wstars && S.wstars[jobs[i - 1].id] > 0);
+  }
+  function renderWorkshop() {
+    var ms = (Workshop && Workshop.MISSIONS) || [];
+    var IMG = (Workshop && Workshop.IMG) || {};
+    h(topbar('Wiring Workshop', true) +
+      '<div class="screen-title">Hands-on wiring workshop</div>' +
+      '<div class="screen-sub">Lock out the panel, pull conductors, splice them under wire nuts and land them on real screws. Then restore power and prove it live.</div>' +
+      '<div class="ws-materials">' + [
+        [IMG.panel, 'Service panel', 'MAIN, breaker, bars'],
+        [IMG.jbox, 'Junction box', 'Octagon ceiling cup'],
+        [IMG.wirenut, 'Wire + nuts', 'Black, red, white, green'],
+        [IMG.switch, 'Switches', 'Single-pole + 3-way'],
+        [IMG.lamp, 'Lamp holder', 'Brass L, silver N'],
+        [IMG.outlet, 'Outlet', 'Brass H, silver N, green G']
+      ].map(function (it) {
+        return '<div class="ws-mat"><img src="' + it[0] + '" alt="' + esc(it[1]) + '" loading="lazy"><b>' + esc(it[1]) + '</b><span>' + esc(it[2]) + '</span></div>';
+      }).join('') + '</div>' +
+      '<div class="progressbar" style="margin:12px 0"><i style="width:' + (workshopTotal() ? 100 * workshopDoneCount() / workshopTotal() : 0) + '%"></i></div>' +
+      '<div class="card-list">' + ms.map(function (m) {
+        var stars = (S.wstars && S.wstars[m.id]) || 0;
+        var unlocked = workshopUnlocked(m);
+        var starsH = '';
+        if (!m.free) for (var i = 0; i < 3; i++) starsH += '<span class="ws-mini-star' + (i < stars ? ' on' : '') + '">' + I(i < stars ? 'starFill' : 'star') + '</span>';
+        var inProgress = S.workshop && S.workshop[m.id] && S.workshop[m.id].wires && S.workshop[m.id].wires.length;
+        return '<div class="card lesson-row' + (stars ? ' done' : '') + (unlocked ? '' : ' locked') + '" data-wjob="' + esc(m.id) + '">' +
+          '<div class="num">' + (stars ? I('check') : (unlocked ? (m.free ? I('cable') : m.n) : I('lock'))) + '</div>' +
+          '<div style="flex:1"><h4>' + esc(m.title) + '</h4>' +
+          '<div class="lr-sub"><span class="tag">' + esc(m.level) + '</span><span class="tag">' + m.breaker + ' A circuit</span>' +
+          (m.free ? '' : '<span class="tag">' + m.solution.length + ' conductors</span>') +
+          (inProgress && !stars ? '<span class="tag" style="color:var(--accent)">In progress</span>' : '') +
+          (starsH ? '<span class="ws-mini-stars">' + starsH + '</span>' : '') + '</div></div>' +
+          (unlocked ? '<span style="color:var(--muted)">' + I('chevR') + '</span>' : '') + '</div>';
+      }).join('') + '</div>' +
+      '<div class="tip"><b>Shop rule:</b> the MAIN breaker must be OFF while you touch any conductor. Working live costs you a star, just like a real inspection.</div>' +
+      navbar('workshop'));
+    $all('[data-wjob]', app).forEach(function (b) {
+      b.onclick = function () {
+        var m = Workshop.missionById(b.getAttribute('data-wjob'));
+        if (!workshopUnlocked(m)) { toast('Pass the previous wiring job first', 'lock'); return; }
+        go('wjob', { id: m.id });
+      };
+    });
+  }
+  function renderWorkshopJob(id) {
+    var m = Workshop.missionById(id);
+    var jobs = workshopJobs();
+    var next = jobs[jobs.indexOf(m) + 1] || null;
+    var best = (S.wstars && S.wstars[m.id]) || 0;
+    h(topbar((m.free ? '' : 'Job ' + m.n + ': ') + m.title, true) +
+      '<div class="group-label" style="margin-top:6px">' + esc(m.level) + ' &middot; ' + m.breaker + ' A &middot; 120 V 60 Hz</div>' +
+      '<div class="card"><div style="font-weight:800;font-size:15.5px;margin-bottom:4px">Work order</div>' +
+        '<p style="margin:0" class="muted">' + esc(m.brief) + '</p>' +
+        (best ? '<div class="def" style="margin:8px 0 0"><b>Best result:</b> ' + best + ' / 3 stars</div>' : '') +
+      '</div>' +
+      '<div id="ws-host"></div>' +
+      '<div id="ws-next"></div>' +
+      '<div class="row-between" style="margin-top:10px">' +
+        '<button type="button" class="btn sm ghost" id="ws-restart">' + I('refresh') + ' Fresh board</button>' +
+        (m.free ? '' : '<button type="button" class="btn sm ghost" id="ws-demo">' + I('eye') + ' Show finished job</button>') +
+      '</div>' +
+      navbar('workshop'));
+    var host = $('#ws-host', app);
+    S.workshop = S.workshop || {};
+    S.wstars = S.wstars || {};
+    function showNext() {
+      var nx = $('#ws-next', app); if (!nx) return;
+      if (!(S.wstars[m.id] > 0) || !next) { nx.innerHTML = ''; return; }
+      nx.innerHTML = '<button type="button" class="btn big amber" id="ws-next-btn">' + I('arrowR') + ' Next job: ' + esc(next.title) + '</button>';
+      $('#ws-next-btn', nx).onclick = function () { go('wjob', { id: next.id }); };
+    }
+    var inst = Workshop.mount(host, m.id, {
+      saved: S.workshop[m.id] || null,
+      icon: I,
+      sfx: sfx,
+      toast: toast,
+      onSave: function (lite) { S.workshop[m.id] = lite; kvSet('state', S); },
+      onComplete: function (mid, stars) {
+        var prev = S.wstars[mid] || 0;
+        if (stars > prev) S.wstars[mid] = stars;
+        kvSet('state', S);
+        toast('Inspection passed: ' + stars + ' / 3 stars', 'trophy');
+        showNext();
+      }
+    });
+    currentSim = { destroy: function () { inst.destroy(); } };
+    showNext();
+    $('#ws-restart', app).onclick = function () {
+      S.workshop[m.id] = { wires: [], strikes: 0 };
+      kvSet('state', S);
+      renderWorkshopJob(m.id);
+    };
+    var demo = $('#ws-demo', app);
+    if (demo) demo.onclick = function () {
+      if (inst.state().power) { inst.act('main'); }
+      inst.act('autowire');
+      toast('Finished job loaded. Study each conductor, then try it yourself with Fresh board.', 'eye');
+    };
+  }
+
   function renderGuide() {
     h(topbar('Reference guide', true) +
       '<div class="screen-title">Electricity reference</div><div class="screen-sub">A compact handbook from first principles to power systems.</div>' +
@@ -2355,7 +2481,7 @@
       '<div class="card-list" id="guide-list"></div>' +
       '<div class="group-label">Real-world hardware catalog (tap to test live)</div>' +
       hwCardsHTML() +
-      navbar('guide'));
+      navbar('levels'));
     var gList = $('#guide-list', app), gSearch = $('#guide-search', app);
     function drawChapters() {
       var q = (gSearch.value || '').trim().toLowerCase();
@@ -2379,7 +2505,7 @@
     var c = GUIDE.chapters[i];
     h(topbar(c.title, true) +
       '<div class="screen-title">' + esc(c.title) + '</div>' +
-      '<div class="card"><div id="gbody"></div></div>' + navbar('guide'));
+      '<div class="card"><div id="gbody"></div></div>' + navbar('levels'));
     $('#gbody', app).innerHTML = (c.body || []).map(function (b) {
       if (b.h) return '<h3 style="margin:14px 0 2px;font-size:17px">' + esc(b.h) + '</h3>';
       if (b.eq) return '<div class="eq">' + esc(b.eq) + '</div>';
@@ -2471,6 +2597,7 @@
         '<div class="field"><label>Your name (for certificate)</label><input id="pname" value="' + esc(S.name) + '" placeholder="Your name" maxlength="40"></div>' +
         '<div class="row-between"><span class="count">Lessons completed</span><b>' + doneCount() + ' / ' + (COURSE ? COURSE.topics.length : 0) + '</b></div>' +
         '<div class="progressbar" style="margin:8px 0"><i style="width:' + (100 * doneCount() / (COURSE ? COURSE.topics.length : 1)) + '%"></i></div>' +
+        '<div class="row-between"><span class="count">Wiring jobs passed</span><b>' + workshopDoneCount() + ' / ' + workshopTotal() + ' (' + workshopStarTotal() + ' stars)</b></div>' +
         '<div class="row-between"><span class="count">Fault labs repaired</span><b>' + solvedLabCount() + ' / ' + totalLabs + '</b></div>' +
         '<div class="row-between"><span class="count">Bookmarked lessons</span><b>' + starCount() + '</b></div>' +
         '<div class="row-between"><span class="count">Saved circuits</span><b>' + ((S.savedCircuits || []).length) + '</b></div>' +
@@ -2489,7 +2616,7 @@
     if (ps) ps.onclick = function () {
       var who = S.name || 'ElecSim Student';
       shareText('ElecSim Progress', who + ' completed ' + doneCount() + '/' + (COURSE ? COURSE.topics.length : 34) +
-        ' lessons and repaired ' + solvedLabCount() + '/' + totalLabs + ' fault labs in ElecSim v' + APP_VERSION + '!');
+        ' lessons, passed ' + workshopDoneCount() + '/' + workshopTotal() + ' hands-on wiring jobs and repaired ' + solvedLabCount() + '/' + totalLabs + ' fault labs in ElecSim v' + APP_VERSION + '!');
     };
     $all('[data-cert]', app).forEach(function (b) { b.onclick = function () { go('certificate'); }; });
     $all('[data-exam]', app).forEach(function (b) { b.onclick = function () { go('exam'); }; });

@@ -357,6 +357,7 @@ async function runSuite() {
   vm.runInContext(fs.readFileSync(path.join(WEB, 'icons.js'), 'utf8'), ctx, { filename: 'icons.js' });
   vm.runInContext(fs.readFileSync(path.join(WEB, 'engine.js'), 'utf8'), ctx, { filename: 'engine.js' });
   vm.runInContext(fs.readFileSync(path.join(WEB, 'tools.js'), 'utf8'), ctx, { filename: 'tools.js' });
+  vm.runInContext(fs.readFileSync(path.join(WEB, 'workshop.js'), 'utf8'), ctx, { filename: 'workshop.js' });
   vm.runInContext(fs.readFileSync(path.join(WEB, 'app.js'), 'utf8'), ctx, { filename: 'app.js' });
 
   // Flush boot promises
@@ -559,6 +560,93 @@ async function runSuite() {
   assert.ok(app.querySelector('.lab-banner.ok'), 'Fault 6 (AC RLC resonance) solved at 335 Hz');
   assert.ok(bridgeCalls.haptics >= 1, 'Android haptic vibration bridge invoked during interactions');
 
+  // Hands-on Wiring Workshop: wire Job 1 screw by screw, power it, flip the switch, inspect.
+  app.querySelector('.navbar [data-go="workshop"]').click();
+  const WSAPI = ctx.ElecWorkshop;
+  assert.strictEqual(app.querySelectorAll('[data-wjob]').length, WSAPI.MISSIONS.length, 'All wiring jobs listed');
+  assert.ok(app.querySelectorAll('.ws-mat img').length >= 6, 'Materials shelf shows real hardware photos');
+  app.querySelector('[data-wjob="w2"]').click();
+  assert.strictEqual(app.querySelector('.ws-board'), null, 'Job 2 locked until Job 1 passes');
+  app.querySelector('[data-wjob="w1"]').click();
+  assert.ok(app.querySelector('#ws-host .ws-board'), 'Workshop wiring board rendered');
+  assert.ok(app.querySelector('[data-term="panel.load"]') && app.querySelector('[data-term="jb.A"]') && app.querySelector('[data-term="sw1.s1"]') && app.querySelector('[data-term="lamp1.L"]'), 'Panel, junction box, switch and lamp terminals present');
+
+  // Route rule: device-to-panel direct runs are refused; screw capacity enforced
+  app.querySelector('[data-term="panel.load"]').click();
+  app.querySelector('[data-term="sw1.s1"]').click();
+  assert.strictEqual(app.querySelectorAll('[data-wire]').length, 0, 'Panel-to-device direct run refused (must land in junction box)');
+
+  const job1 = WSAPI.missionById('w1').solution;
+  for (const [a, b, color] of job1) {
+    app.querySelector(`[data-ws-color="${color}"]`).click();
+    app.querySelector(`[data-term="${a}"]`).click();
+    app.querySelector(`[data-term="${b}"]`).click();
+  }
+  assert.strictEqual(app.querySelectorAll('[data-wire]').length, job1.length, 'All Job 1 conductors connected by tapping terminals');
+  app.querySelector('[data-term="panel.load"]').click();
+  app.querySelector('[data-term="jb.D"]').click();
+  assert.strictEqual(app.querySelectorAll('[data-wire]').length, job1.length, 'Single-conductor screw refuses a second wire');
+
+  // Select + remove + undo a wire
+  app.querySelector('[data-wire="0"]').click();
+  app.querySelector('#ws-status [data-ws-act="remove"]').click();
+  assert.strictEqual(app.querySelectorAll('[data-wire]').length, job1.length - 1, 'Selected wire removed');
+  app.querySelector('#ws-undo').click();
+  assert.strictEqual(app.querySelectorAll('[data-wire]').length, job1.length, 'Undo restores wire');
+
+  // Restore power: lamp lights in real time, switch controls it, current flows
+  app.querySelector('#ws-main').click();
+  assert.ok(app.querySelector('.ws-stage.live'), 'Board energised after MAIN ON');
+  assert.strictEqual(parseFloat(app.querySelector('.ws-lit[data-ws-lit="lamp1"]').getAttribute('opacity')), 1, 'Ceiling lamp lights at full 100 W');
+  assert.ok(app.querySelectorAll('.ws-flow').length >= 4, 'Live current-flow animation on energised conductors');
+  app.querySelector('[data-ws-sw="sw1"]').click();
+  assert.strictEqual(parseFloat(app.querySelector('.ws-lit[data-ws-lit="lamp1"]').getAttribute('opacity')), 0, 'Switch OFF darkens lamp in real time');
+  app.querySelector('[data-ws-sw="sw1"]').click();
+  // Voltage tester reads 120 V on the switch line screw
+  app.querySelector('#ws-meter').click();
+  app.querySelector('[data-term="sw1.s1"]').click();
+  assert.ok(/(119\.\d|120\.\d) V AC/.test(app.querySelector('#ws-status').textContent), 'Voltage tester reads ~120 V on the line screw: ' + app.querySelector('#ws-status').textContent);
+  app.querySelector('#ws-meter').click();
+  app.querySelector('#ws-inspect').click();
+  assert.ok(app.querySelector('#ws-report').classList.contains('pass'), 'Job 1 inspection PASSED');
+  assert.strictEqual(app.querySelectorAll('#ws-report .ws-star.on').length, 3, 'Clean job earns 3 stars');
+  assert.ok(app.querySelector('#ws-next-btn'), 'Next job unlocked');
+  app.querySelector('#ws-next-btn').click();
+
+  // Job 2: working live is a shock + lost star; outlet tester; dead short trips breaker
+  assert.ok(app.querySelector('[data-term="out1.h1"]'), 'Job 2 outlet terminals present');
+  app.querySelector('#ws-main').click();
+  app.querySelector('[data-term="panel.load"]').click();
+  app.querySelector('[data-term="jb.A"]').click();
+  assert.strictEqual(app.querySelectorAll('[data-wire]').length, 0, 'Wiring blocked while circuit is live');
+  for (let i = 0; i < 8; i++) await Promise.resolve();
+  assert.strictEqual(JSON.parse(localStorage.getItem('es_state')).workshop.w2.strikes, 1, 'Working live recorded as a safety strike');
+  app.querySelector('#ws-main').click();
+  app.querySelector('#ws-hint').click();
+  assert.ok(app.querySelector('.ws-ghost'), 'Next-wire hint shows a ghost conductor');
+  // Dead short: load -> nut A -> neutral bar
+  app.querySelector('[data-ws-color="black"]').click();
+  app.querySelector('[data-term="panel.load"]').click();
+  app.querySelector('[data-term="jb.A"]').click();
+  app.querySelector('[data-term="jb.A"]').click();
+  app.querySelector('[data-term="panel.nb2"]').click();
+  app.querySelector('#ws-main').click();
+  assert.ok(app.querySelector('#ws-host').innerHTML.includes('TRIPPED'), 'Dead short trips the 20 A branch breaker');
+  app.querySelector('#ws-main').click();
+  app.querySelector('#ws-clear').click();
+  assert.strictEqual(app.querySelectorAll('[data-wire]').length, 0, 'Strip all clears the board');
+  app.querySelector('#ws-demo').click();
+  app.querySelector('[data-ws-tester="out1"]').click();
+  app.querySelector('#ws-main').click();
+  assert.ok(app.querySelector('.ws-ro-card').textContent.includes('Correct wiring'), 'Plug-in receptacle tester reads Correct wiring');
+  app.querySelector('#ws-inspect').click();
+  assert.ok(app.querySelector('#ws-report').textContent.includes('demo wiring'), 'Demo wiring cannot earn stars');
+  for (let i = 0; i < 8; i++) await Promise.resolve();
+  assert.ok(!(JSON.parse(localStorage.getItem('es_state')).wstars.w2 > 0), 'No stars stored for demo wiring');
+  app.querySelector('#ws-main').click();
+  app.querySelector('#ws-restart').click();
+  assert.strictEqual(app.querySelectorAll('[data-wire]').length, 0, 'Fresh board resets the job');
+
   // 2. Test Learn search + Bookmark star, complete Lesson 1 quiz, then verify all 34 lessons + live sims!
   app.querySelector('.navbar [data-go="levels"]').click();
   assert.strictEqual(app.querySelectorAll('[data-level]').length, topicsJSON.levels.length, 'All levels listed');
@@ -627,7 +715,8 @@ async function runSuite() {
   assert.strictEqual(liveSimLessons, 27, 'All 27 live-circuit lessons mounted and solved cleanly');
 
   // 3. Guide + all 7 chapters
-  app.querySelector('.navbar [data-go="guide"]').click();
+  app.querySelector('.navbar [data-go="levels"]').click();
+  app.querySelector('#learn-open-guide').click();
   assert.strictEqual(app.querySelectorAll('[data-ch]').length, guideJSON.chapters.length, 'All guide chapters rendered');
   for (let i = 0; i < guideJSON.chapters.length; i++) {
     app.querySelector(`[data-ch="${i}"]`).click();
@@ -672,7 +761,7 @@ async function runSuite() {
   assert.ok(app.querySelector('.hero'), 'Reset returns cleanly to Home');
   assert.strictEqual(runtimeErrors.length, 0, 'Zero console/runtime errors across entire app');
 
-  console.log(`UI tests: PASS (Home, Sandbox + 7 presets + Probe meter + Undo/Redo + Saved slots, Toolkit 5 calculators, 6 Fault Labs, all ${topicsJSON.topics.length} lessons + ${liveSimLessons} live sims + search/bookmarks, ${guideJSON.chapters.length} guide chapters, 34-q Final Exam + Certificate, Android bridge)`);
+  console.log(`UI tests: PASS (Home, Sandbox + 7 presets + Probe meter + Undo/Redo + Saved slots, Toolkit 5 calculators, 6 Fault Labs, Wiring Workshop (wire/power/test/inspect/shock/short/tester), all ${topicsJSON.topics.length} lessons + ${liveSimLessons} live sims + search/bookmarks, ${guideJSON.chapters.length} guide chapters, 34-q Final Exam + Certificate, Android bridge)`);
 }
 
 runSuite().catch(err => {
