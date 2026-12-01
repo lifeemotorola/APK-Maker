@@ -39,7 +39,7 @@
     sp.classList.add('done');
     setTimeout(function () { sp.remove(); }, 700);
   }
-  function h(html) { app.innerHTML = html; dismissSplash(); window.scrollTo(0, 0); }
+  function h(html) { app.innerHTML = html; bindTop(); bindNav(); dismissSplash(); window.scrollTo(0, 0); }
 
   /* --------------------------- local storage ----------------------------- */
   var sqlDB = null, useFallback = false;
@@ -162,6 +162,9 @@
     var W = 0, H = 0, minX = 0, minY = 0, maxX = 1, maxY = 1;
     var raf = null, phase = 0, lastTs = 0;
     var partPhase = {};
+    var api = null;
+    function notifySolve() { if (opts.onSolve && api) opts.onSolve(result, parts, api); }
+    function notifyChange() { if (opts.onChange && api) opts.onChange(parts, api); }
 
     function hasAC() { return parts.some(function (p) { return p.type === 'acsrc'; }); }
     function isAC() { return hasAC(); }
@@ -391,7 +394,7 @@
       solve();
       drawSchematic();
       if (opts.editable) renderTools();
-      if (opts.onSolve) opts.onSolve(result, parts);
+      notifySolve();
       startAnim();
     }
 
@@ -508,13 +511,13 @@
         var t = termPts(p);
         var nA = nodeIndex(t[0]), nB = nodeIndex(t[1]);
         if (vp[nA] && vp[nB]) vd = Math.hypot((vp[nA].re - vp[nB].re), (vp[nA].im - vp[nB].im));
-        var I = isAC() ? Math.hypot(c.re, c.im) : Math.abs(c.re);
+        var curI = isAC() ? Math.hypot(c.re, c.im) : Math.abs(c.re);
         var icon = iconForPart(p.type);
         var big;
         if (p.type === 'voltmeter') big = Engine.formatSI(vd, 'V');
-        else if (p.type === 'ammeter') big = Engine.formatSI(I, 'A');
+        else if (p.type === 'ammeter') big = Engine.formatSI(curI, 'A');
         else if (p.type === 'lamp') big = powerOf(p).toFixed(2) + ' W';
-        else big = Engine.formatSI(I, 'A');
+        else big = Engine.formatSI(curI, 'A');
         rows += '<div class="ro"><div class="ro-k">' + I(icon) + esc(PART_LABEL[p.type] || p.type) + '</div>' +
           '<div class="ro-v">' + esc(big) + (p.type === 'voltmeter' || p.type === 'ammeter' ? '' : ' <small>' + Engine.formatSI(vd, 'V') + ' drop</small>') + '</div></div>';
       });
@@ -606,7 +609,7 @@
       var np = { id: 'u' + (Date.now() % 100000) + Math.floor(Math.random() * 1000), type: 'ground', ax: gx, ay: gy, bx: gx, by: gy };
       parts.push(np);
       selected = np; render(); openInspector(np);
-      if (opts.onChange) opts.onChange(parts);
+      notifyChange();
       toast('Placed Ground');
     }
     function placePart(type, cx, cy, rot) {
@@ -615,7 +618,7 @@
       if (type === 'switch') np.state = 'closed';
       parts.push(np);
       selected = np; render(); openInspector(np);
-      if (opts.onChange) opts.onChange(parts);
+      notifyChange();
       toast('Placed ' + (PART_LABEL[type] || type));
     }
 
@@ -662,15 +665,15 @@
       var valEl = $('#insp-val', inspector), valT = $('#insp-val-t', inspector);
       if (valEl) valEl.oninput = function () {
         p.value = parseFloat(valEl.value); valT.textContent = Engine.formatSI(p.value, unitFor(p.type));
-        solve(); drawSchematic(); if (opts.onSolve) opts.onSolve(result, parts);
+        solve(); drawSchematic(); notifySolve(); notifyChange();
       };
       var tg = $('.toggle', inspector);
-      if (tg) $all('button', tg).forEach(function (b) { b.onclick = function () { p.state = b.getAttribute('data-s'); openInspector(p); render(); }; });
+      if (tg) $all('button', tg).forEach(function (b) { b.onclick = function () { p.state = b.getAttribute('data-s'); openInspector(p); render(); notifyChange(); }; });
       var rot = $('#insp-rot', inspector); if (rot) rot.onclick = function () { rotatePart90(p); render(); };
       var flip = $('#insp-flip', inspector); if (flip) flip.onclick = function () { flipPart(p); render(); };
       var del = $('#insp-del', inspector); if (del) del.onclick = function () {
         parts = parts.filter(function (q) { return q.id !== p.id; }); selected = null; closeInspector(); render();
-        if (opts.onChange) opts.onChange(parts);
+        notifyChange();
       };
     }
     function closeInspector() { if (inspector) { inspector.remove(); inspector = null; } }
@@ -710,13 +713,13 @@
       var f = $('#ctl-freq', box);
       if (f) f.oninput = function () {
         freq = parseFloat(f.value); $('#ctl-freq-t', box).textContent = freq.toFixed(0) + ' Hz';
-        solve(); drawSchematic(); if (opts.onSolve) opts.onSolve(result, parts);
+        solve(); drawSchematic(); notifySolve();
       };
       $all('.ctl-flip', box).forEach(function (fb) {
         fb.onclick = function () {
           var id = fb.getAttribute('data-flip');
           var p = parts.find(function (q) { return q.id === id; }); if (!p) return;
-          flipPart(p); solve(); drawSchematic(); if (opts.onSolve) opts.onSolve(result, parts);
+          flipPart(p); solve(); drawSchematic(); notifySolve();
         };
       });
       $all('.toggle[data-id]', box).forEach(function (tg) {
@@ -725,7 +728,7 @@
           var p = parts.find(function (q) { return q.id === id; }); if (!p) return;
           p.state = b.getAttribute('data-s');
           $all('button', tg).forEach(function (x) { x.classList.remove('on'); }); b.classList.add('on');
-          solve(); drawSchematic(); if (opts.onSolve) opts.onSolve(result, parts);
+          solve(); drawSchematic(); notifySolve();
         }; });
       });
       $all('.ctl-range', box).forEach(function (r) {
@@ -734,14 +737,13 @@
           var p = parts.find(function (q) { return q.id === id; }); if (!p) return;
           p.value = parseFloat(r.value);
           var t = $('#ctl-' + id + '-t', box); if (t) t.textContent = Engine.formatSI(p.value, unitFor(p.type));
-          solve(); drawSchematic(); if (opts.onSolve) opts.onSolve(result, parts);
+          solve(); drawSchematic(); notifySolve();
         };
       });
       return box;
     }
 
-    render();
-    return {
+    api = {
       el: root,
       getParts: function () { return cloneParts(parts); },
       setParts: function (pp) { parts = cloneParts(pp); selected = null; closeInspector(); render(); },
@@ -752,6 +754,8 @@
       refresh: function () { render(); },
       destroy: function () { if (raf) cancelAnimationFrame(raf); closeInspector(); }
     };
+    render();
+    return api;
   }
 
   /* ============================ SCREEN ROUTER ============================ */
@@ -777,7 +781,7 @@
       '<button class="icon-btn" id="tb-theme">' + I(S.theme === 'day' ? 'moon' : 'sun') + '</button></div>';
   }
   function bindTop() {
-    var b = $('#tb-back', app); if (b) b.onclick = function () { window.__back(); };
+    var b = $('#tb-back', app); if (b) b.onclick = function () { if (!window.__back() && screen.name !== 'home') goTab('home'); };
     var th = $('#tb-theme', app); if (th) th.onclick = function () { toggleTheme(); };
   }
   function navbar(active) {
@@ -904,10 +908,12 @@
     var th = $('#theory', app);
     th.innerHTML = (t.theory || []).map(theoryBlock).join('');
     if (t.circuit) {
-      var sim = createSim(t.circuit.parts, {
+      var sim = null;
+      sim = createSim(t.circuit.parts, {
         editable: false, modeIcon: 'bolt',
-        onSolve: function (res, parts) {
-          var ro = $('#readouts-host', app); if (ro) ro.innerHTML = sim.readouts();
+        onSolve: function (res, parts, inst) {
+          var s = inst || sim;
+          var ro = $('#readouts-host', app); if (ro && s) ro.innerHTML = s.readouts();
         }
       });
       $('#sim-host', app).appendChild(sim.el);
@@ -1060,20 +1066,23 @@
         '<button class="btn sm ghost" id="sb-reset">' + I('refresh') + ' Reset</button>' +
         '<button class="btn sm ghost" id="sb-save">' + I('check') + ' Save</button>' +
       '</div>' + navbar('sandbox'));
-    function syncControls() {
-      var ch = $('#sb-ctl', app); if (!ch || !sandboxSim) return;
+    sandboxSim = null;
+    function syncControls(inst) {
+      var s = inst || sandboxSim;
+      var ch = $('#sb-ctl', app); if (!ch || !s) return;
       ch.innerHTML = '';
-      var ctl = sandboxSim.controls(); if (ctl) ch.appendChild(ctl);
+      var ctl = s.controls(); if (ctl) ch.appendChild(ctl);
     }
     sandboxSim = createSim(seed, {
       editable: true,
-      onSolve: function () {
-        var ro = $('#sb-ro', app); if (ro) ro.innerHTML = sandboxSim.readouts();
+      onSolve: function (res, parts, inst) {
+        var s = inst || sandboxSim;
+        var ro = $('#sb-ro', app); if (ro && s) ro.innerHTML = s.readouts();
       },
-      onChange: function () { syncControls(); }
+      onChange: function (parts, inst) { syncControls(inst); }
     });
     $('#sb-host', app).appendChild(sandboxSim.el);
-    syncControls();
+    syncControls(sandboxSim);
     $('#sb-ro', app).innerHTML = sandboxSim.readouts();
     currentSim = sandboxSim;
     $all('[data-preset]', app).forEach(function (b) {
@@ -1081,13 +1090,13 @@
         var k = b.getAttribute('data-preset');
         if (SANDBOX_PRESETS[k]) {
           sandboxSim.setParts(SANDBOX_PRESETS[k]());
-          syncControls();
+          syncControls(sandboxSim);
           toast('Loaded preset', 'bolt');
         }
       };
     });
-    $('#sb-clear', app).onclick = function () { sandboxSim.setParts([{ id: 'g', type: 'ground', ax: 0, ay: 0, bx: 0, by: 0 }]); syncControls(); };
-    $('#sb-reset', app).onclick = function () { S.sandbox = null; kvSet('state', S); renderSandbox(); };
+    $('#sb-clear', app).onclick = function () { sandboxSim.setParts([{ id: 'g', type: 'ground', ax: 0, ay: 0, bx: 0, by: 0 }]); syncControls(sandboxSim); };
+    $('#sb-reset', app).onclick = function () { S.sandbox = null; kvSet('state', S); sandboxSim.setParts(defaultSandbox()); syncControls(sandboxSim); toast('Sandbox reset', 'refresh'); };
     $('#sb-save', app).onclick = function () { S.sandbox = sandboxSim.getParts(); kvSet('state', S); toast('Sandbox saved', 'check'); };
   }
   function defaultSandbox() {

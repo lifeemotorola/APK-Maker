@@ -545,11 +545,12 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Test MNA circuit engine + generate & validate 34-lesson course
+      - name: Test MNA circuit engine + generate & validate 34-lesson course + UI
         run: |
           node android-electricity/web/engine.test.cjs
           node android-electricity/web/gen_course.js /tmp/elec-www
           node android-electricity/web/test_course.js /tmp/elec-www
+          node android-electricity/web/test_ui.cjs /tmp/elec-www
 
       - name: Build the APK (android-electricity/build.sh)
         run: ./android-electricity/build.sh
