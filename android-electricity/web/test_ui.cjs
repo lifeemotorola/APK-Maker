@@ -92,6 +92,15 @@ class MiniElement {
       const camel = key.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
       this.dataset[camel] = val;
     }
+    if (key === 'style') {
+      for (const pair of val.split(';')) {
+        const idx = pair.indexOf(':');
+        if (idx > 0) {
+          const pk = pair.slice(0, idx).trim().replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+          this.style[pk] = pair.slice(idx + 1).trim();
+        }
+      }
+    }
     if (key === 'disabled') this.disabled = true;
   }
   getAttribute(k) {
@@ -172,7 +181,9 @@ class MiniElement {
       setTransform() {}, clearRect() {}, beginPath() {}, moveTo() {}, lineTo() {},
       arc() {}, fill() {}, stroke() {}, fillRect() {}, strokeRect() {}, fillText() {},
       save() {}, restore() {}, translate() {}, rotate() {}, scale() {}, closePath() {},
-      setLineDash() {}, createLinearGradient() { return { addColorStop() {} }; }
+      setLineDash() {},
+      createLinearGradient() { return { addColorStop() {} }; },
+      createRadialGradient() { return { addColorStop() {} }; }
     };
   }
 
@@ -335,8 +346,17 @@ async function runSuite() {
   ctx.globalThis = ctx;
   ctx.self = ctx;
 
+  const bridgeCalls = { haptics: 0, copies: 0, shares: 0 };
+  ctx.Android = {
+    printPage() { win._printed = true; },
+    haptic() { bridgeCalls.haptics++; },
+    copyText() { bridgeCalls.copies++; },
+    shareText() { bridgeCalls.shares++; }
+  };
+
   vm.runInContext(fs.readFileSync(path.join(WEB, 'icons.js'), 'utf8'), ctx, { filename: 'icons.js' });
   vm.runInContext(fs.readFileSync(path.join(WEB, 'engine.js'), 'utf8'), ctx, { filename: 'engine.js' });
+  vm.runInContext(fs.readFileSync(path.join(WEB, 'tools.js'), 'utf8'), ctx, { filename: 'tools.js' });
   vm.runInContext(fs.readFileSync(path.join(WEB, 'app.js'), 'utf8'), ctx, { filename: 'app.js' });
 
   // Flush boot promises
@@ -346,17 +366,94 @@ async function runSuite() {
   assert.strictEqual(runtimeErrors.length, 0, 'boot errors: ' + runtimeErrors.join('; '));
   assert.ok(app.querySelector('.hero'), 'Home hero rendered on boot');
 
-  // 1. Sandbox regression test (verifies synchronous createSim -> onSolve -> readouts + icon helper I)
-  app.querySelector('[data-go="sandbox"]').click();
-  assert.ok(app.querySelector('#sb-host .sim-wrap'), 'Sandbox simulator mounted');
+  // Verify all 15 real-world studio hardware images exist on disk and render on Home
+  const expectedImgs = [
+    'breaker', 'breaker_off', 'switch', 'lamp', 'lamp_on', 'outlet', 'battery',
+    'resistor', 'capacitor', 'inductor', 'diode', 'led', 'led_on', 'multimeter', 'ground'
+  ];
+  for (const name of expectedImgs) {
+    const imgPath = path.join(WEB, 'img', 'parts', name + '.jpg');
+    assert.ok(fs.existsSync(imgPath) && fs.statSync(imgPath).size > 1024, `Studio image ${name}.jpg exists and non-empty`);
+  }
+  const hwCards = app.querySelectorAll('.hw-card');
+  assert.strictEqual(hwCards.length, 12, 'All 12 real-world hardware bench cards rendered on Home');
+
+  // Clicking first hardware card (Ceiling Lamp & Bulb) launches Sandbox with House wiring preset
+  hwCards[0].click();
+  assert.ok(app.querySelector('#sb-host .sim-wrap'), 'Sandbox simulator mounted from hardware card');
+  assert.ok(app.querySelector('#sb-host image'), 'Real-world <image> tiles rendered inside circuit SVG');
   assert.ok(app.querySelector('#sb-ro .readouts'), 'Sandbox readouts rendered immediately without TypeError');
+  assert.ok(app.querySelector('#sb-ro .ro-thumb'), 'Real-world thumbnails rendered inside readouts');
   assert.ok(app.querySelector('#sb-ctl .ctrl'), 'Sandbox live controls rendered');
 
-  for (const preset of ['lamp', 'parallel', 'led', 'rlc']) {
+  // Verify real-time bulb ON -> OFF -> ON transitions via quick switch toggle and slider dimming
+  let svgLit = app.querySelector('#sb-host .part-lit[data-lit-id="lmp"]');
+  let stageLit = app.querySelector('#sb-host [data-stage-lit="lmp"]');
+  let stageBadge = app.querySelector('#sb-host [data-stage-badge="lmp"]');
+  assert.ok(svgLit && stageLit && stageBadge, 'Real-time bulb overlay & live-stage spotlight rendered');
+  assert.strictEqual(parseFloat(svgLit.getAttribute('opacity')), 1, 'Bulb starts at full brightness (1.0) on 120V AC');
+  assert.strictEqual(parseFloat(stageLit.style.opacity), 1, 'Live-stage bulb starts glowing (opacity 1.0)');
+  assert.strictEqual(stageBadge.textContent, 'Bulb ON', 'Live-stage badge indicates Bulb ON');
+
+  // Toggle wall switch OFF via live-stage quick button -> bulb turns OFF immediately in real time
+  const quickSw = app.querySelector('#sb-host [data-quick-sw="sw"]');
+  assert.ok(quickSw, 'Quick switch button rendered next to real-time bulb');
+  quickSw.click();
+  svgLit = app.querySelector('#sb-host .part-lit[data-lit-id="lmp"]');
+  stageLit = app.querySelector('#sb-host [data-stage-lit="lmp"]');
+  stageBadge = app.querySelector('#sb-host [data-stage-badge="lmp"]');
+  assert.strictEqual(parseFloat(svgLit.getAttribute('opacity')), 0, 'Bulb turns OFF (opacity 0) immediately when switch opens');
+  assert.strictEqual(parseFloat(stageLit.style.opacity), 0, 'Live-stage bulb turns OFF (opacity 0)');
+  assert.strictEqual(stageBadge.textContent, 'Bulb OFF', 'Live-stage badge indicates Bulb OFF');
+
+  // Toggle wall switch back ON -> bulb lights back up immediately in real time
+  app.querySelector('#sb-host [data-quick-sw="sw"]').click();
+  assert.strictEqual(parseFloat(app.querySelector('#sb-host .part-lit[data-lit-id="lmp"]').getAttribute('opacity')), 1, 'Bulb turns back ON in real time');
+
+  // Dimming AC supply voltage smoothly dims bulb brightness in real time
+  const acSlider = app.querySelector('#sb-ctl .ctl-range[data-id="ac"]');
+  acSlider.value = '40';
+  acSlider.dispatchEvent({ type: 'input' });
+  const dimmedOp = parseFloat(app.querySelector('#sb-host .part-lit[data-lit-id="lmp"]').getAttribute('opacity'));
+  assert.ok(dimmedOp > 0.25 && dimmedOp < 0.85, `Bulb dims smoothly in real time at 40V (opacity=${dimmedOp})`);
+  acSlider.value = '120';
+  acSlider.dispatchEvent({ type: 'input' });
+
+  // Test MCB overload trip in House wiring (120V / 5 Ohm = 24A > 16A) -> trips breaker & extinguishes bulb!
+  const lampSlider = app.querySelector('#sb-ctl .ctl-range[data-id="lmp"]');
+  assert.ok(lampSlider, 'House wiring ceiling lamp slider exists');
+  lampSlider.value = '5';
+  lampSlider.dispatchEvent({ type: 'input' });
+  assert.ok(app.querySelector('#sb-ro .trip-banner'), 'MCB breaker overload trip banner rendered');
+  assert.strictEqual(parseFloat(app.querySelector('#sb-host .part-lit[data-lit-id="lmp"]').getAttribute('opacity')), 0, 'Tripped MCB automatically turns bulb OFF');
+  assert.ok(app.querySelector('#sb-host').innerHTML.includes('/img/parts/breaker_off.jpg'), 'Tripped MCB switches to breaker_off.jpg');
+
+  // Toggle Schematic <-> Real world view
+  app.querySelector('.view-seg button[data-v="schematic"]').click();
+  assert.strictEqual(app.querySelector('#sb-host image'), null, 'Schematic mode uses vector symbols');
+  app.querySelector('.view-seg button[data-v="real"]').click();
+  assert.ok(app.querySelector('#sb-host image'), 'Real-world mode restores studio hardware images');
+
+  // Test Live Two-Probe Multimeter mode
+  app.querySelector('[data-preset="house"]').click();
+  const probeBtn = app.querySelector('#sim-probe-btn');
+  assert.ok(probeBtn, 'Probe multimeter button exists in simulator header');
+  probeBtn.click();
+  assert.ok(app.querySelector('#probe-lcd'), 'Live multimeter LCD bar opens in Probe mode');
+  assert.ok(app.querySelector('#probe-lcd').textContent.includes('120'), 'Multimeter LCD reads 120V AC');
+  app.querySelector('#probe-swap').click();
+  app.querySelector('.sim-stage').dispatchEvent({ type: 'pointerdown', clientX: 120, clientY: 50 });
+  probeBtn.click(); // exit probe mode so editable stage placement works below
+  assert.strictEqual(app.querySelector('#probe-lcd'), null, 'Probe bar closes cleanly');
+
+  for (const preset of ['house', 'duallamp', 'lamp', 'parallel', 'led', 'bridge', 'rlc']) {
     const pb = app.querySelector(`[data-preset="${preset}"]`);
     assert.ok(pb, `Preset button ${preset} exists`);
     pb.click();
     assert.ok(app.querySelector('#sb-ro .readouts'), `Preset ${preset} rendered readouts`);
+    if (preset === 'duallamp') {
+      assert.strictEqual(app.querySelectorAll('#sb-host .live-item').length, 2, 'Dual lamps preset renders 2 independent real-time bulbs');
+    }
     const slider = app.querySelector('#sb-ctl .ctl-range');
     if (slider) {
       slider.value = '12';
@@ -373,11 +470,12 @@ async function runSuite() {
     if (flip) flip.click();
   }
 
-  // Place component in Sandbox + exercise inspector
+  // Place component in Sandbox + exercise inspector (with studio thumbnail) + Undo/Redo + Saved slots + JSON Export/Import
   app.querySelector('.sim-tools .tool[data-tool="battery"]').click();
-  app.querySelector('.sim-stage').dispatchEvent({ type: 'pointerdown', clientX: 56, clientY: 186 });
+  app.querySelector('.sim-stage').dispatchEvent({ type: 'pointerdown', clientX: 72, clientY: 242 });
   const insp = doc.body.querySelector('.inspector');
   assert.ok(insp, 'Inspector opened on placed battery');
+  assert.ok(insp.querySelector('.insp-thumb'), 'Inspector displays real-world hardware thumbnail');
   insp.querySelector('#insp-val').value = '15';
   insp.querySelector('#insp-val').dispatchEvent({ type: 'input' });
   insp.querySelector('#insp-rot').click();
@@ -385,16 +483,97 @@ async function runSuite() {
   insp.querySelector('#insp-del').click();
   assert.strictEqual(doc.body.querySelector('.inspector'), null, 'Inspector closed after delete');
 
+  assert.ok(!app.querySelector('#sb-undo').disabled, 'Undo enabled after circuit edits');
+  app.querySelector('#sb-undo').click();
+  assert.ok(!app.querySelector('#sb-redo').disabled, 'Redo enabled after Undo');
+  app.querySelector('#sb-redo').click();
+
+  const slotName = app.querySelector('#sb-slot-name');
+  slotName.value = 'Test Rig 1';
+  app.querySelector('#sb-slot-add').click();
+  assert.ok(app.querySelector('[data-slot-load="0"]'), 'Named circuit saved to library');
+  app.querySelector('[data-slot-load="0"]').click();
+  app.querySelector('[data-slot-share="0"]').click();
+  assert.ok(bridgeCalls.shares >= 1, 'Android share bridge invoked');
+
+  app.querySelector('#sb-io-toggle').click();
+  assert.ok(app.querySelector('#sb-json-txt'), 'JSON Export/Import drawer opened');
+  app.querySelector('#sb-json-copy').click();
+  assert.ok(bridgeCalls.copies >= 1, 'Android clipboard bridge invoked');
+  app.querySelector('#sb-json-load').click();
+
   app.querySelector('#sb-save').click();
   app.querySelector('#sb-clear').click();
   app.querySelector('#sb-reset').click();
 
-  // 2. Complete Lesson 1 quiz, then unlock all 34 lessons and render EVERY lesson + live sim!
+  // Test Electrician's Toolkit Hub (all 5 calculators) + Fault-Finding Lab (all 6 challenges)
+  app.querySelector('.navbar [data-go="tools"]').click();
+  assert.ok(app.querySelector('#res-val-out').textContent.includes('4.70 kΩ'), '4-Band decoder defaults to 4.70 kOhm');
+  app.querySelector('[data-bm="5"]').click();
+  assert.ok(app.querySelector('#res-val-out').textContent.includes('1.00 kΩ'), '5-Band decoder computes 1.00 kOhm');
+  app.querySelector('[data-tool-tab="ohm"]').click();
+  assert.ok(app.querySelector('#ohm-out').textContent.includes('144.00 W'), 'Ohm/Power solver computes 144 W for 120V / 100 Ohm');
+  app.querySelector('[data-tool-tab="wire"]').click();
+  assert.ok(app.querySelector('#wd-out').textContent.includes('Voltage Drop'), 'Wire Gauge & Voltage Drop calculator rendered');
+  app.querySelector('[data-tool-tab="led"]').click();
+  app.querySelector('[data-vf="3.2"]').click();
+  assert.ok(app.querySelector('#ld-out').textContent.includes('E12 standard'), 'LED E12 series resistor sizer rendered');
+  app.querySelector('[data-tool-tab="energy"]').click();
+  assert.ok(app.querySelector('#en-out').textContent.includes('Battery Backup'), 'kWh & Battery Backup calculator rendered');
+
+  // Open Live Fault-Finding Lab and verify all 6 challenges + solve Fault 2, 3, 4, 6 live!
+  app.querySelector('#tools-go-labs').click();
+  assert.strictEqual(app.querySelectorAll('[data-lab-id]').length, 6, 'All 6 Fault-Finding Lab challenges listed');
+
+  // Solve Fault 2 (lab_trip: raise lamp from 4 Ohm -> 100 Ohm)
+  app.querySelector('[data-lab-id="lab_trip"]').click();
+  assert.strictEqual(app.querySelector('.lab-banner.ok'), null, 'Fault 2 starts unsolved (MCB tripped)');
+  app.querySelector('#lab-hint-btn').click();
+  const f2Slider = app.querySelector('#lab-ctl .ctl-range[data-id="lmp"]');
+  f2Slider.value = '100';
+  f2Slider.dispatchEvent({ type: 'input' });
+  assert.ok(app.querySelector('.lab-banner.ok'), 'Fault 2 solved in real time once overload cleared');
+
+  // Solve Fault 3 (lab_led: flip battery polarity + set resistor to 390 Ohm)
+  app.querySelector('#lab-next-btn').click();
+  app.querySelector('#lab-ctl .ctl-flip').click();
+  const f3Res = app.querySelector('#lab-ctl .ctl-range[data-id="r"]');
+  f3Res.value = '390';
+  f3Res.dispatchEvent({ type: 'input' });
+  assert.ok(app.querySelector('.lab-banner.ok'), 'Fault 3 (reversed LED) solved in real time');
+
+  // Solve Fault 4 (lab_splice: lower corroded joint from 1200 Ohm -> 2 Ohm)
+  app.querySelector('#lab-next-btn').click();
+  const f4Res = app.querySelector('#lab-ctl .ctl-range[data-id="bad_joint"]');
+  f4Res.value = '2';
+  f4Res.dispatchEvent({ type: 'input' });
+  assert.ok(app.querySelector('.lab-banner.ok'), 'Fault 4 (corroded splice) solved in real time');
+
+  // Solve Fault 6 (lab_rlc: sweep AC frequency to 335 Hz resonance!)
+  app.querySelector('.navbar [data-go="tools"]').click();
+  app.querySelector('#tools-go-labs').click();
+  app.querySelector('[data-lab-id="lab_rlc"]').click();
+  const f6Freq = app.querySelector('#ctl-freq');
+  f6Freq.value = '335';
+  f6Freq.dispatchEvent({ type: 'input' });
+  assert.ok(app.querySelector('.lab-banner.ok'), 'Fault 6 (AC RLC resonance) solved at 335 Hz');
+  assert.ok(bridgeCalls.haptics >= 1, 'Android haptic vibration bridge invoked during interactions');
+
+  // 2. Test Learn search + Bookmark star, complete Lesson 1 quiz, then verify all 34 lessons + live sims!
   app.querySelector('.navbar [data-go="levels"]').click();
   assert.strictEqual(app.querySelectorAll('[data-level]').length, topicsJSON.levels.length, 'All levels listed');
+  const learnSearch = app.querySelector('#learn-search');
+  learnSearch.value = 'Ohm';
+  learnSearch.dispatchEvent({ type: 'input' });
+  assert.ok(app.querySelectorAll('#learn-results [data-topic]').length >= 1, 'Instant lesson search finds Ohm lessons');
+  learnSearch.value = '';
+  learnSearch.dispatchEvent({ type: 'input' });
+
   app.querySelector('[data-level]').click();
   app.querySelector('[data-topic]').click();
   assert.ok(app.querySelector('#theory'), 'Lesson 1 theory rendered');
+  app.querySelector('#lesson-star').click();
+  assert.ok(app.querySelector('#lesson-star').classList.contains('on'), 'Lesson 1 bookmarked');
   app.querySelector('[data-quiz]').click();
   for (const q of topicsJSON.topics[0].quiz) {
     app.querySelector(`.opt[data-i="${q.answer}"]`).click();
@@ -493,7 +672,7 @@ async function runSuite() {
   assert.ok(app.querySelector('.hero'), 'Reset returns cleanly to Home');
   assert.strictEqual(runtimeErrors.length, 0, 'Zero console/runtime errors across entire app');
 
-  console.log(`UI tests: PASS (Home, Sandbox + 4 presets + inspector, all ${topicsJSON.topics.length} lessons + ${liveSimLessons} live sims + quizzes, ${guideJSON.chapters.length} guide chapters, 34-q Final Exam + Certificate, Settings, Theme, Back)`);
+  console.log(`UI tests: PASS (Home, Sandbox + 7 presets + Probe meter + Undo/Redo + Saved slots, Toolkit 5 calculators, 6 Fault Labs, all ${topicsJSON.topics.length} lessons + ${liveSimLessons} live sims + search/bookmarks, ${guideJSON.chapters.length} guide chapters, 34-q Final Exam + Certificate, Android bridge)`);
 }
 
 runSuite().catch(err => {

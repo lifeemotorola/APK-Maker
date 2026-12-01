@@ -11,9 +11,94 @@
 (function () {
   'use strict';
 
-  var APP_VERSION = '1.0';
+  var APP_VERSION = '2.0';
   var APP_AUTHOR = 'Emmanuel Suah';
   var Engine = window.ElecEngine;
+  var Tools = window.ElecTools;
+
+  /* ------------------------ audio, haptics & share ----------------------- */
+  var audioCtx = null;
+  function haptic(ms) {
+    try {
+      if (window.Android && typeof window.Android.haptic === 'function') window.Android.haptic(ms || 15);
+      else if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(ms || 15);
+    } catch (e) {}
+  }
+  function sfx(kind) {
+    if (kind === 'trip') haptic(45);
+    else if (kind === 'win') haptic(35);
+    else haptic(12);
+    if (S && S.sound === false) return;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended' && audioCtx.resume) audioCtx.resume();
+      var now = audioCtx.currentTime;
+      if (kind === 'win') {
+        [523.25, 659.25, 783.99].forEach(function (hz, idx) {
+          var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+          o.type = 'triangle';
+          o.frequency.setValueAtTime(hz, now + idx * 0.07);
+          g.gain.setValueAtTime(0.08, now + idx * 0.07);
+          g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.22);
+          o.connect(g); g.connect(audioCtx.destination);
+          o.start(now + idx * 0.07); o.stop(now + idx * 0.07 + 0.23);
+        });
+        return;
+      }
+      var osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      if (kind === 'trip') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(190, now);
+        osc.frequency.exponentialRampToValueAtTime(52, now + 0.09);
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.10);
+        osc.start(now); osc.stop(now + 0.105);
+      } else if (kind === 'probe') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1650, now);
+        gain.gain.setValueAtTime(0.05, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+        osc.start(now); osc.stop(now + 0.045);
+      } else {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(880, now);
+        osc.frequency.exponentialRampToValueAtTime(310, now + 0.028);
+        gain.gain.setValueAtTime(0.07, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+        osc.start(now); osc.stop(now + 0.032);
+      }
+    } catch (e) {}
+  }
+  function copyText(label, text) {
+    try {
+      if (window.Android && typeof window.Android.copyText === 'function') {
+        window.Android.copyText(label, text);
+        toast('Copied to clipboard', 'copy');
+        return;
+      }
+      if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () { toast('Copied to clipboard', 'copy'); });
+        return;
+      }
+    } catch (e) {}
+    toast('Copied: ' + String(text).slice(0, 32), 'copy');
+  }
+  function shareText(title, text) {
+    try {
+      if (window.Android && typeof window.Android.shareText === 'function') {
+        window.Android.shareText(title, text);
+        return;
+      }
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        navigator.share({ title: title, text: text }).catch(function () {});
+        return;
+      }
+    } catch (e) {}
+    copyText(title, text);
+  }
 
   /* ------------------------------ dom helpers ---------------------------- */
   function esc(s) {
@@ -81,7 +166,13 @@
   }
 
   /* ------------------------------ state ---------------------------------- */
-  function defaultState() { return { quiz: {}, done: {}, exam: null, name: '', theme: 'day', stars: {}, days: {}, sandbox: null }; }
+  function defaultState() {
+    return {
+      quiz: {}, done: {}, exam: null, name: '', theme: 'day', simView: 'real',
+      sound: true, stars: {}, labs: {}, savedCircuits: [], activeTool: 'resistor',
+      days: {}, sandbox: null
+    };
+  }
   var S = defaultState();
 
   /* ------------------------------ course data ---------------------------- */
@@ -115,54 +206,127 @@
 
   /* ============================== SIMULATOR ============================== */
   /* Real-time circuit engine + grid editor + electron animation + scope.   */
-  var CELL = 52, PAD = 30;
   function cloneParts(p) { return p.map(function (x) { return Object.assign({}, x); }); }
   function partAnchor(p) {
     if (p.ax != null) return { cx: Math.min(p.ax, p.bx), cy: Math.min(p.ay, p.by) };
     return { cx: p.x | 0, cy: p.y | 0 };
   }
   var DEFAULT_VALUE = {
-    battery: 9, acsrc: 10, resistor: 1000, lamp: 100, capacitor: 1e-5,
-    inductor: 1e-2, currentsrc: 0.01, switch: 'closed'
+    battery: 9, acsrc: 120, resistor: 1000, lamp: 100, capacitor: 1e-5,
+    inductor: 1e-2, currentsrc: 0.01, breaker: 16, switch: 'closed'
   };
   var PART_LABEL = {
-    wire: 'Wire', battery: 'Battery', acsrc: 'AC source', resistor: 'Resistor', lamp: 'Lamp',
-    switch: 'Switch', capacitor: 'Capacitor', inductor: 'Inductor', diode: 'Diode', led: 'LED',
-    ground: 'Ground', voltmeter: 'Voltmeter', ammeter: 'Ammeter', currentsrc: 'Current source'
+    wire: 'Wire', battery: 'Battery', acsrc: 'AC outlet', resistor: 'Resistor', lamp: 'Ceiling lamp',
+    switch: 'Wall switch', breaker: 'MCB breaker', capacitor: 'Capacitor', inductor: 'Inductor',
+    diode: 'Diode', led: 'LED', ground: 'Ground', voltmeter: 'Voltmeter', ammeter: 'Ammeter',
+    currentsrc: 'Current source'
   };
+  var PART_IMG = {
+    breaker: '/img/parts/breaker.jpg',
+    switch: '/img/parts/switch.jpg',
+    lamp: '/img/parts/lamp.jpg',
+    acsrc: '/img/parts/outlet.jpg',
+    battery: '/img/parts/battery.jpg',
+    resistor: '/img/parts/resistor.jpg',
+    capacitor: '/img/parts/capacitor.jpg',
+    inductor: '/img/parts/inductor.jpg',
+    diode: '/img/parts/diode.jpg',
+    led: '/img/parts/led.jpg',
+    voltmeter: '/img/parts/multimeter.jpg',
+    ammeter: '/img/parts/multimeter.jpg',
+    ground: '/img/parts/ground.jpg'
+  };
+  var PART_IMG_LIT = {
+    lamp: '/img/parts/lamp_on.jpg',
+    led: '/img/parts/led_on.jpg'
+  };
+  var PART_IMG_OFF = {
+    breaker: '/img/parts/breaker_off.jpg'
+  };
+  var HARDWARE_BENCH = [
+    { type: 'lamp', title: 'Ceiling Lamp & Bulb', tag: 'Load . Real-time glow', desc: 'A19 bulb in porcelain E27 batten socket that lights up in real time proportional to watts.', preset: 'house' },
+    { type: 'breaker', title: '2-Pole MCB Breaker', tag: 'Protection . L / N', desc: 'Thermal-magnetic DIN breaker that trips open automatically on overload or short circuit.', preset: 'house' },
+    { type: 'switch', title: 'Wall Rocker Switch', tag: 'Control . Single-pole', desc: 'Interrupts the live conductor to switch the ceiling bulb or loads on and off in real time.', preset: 'house' },
+    { type: 'acsrc', title: 'AC Wall Outlet', tag: 'Supply . 120/240 V AC', desc: 'Tamper-resistant grounded duplex receptacle delivering sinusoidal AC mains voltage.', preset: 'house' },
+    { type: 'battery', title: '9V DC Battery', tag: 'Supply . 9 V DC', desc: 'Electrochemical DC source maintaining steady potential between + and - snap terminals.', preset: 'lamp' },
+    { type: 'resistor', title: 'Axial Resistor', tag: 'Passive . Ohms', desc: 'Carbon-film color-coded resistor that limits current and dims or brightens loads.', preset: 'parallel' },
+    { type: 'capacitor', title: 'Electrolytic Capacitor', tag: 'Reactive . Farads', desc: 'Polarized aluminum capacitor storing energy in an electric field; blocks steady DC, passes AC.', preset: 'rlc' },
+    { type: 'inductor', title: 'Toroidal Inductor', tag: 'Reactive . Henrys', desc: 'Copper-wound ferrite coil storing magnetic flux and opposing rapid current changes.', preset: 'rlc' },
+    { type: 'diode', title: '1N4007 Diode', tag: 'Semiconductor . PN', desc: 'Silicon rectifier conducting forward from anode to silver-band cathode for AC-to-DC conversion.', preset: 'led' },
+    { type: 'led', title: '5mm Red LED', tag: 'Optoelectronic . ~2 V', desc: 'Light-emitting diode that illuminates ruby-red in real time when forward-biased.', preset: 'led' },
+    { type: 'voltmeter', title: 'Digital Multimeter', tag: 'Meter . Volts / Amps', desc: 'High-impedance voltmeter and series ammeter measuring live drop and branch current.', preset: 'rlc' },
+    { type: 'ground', title: 'PE Earth Busbar', tag: 'Safety . 0 V Ref', desc: 'Solid brass protective-earth terminal block Bonding circuits to 0 V reference.', preset: 'house' }
+  ];
 
   function createSim(initialParts, opts) {
     opts = opts || {};
+    function isRealView() { return S.simView !== 'schematic'; }
+    function cellPx() { return isRealView() ? 78 : 52; }
+    function padPx() { return isRealView() ? 42 : 30; }
+
     var root = document.createElement('div');
     root.className = 'sim-wrap';
     root.innerHTML =
       '<div class="sim-head">' +
         '<span class="mode">' + I(opts.modeIcon || 'bolt') + '<span class="mode-txt">Simulation</span></span>' +
-        '<span class="mode-sub muted"></span>' +
+        '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end">' +
+          '<span class="mode-sub muted"></span>' +
+          '<button type="button" class="probe-btn no-print" id="sim-probe-btn">' + I('probe') + 'Probe</button>' +
+          '<div class="view-seg no-print">' +
+            '<button type="button" data-v="real" class="' + (isRealView() ? 'on' : '') + '">' + I('image') + 'Real world</button>' +
+            '<button type="button" data-v="schematic" class="' + (!isRealView() ? 'on' : '') + '">' + I('bolt') + 'Schematic</button>' +
+          '</div>' +
+        '</div>' +
       '</div>' +
       '<div class="sim-stage" style="overflow:auto">' +
-        '<svg class="sim-svg" xmlns="http://www.w3.org/2000/svg"></svg>' +
+        '<svg class="sim-svg" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"></svg>' +
         '<canvas class="sim-canvas"></canvas>' +
       '</div>' +
+      '<div class="probe-host no-print"></div>' +
+      '<div class="live-stage-host no-print"></div>' +
       (opts.editable ? '<div class="sim-tools"></div>' : '') +
       '<div class="scope-host no-print"></div>';
+
+    var probeBtn = $('#sim-probe-btn', root);
+    $all('.view-seg button', root).forEach(function (vb) {
+      vb.onclick = function () {
+        S.simView = vb.getAttribute('data-v');
+        $all('.view-seg button', root).forEach(function (x) { x.classList.toggle('on', x === vb); });
+        kvSet('state', S);
+        render();
+      };
+    });
 
     var stage = $('.sim-stage', root);
     var svg = $('.sim-svg', root);
     var canvas = $('.sim-canvas', root);
     var ctx = canvas.getContext('2d');
     var modeSub = $('.mode-sub', root);
+    var probeHost = $('.probe-host', root);
+    var liveHost = $('.live-stage-host', root);
     var scopeHost = $('.scope-host', root);
 
     var parts = cloneParts(initialParts || []);
     var tool = opts.editable ? 'select' : null;
     var selected = null;
     var result = null;
-    var freq = 50;
+    var freq = opts.initialFreq || 50;
     var W = 0, H = 0, minX = 0, minY = 0, maxX = 1, maxY = 1;
     var raf = null, phase = 0, lastTs = 0;
     var partPhase = {};
+    var litLevel = {};
+    var probeMode = false, probeRed = null, probeBlk = null, nextLead = 'red';
+    var prevTripSig = '';
     var api = null;
+
+    if (probeBtn) {
+      probeBtn.onclick = function () {
+        probeMode = !probeMode;
+        probeBtn.classList.toggle('on', probeMode);
+        if (probeMode) { closeInspector(); ensureDefaultProbes(); sfx('probe'); }
+        drawSchematic();
+      };
+    }
     function notifySolve() { if (opts.onSolve && api) opts.onSolve(result, parts, api); }
     function notifyChange() { if (opts.onChange && api) opts.onChange(parts, api); }
 
@@ -170,8 +334,8 @@
     function isAC() { return hasAC(); }
 
     /* ---- coordinate transform ---- */
-    function sx(gx) { return PAD + (gx - minX) * CELL; }
-    function sy(gy) { return PAD + (gy - minY) * CELL; }
+    function sx(gx) { return padPx() + (gx - minX) * cellPx(); }
+    function sy(gy) { return padPx() + (gy - minY) * cellPx(); }
     function bounds() {
       var xs = [], ys = [];
       parts.forEach(function (p) {
@@ -183,8 +347,8 @@
       minX = Math.min.apply(null, xs); minY = Math.min.apply(null, ys);
       maxX = Math.max.apply(null, xs); maxY = Math.max.apply(null, ys);
       if (opts.editable) { maxX += 1; maxY += 1; }
-      W = Math.max(220, (maxX - minX) * CELL + PAD * 2);
-      H = Math.max(150, (maxY - minY) * CELL + PAD * 2);
+      W = Math.max(240, (maxX - minX) * cellPx() + padPx() * 2);
+      H = Math.max(165, (maxY - minY) * cellPx() + padPx() * 2);
     }
     function termPts(p) {
       return Engine.termCoords(p);
@@ -195,6 +359,9 @@
       try {
         result = isAC() ? Engine.solveAC(parts, freq) : Engine.solveDC(parts);
       } catch (e) { result = { ok: false, currents: {}, voltages: {}, powers: {} }; }
+      var curTrip = (result && result.tripped) ? Object.keys(result.tripped).sort().join(',') : '';
+      if (curTrip && curTrip !== prevTripSig && api) sfx('trip');
+      prevTripSig = curTrip;
       drawScopeStatic();
     }
 
@@ -223,6 +390,57 @@
       var tr = 'translate(' + mx + ',' + my + ') rotate(' + ang + ')';
       var isVert = Math.abs(B.y - A.y) > Math.abs(B.x - A.x);
       var label = valueLabel(p);
+      var isTripped = !!(result && result.tripped && result.tripped[p.id]);
+      if (isRealView() && PART_IMG[p.type]) {
+        if (p.type === 'ground') {
+          var gSz = 26, gHalf = gSz / 2, gx = A.x - 10;
+          return '<g class="comp" data-id="' + esc(p.id) + '">' +
+            '<polyline points="' + A.x.toFixed(1) + ',' + A.y.toFixed(1) + ' ' + gx.toFixed(1) + ',' + (A.y + 10).toFixed(1) + '" fill="none" stroke="#5ee68a" stroke-width="2.2"/>' +
+            '<rect x="' + (gx - gHalf).toFixed(1) + '" y="' + (A.y + 9).toFixed(1) + '" width="' + gSz + '" height="' + gSz + '" rx="6" fill="#ffffff" stroke="#5ee68a" stroke-width="1.6"/>' +
+            '<image x="' + (gx - gHalf + 2).toFixed(1) + '" y="' + (A.y + 11).toFixed(1) + '" width="' + (gSz - 4) + '" height="' + (gSz - 4) + '" href="' + PART_IMG.ground + '" xlink:href="' + PART_IMG.ground + '" preserveAspectRatio="xMidYMid meet"/></g>';
+        }
+        var boxSz = (p.type === 'lamp') ? 56 : 50, halfBox = boxSz / 2;
+        var realLbl = '';
+        if (label) {
+          if (isVert) realLbl = '<text x="' + (mx + halfBox + 6).toFixed(1) + '" y="' + (my + 4).toFixed(1) + '" text-anchor="start" font-size="10.5" font-weight="700" fill="#dbe7ff">' + esc(label) + '</text>';
+          else realLbl = '<text x="' + mx.toFixed(1) + '" y="' + (my + halfBox + 13).toFixed(1) + '" text-anchor="middle" font-size="10.5" font-weight="700" fill="#dbe7ff">' + esc(label) + '</text>';
+        }
+        var copper = '<line x1="' + A.x.toFixed(1) + '" y1="' + A.y.toFixed(1) + '" x2="' + B.x.toFixed(1) + '" y2="' + B.y.toFixed(1) + '" stroke="#d9934c" stroke-width="3.4"/>';
+        var bInit = steadyBrightness(p);
+        var glowReal = '';
+        if (p.type === 'lamp' && bInit > 0.01) {
+          glowReal = '<circle cx="' + mx.toFixed(1) + '" cy="' + my.toFixed(1) + '" r="' + (halfBox + 8 + 14 * bInit).toFixed(1) + '" fill="rgba(255,209,102,' + (0.42 * bInit).toFixed(2) + ')"/>';
+        } else if (p.type === 'led' && bInit > 0.01) {
+          glowReal = '<circle cx="' + mx.toFixed(1) + '" cy="' + my.toFixed(1) + '" r="' + (halfBox + 10 * bInit).toFixed(1) + '" fill="rgba(255,82,82,' + (0.38 * bInit).toFixed(2) + ')"/>';
+        }
+        var borderCol = isTripped ? '#ff6b6b' : (p.type === 'lamp' && bInit > 0.02 ? '#ffd166' : (p.type === 'led' && bInit > 0.02 ? '#ff6b6b' : ((p.type === 'switch' || p.type === 'breaker') && p.state === 'open' ? '#ffd166' : '#4cc9f0')));
+        var opacityAttr = (p.type === 'switch' && p.state === 'open') ? ' opacity="0.72"' : '';
+        var badge = '';
+        if (p.type === 'breaker' || p.type === 'switch') {
+          var bCol = isTripped ? '#ff5252' : (p.state === 'open' ? '#ffd166' : '#5ee68a');
+          badge = '<circle cx="' + (mx + halfBox - 5).toFixed(1) + '" cy="' + (my - halfBox + 5).toFixed(1) + '" r="4.5" fill="' + bCol + '" stroke="#0a1330" stroke-width="1.3"/>';
+        } else if (p.type === 'voltmeter' || p.type === 'ammeter') {
+          var mTag = p.type === 'voltmeter' ? 'V' : 'A';
+          badge = '<rect x="' + (mx + halfBox - 14).toFixed(1) + '" y="' + (my - halfBox + 2).toFixed(1) + '" width="12" height="12" rx="3" fill="#0a1330" stroke="#5ee68a" stroke-width="1"/>' +
+            '<text x="' + (mx + halfBox - 8).toFixed(1) + '" y="' + (my - halfBox + 11).toFixed(1) + '" text-anchor="middle" font-size="8.5" font-weight="800" fill="#5ee68a">' + mTag + '</text>';
+        }
+        var pol = '';
+        if (p.type === 'battery' || p.type === 'diode' || p.type === 'led') {
+          var ux = (B.x - A.x) / (len || 1), uy = (B.y - A.y) / (len || 1);
+          var pxA = mx - ux * (halfBox + 7), pyA = my - uy * (halfBox + 7);
+          pol = '<text x="' + pxA.toFixed(1) + '" y="' + (pyA + 3.5).toFixed(1) + '" text-anchor="middle" font-size="10" font-weight="800" fill="#5ee68a">+</text>';
+        }
+        var imgUrl = ((p.type === 'breaker') && (p.state === 'open' || isTripped) && PART_IMG_OFF.breaker) ? PART_IMG_OFF.breaker : PART_IMG[p.type];
+        var litImgLayer = '';
+        if (PART_IMG_LIT[p.type]) {
+          var onUrl = PART_IMG_LIT[p.type];
+          litImgLayer = '<image class="part-lit" data-lit-id="' + esc(p.id) + '" x="' + (mx - halfBox + 3).toFixed(1) + '" y="' + (my - halfBox + 3).toFixed(1) + '" width="' + (boxSz - 6) + '" height="' + (boxSz - 6) + '" href="' + onUrl + '" xlink:href="' + onUrl + '" preserveAspectRatio="xMidYMid meet" opacity="' + bInit.toFixed(3) + '"/>';
+        }
+        return '<g class="comp" data-id="' + esc(p.id) + '">' + glowReal + copper +
+          '<rect x="' + (mx - halfBox).toFixed(1) + '" y="' + (my - halfBox).toFixed(1) + '" width="' + boxSz + '" height="' + boxSz + '" rx="10" fill="#ffffff" stroke="' + borderCol + '" stroke-width="2.2"/>' +
+          '<image x="' + (mx - halfBox + 3).toFixed(1) + '" y="' + (my - halfBox + 3).toFixed(1) + '" width="' + (boxSz - 6) + '" height="' + (boxSz - 6) + '" href="' + imgUrl + '" xlink:href="' + imgUrl + '" preserveAspectRatio="xMidYMid meet"' + opacityAttr + '/>' +
+          litImgLayer + badge + pol + '</g>' + realLbl;
+      }
       var lbl = '';
       if (label) {
         if (isVert) lbl = '<text x="' + (mx + d + 7).toFixed(1) + '" y="' + (my + 4).toFixed(1) + '" text-anchor="start" font-size="11" fill="#cfe0ff">' + esc(label) + '</text>';
@@ -267,6 +485,15 @@
           return '<g transform="' + tr + '">' + lead +
             '<circle cx="' + (-d) + '" cy="0" r="2.5" fill="#9fb6e6"/><circle cx="' + d + '" cy="0" r="2.5" fill="#9fb6e6"/>' +
             (closed ? '<line x1="' + (-d) + '" y1="0" x2="' + d + '" y2="0" stroke="#5ee68a" stroke-width="2.6"/>' : gap) + '</g>' + lbl;
+        }
+        case 'breaker': {
+          var bClosed = p.state !== 'open' && !isTripped;
+          var bCol2 = isTripped ? '#ff6b6b' : (bClosed ? '#5ee68a' : '#ffd166');
+          return '<g transform="' + tr + '">' + lead +
+            '<rect x="' + (-d) + '" y="-8" width="' + (2 * d) + '" height="16" rx="3" fill="#0a1330" stroke="' + bCol2 + '" stroke-width="2"/>' +
+            (bClosed ? '<path d="M' + (-d * 0.6) + ' 0 a ' + (d * 0.6) + ' 5 0 0 1 ' + (d * 1.2) + ' 0" stroke="' + bCol2 + '" stroke-width="2.2" fill="none"/>'
+                     : '<line x1="' + (-d * 0.55) + '" y1="3" x2="' + (d * 0.55) + '" y2="-4" stroke="' + bCol2 + '" stroke-width="2.2"/>') +
+            '</g>' + lbl;
         }
         case 'capacitor':
           return '<g transform="' + tr + '">' +
@@ -316,7 +543,11 @@
       if (p.type === 'capacitor') return Engine.formatSI(p.value || 0, 'F');
       if (p.type === 'inductor') return Engine.formatSI(p.value || 0, 'H');
       if (p.type === 'currentsrc') return Engine.formatSI(p.value || 0, 'A');
-      if (p.type === 'switch') return p.state === 'open' ? 'open' : 'closed';
+      if (p.type === 'breaker') {
+        if (result && result.tripped && result.tripped[p.id]) return 'TRIPPED';
+        return (p.state === 'open' ? 'OFF . ' : 'C') + Math.round(p.value || 16) + 'A';
+      }
+      if (p.type === 'switch') return p.state === 'open' ? 'OFF' : 'ON';
       return '';
     }
     function powerOf(p) {
@@ -333,6 +564,187 @@
       var c = result.currents[p.id];
       return isAC() ? Math.hypot(c.re, c.im) : Math.abs(c.re);
     }
+    function partVoltageDrop(p) {
+      if (!result || !result.voltages) return 0;
+      var t = termPts(p);
+      var nA = nodeIndex(t[0]), nB = nodeIndex(t[1]);
+      var vp = result.voltages;
+      if (vp[nA] && vp[nB]) return Math.hypot((vp[nA].re - vp[nB].re), (vp[nA].im - vp[nB].im));
+      return 0;
+    }
+    function nominalLampWatts() {
+      var maxV = 0;
+      parts.forEach(function (q) {
+        if ((q.type === 'acsrc' || q.type === 'battery') && (q.value || 0) > maxV) maxV = q.value || 0;
+      });
+      return maxV > 30 ? 100 : 1.2;
+    }
+    function steadyBrightness(p) {
+      if (p.type === 'lamp') {
+        var pw = powerOf(p);
+        if (pw < 0.002) return 0;
+        var nom = nominalLampWatts();
+        return Math.max(0.16, Math.min(1, Math.pow(pw / nom, 0.38)));
+      }
+      if (p.type === 'led') {
+        var im = magCurrent(p);
+        if (im < 1.5e-4) return 0;
+        return Math.max(0.24, Math.min(1, Math.pow(im / 0.015, 0.45)));
+      }
+      return 0;
+    }
+    function nodePhasorAt(pt) {
+      if (!result || !result.nodes || !result.voltages || !pt) return { re: 0, im: 0 };
+      for (var i = 0; i < result.nodes.length; i++) {
+        var nd = result.nodes[i];
+        if (nd.x === pt.x && nd.y === pt.y) return result.voltages[i] || { re: 0, im: 0 };
+      }
+      return { re: 0, im: 0 };
+    }
+    function ensureDefaultProbes() {
+      if (!result || !result.nodes || !result.nodes.length) return;
+      if (!probeBlk) {
+        var gPart = parts.find(function (p) { return p.type === 'ground'; });
+        probeBlk = gPart ? termPts(gPart)[0] : { x: result.nodes[0].x, y: result.nodes[0].y };
+      }
+      if (!probeRed) {
+        var best = result.nodes[0], bestMag = -1;
+        result.nodes.forEach(function (nd, idx) {
+          var v = (result.voltages && result.voltages[idx]) || { re: 0, im: 0 };
+          var m = Math.hypot(v.re, v.im);
+          if (m > bestMag) { bestMag = m; best = nd; }
+        });
+        probeRed = { x: best.x, y: best.y };
+      }
+    }
+    function probeOverlaySVG() {
+      if (!probeMode || !result || !result.nodes) return '';
+      ensureDefaultProbes();
+      var out = '';
+      result.nodes.forEach(function (nd, idx) {
+        var v = (result.voltages && result.voltages[idx]) || { re: 0, im: 0 };
+        var mag = isAC() ? Math.hypot(v.re, v.im) : v.re;
+        var txt = (isAC() ? '' : (mag >= 0 ? '+' : '')) + mag.toFixed(Math.abs(mag) >= 10 ? 1 : 2) + 'V';
+        var px = sx(nd.x), py = sy(nd.y) - 13;
+        var w = Math.max(34, txt.length * 6.2 + 8);
+        out += '<g pointer-events="none">' +
+          '<rect x="' + (px - w / 2).toFixed(1) + '" y="' + (py - 9).toFixed(1) + '" width="' + w.toFixed(1) + '" height="14" rx="4" fill="#071a2f" stroke="#366296" stroke-width="1"/>' +
+          '<text x="' + px.toFixed(1) + '" y="' + (py + 1).toFixed(1) + '" text-anchor="middle" font-size="9.2" font-weight="800" fill="#8fe3ff">' + esc(txt) + '</text></g>';
+      });
+      if (probeBlk) {
+        out += '<g pointer-events="none"><circle cx="' + sx(probeBlk.x).toFixed(1) + '" cy="' + sy(probeBlk.y).toFixed(1) + '" r="8" fill="none" stroke="#cbd7f2" stroke-width="2.4"/>' +
+          '<text x="' + (sx(probeBlk.x) + 11).toFixed(1) + '" y="' + (sy(probeBlk.y) + 4).toFixed(1) + '" font-size="9.5" font-weight="800" fill="#cbd7f2">COM</text></g>';
+      }
+      if (probeRed) {
+        out += '<g pointer-events="none"><circle cx="' + sx(probeRed.x).toFixed(1) + '" cy="' + sy(probeRed.y).toFixed(1) + '" r="8" fill="none" stroke="#ff6b6b" stroke-width="2.6"/>' +
+          '<text x="' + (sx(probeRed.x) + 11).toFixed(1) + '" y="' + (sy(probeRed.y) - 5).toFixed(1) + '" font-size="9.5" font-weight="800" fill="#ff8585">V+</text></g>';
+      }
+      return out;
+    }
+    function renderProbeBar() {
+      if (!probeHost) return;
+      if (!probeMode) { probeHost.innerHTML = ''; return; }
+      ensureDefaultProbes();
+      var vr = nodePhasorAt(probeRed), vb = nodePhasorAt(probeBlk);
+      var dre = vr.re - vb.re, dim = vr.im - vb.im;
+      var dText, rText, bText;
+      if (isAC()) {
+        var mag = Math.hypot(dre, dim);
+        var ang = mag > 1e-6 ? (Math.atan2(dim, dre) * 180 / Math.PI) : 0;
+        dText = Engine.formatSI(mag, 'V') + ' AC (' + (ang >= 0 ? '+' : '') + ang.toFixed(0) + ' deg)';
+        rText = Engine.formatSI(Math.hypot(vr.re, vr.im), 'V');
+        bText = Engine.formatSI(Math.hypot(vb.re, vb.im), 'V');
+      } else {
+        dText = (dre >= 0 ? '+' : '-') + Engine.formatSI(Math.abs(dre), 'V') + ' DC';
+        rText = (vr.re >= 0 ? '+' : '-') + Engine.formatSI(Math.abs(vr.re), 'V');
+        bText = (vb.re >= 0 ? '+' : '-') + Engine.formatSI(Math.abs(vb.re), 'V');
+      }
+      probeHost.innerHTML = '<div class="probe-bar">' +
+        '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
+          '<span class="probe-lcd" id="probe-lcd">' + esc(dText) + '</span>' +
+          '<div class="probe-leads">' +
+            '<span class="lead-pill red">V+ (' + probeRed.x + ',' + probeRed.y + '): ' + esc(rText) + '</span>' +
+            '<span class="lead-pill blk">COM (' + probeBlk.x + ',' + probeBlk.y + '): ' + esc(bText) + '</span>' +
+          '</div>' +
+        '</div>' +
+        '<div style="display:flex;align-items:center;gap:6px">' +
+          '<span class="muted" style="font-size:11px">Tap nodes (' + (nextLead === 'red' ? 'next: V+' : 'next: COM') + ')</span>' +
+          '<button type="button" class="btn sm ghost" id="probe-swap" style="padding:4px 9px;font-size:11px">' + I('refresh') + ' Swap</button>' +
+        '</div></div>';
+      var swp = $('#probe-swap', probeHost);
+      if (swp) swp.onclick = function () {
+        var tmp = probeRed; probeRed = probeBlk; probeBlk = tmp;
+        sfx('probe'); drawSchematic();
+      };
+    }
+
+    function renderLiveStage() {
+      if (!liveHost) return;
+      var loads = parts.filter(function (p) { return p.type === 'lamp' || p.type === 'led'; });
+      if (!loads.length) { liveHost.innerHTML = ''; return; }
+      var switchers = parts.filter(function (p) { return p.type === 'switch' || p.type === 'breaker'; });
+      var lampTotal = loads.filter(function (p) { return p.type === 'lamp'; }).length;
+      var swTotal = switchers.filter(function (p) { return p.type === 'switch'; }).length;
+      var lampIdx = 0;
+      var html = '<div class="live-stage">';
+      loads.forEach(function (p, idx) {
+        var br = steadyBrightness(p);
+        litLevel[p.id] = br;
+        var isLamp = (p.type === 'lamp');
+        if (isLamp) lampIdx++;
+        var pw = powerOf(p), curI = magCurrent(p), vd = partVoltageDrop(p);
+        var isOn = br > 0.01;
+        var badgeCls = isOn ? (isLamp ? 'live-badge on' : 'live-badge led-on') : 'live-badge';
+        var lampName = isLamp ? (lampTotal > 1 ? ('Bulb ' + lampIdx) : 'Bulb') : 'LED';
+        var badgeTxt = lampName + (isOn ? ' ON' : ' OFF');
+        var metricTxt = isLamp ? (pw.toFixed(2) + ' W') : Engine.formatSI(curI, 'A');
+        var glowShadow = isOn
+          ? (isLamp ? ('0 0 ' + Math.round(10 + 24 * br) + 'px rgba(255,209,102,' + (0.35 + 0.45 * br).toFixed(2) + ')')
+                    : ('0 0 ' + Math.round(10 + 20 * br) + 'px rgba(255,82,82,' + (0.35 + 0.45 * br).toFixed(2) + ')'))
+          : 'none';
+        var borderCol = isOn ? (isLamp ? '#ffd166' : '#ff6b6b') : '#2c437c';
+        var quickHTML = '';
+        if (idx === 0 && switchers.length) {
+          var sNum = 0;
+          quickHTML = '<div class="live-quick">' + switchers.map(function (sw) {
+            if (sw.type === 'switch') sNum++;
+            var tripped = !!(result && result.tripped && result.tripped[sw.id]);
+            var closed = sw.state !== 'open' && !tripped;
+            var cls = tripped ? 'tripped' : (closed ? 'on' : '');
+            var prefix = (sw.type === 'breaker') ? 'MCB: ' : (swTotal > 1 ? ('Switch ' + sNum + ': ') : 'Switch: ');
+            var txt = prefix + (tripped ? 'TRIPPED' : (closed ? 'ON (tap OFF)' : 'OFF (tap ON)'));
+            return '<button type="button" class="' + cls + '" data-quick-sw="' + esc(sw.id) + '">' + I(sw.type === 'breaker' ? 'breaker' : 'toggle') + esc(txt) + '</button>';
+          }).join('') + '</div>';
+        }
+        html += '<div class="live-item" data-live-card="' + esc(p.id) + '">' +
+          '<div class="bulb-stage" data-stage-box="' + esc(p.id) + '" style="box-shadow:' + glowShadow + ';border-color:' + borderCol + '">' +
+            '<img class="bulb-base" src="' + PART_IMG[p.type] + '" alt="">' +
+            '<img class="bulb-on" data-stage-lit="' + esc(p.id) + '" src="' + PART_IMG_LIT[p.type] + '" alt="" style="opacity:' + br.toFixed(3) + '">' +
+          '</div>' +
+          '<div class="live-meta">' +
+            '<div class="live-top"><span class="' + badgeCls + '" data-stage-badge="' + esc(p.id) + '">' + badgeTxt + '</span>' +
+              '<span class="live-watts" data-stage-watts="' + esc(p.id) + '">' + esc(metricTxt) + '</span></div>' +
+            '<div class="live-sub" data-stage-sub="' + esc(p.id) + '">' + esc(Engine.formatSI(curI, 'A') + ' . ' + Engine.formatSI(vd, 'V') + ' drop . ' + Math.round(br * 100) + '% brightness') + '</div>' +
+            '<div class="live-bar' + (isLamp ? '' : ' led') + '"><i data-stage-bar="' + esc(p.id) + '" style="width:' + Math.round(br * 100) + '%"></i></div>' +
+            quickHTML +
+          '</div></div>';
+      });
+      html += '</div>';
+      liveHost.innerHTML = html;
+      $all('[data-quick-sw]', liveHost).forEach(function (qb) {
+        qb.onclick = function () {
+          var id = qb.getAttribute('data-quick-sw');
+          var sw = parts.find(function (q) { return q.id === id; });
+          if (!sw) return;
+          sw.state = (sw.state === 'open') ? 'closed' : 'open';
+          sfx('click');
+          solve(); drawSchematic(); notifySolve(); notifyChange();
+          $all('.controls .toggle[data-id="' + id + '"] button').forEach(function (tb) {
+            tb.classList.toggle('on', tb.getAttribute('data-s') === sw.state);
+          });
+        };
+      });
+    }
 
     function drawSchematic() {
       var inner = '';
@@ -345,7 +757,10 @@
       }
       parts.forEach(function (p) { if (p.type !== 'ground') inner += compSVG(p); });
       parts.forEach(function (p) { if (p.type === 'ground') inner += compSVG(p); });
+      inner += probeOverlaySVG();
       svg.innerHTML = inner;
+      renderProbeBar();
+      renderLiveStage();
       var m = $('.mode-txt', root);
       var maxI = 0;
       if (result && result.currents) {
@@ -415,6 +830,46 @@
     }
     function drawElectrons(dt) {
       ctx.clearRect(0, 0, W, H);
+      // Real-time filament / LED brightness & canvas radiant bloom
+      parts.forEach(function (p) {
+        if (p.type !== 'lamp' && p.type !== 'led') return;
+        var baseB = steadyBrightness(p);
+        var target = baseB;
+        if (isAC() && baseB > 0.01 && freq < 45) {
+          var cp = (result && result.currents && result.currents[p.id]) || { re: 0, im: 0 };
+          var s = Math.abs(Math.sin(phase + Math.atan2(cp.im, cp.re)));
+          var ripple = Math.max(0, 1 - freq / 45) * 0.42;
+          target = baseB * ((1 - ripple) + ripple * s);
+        }
+        var prev = (litLevel[p.id] != null) ? litLevel[p.id] : target;
+        var alpha = Math.min(1, dt / 0.045);
+        var cur = prev + (target - prev) * alpha;
+        if (Math.abs(cur - target) < 0.002) cur = target;
+        litLevel[p.id] = cur;
+        var svgImg = $('.part-lit[data-lit-id="' + p.id + '"]', svg);
+        if (svgImg) svgImg.setAttribute('opacity', cur.toFixed(3));
+        var stImg = liveHost ? $('[data-stage-lit="' + p.id + '"]', liveHost) : null;
+        if (stImg) stImg.style.opacity = cur.toFixed(3);
+        var stBar = liveHost ? $('[data-stage-bar="' + p.id + '"]', liveHost) : null;
+        if (stBar) stBar.style.width = Math.round(cur * 100) + '%';
+        if (cur > 0.02 && ctx.createRadialGradient) {
+          var tp = termPts(p);
+          var mx = (sx(tp[0].x) + sx(tp[1].x)) / 2;
+          var my = (sy(tp[0].y) + sy(tp[1].y)) / 2 - (isRealView() && p.type === 'lamp' ? 6 : 0);
+          var rad = (p.type === 'lamp' ? 42 : 28) * (0.55 + 0.55 * cur);
+          var grd = ctx.createRadialGradient(mx, my, 2, mx, my, rad);
+          if (p.type === 'lamp') {
+            grd.addColorStop(0, 'rgba(255,244,185,' + (0.48 * cur).toFixed(3) + ')');
+            grd.addColorStop(0.45, 'rgba(255,205,86,' + (0.24 * cur).toFixed(3) + ')');
+            grd.addColorStop(1, 'rgba(255,205,86,0)');
+          } else {
+            grd.addColorStop(0, 'rgba(255,110,110,' + (0.45 * cur).toFixed(3) + ')');
+            grd.addColorStop(1, 'rgba(255,82,82,0)');
+          }
+          ctx.beginPath(); ctx.arc(mx, my, rad, 0, 2 * Math.PI);
+          ctx.fillStyle = grd; ctx.fill();
+        }
+      });
       parts.forEach(function (p) {
         if (p.type === 'ground' || p.type === 'voltmeter') return;
         var t = termPts(p);
@@ -502,7 +957,16 @@
     /* ---- readouts ---- */
     function readoutsHTML() {
       if (!result) return '';
-      var rows = '';
+      var rows = '', banner = '';
+      if (result.tripped) {
+        Object.keys(result.tripped).forEach(function (id) {
+          var bp = parts.find(function (q) { return q.id === id; });
+          var flt = result.tripped[id];
+          var lim = bp ? (bp.value || 16) : 16;
+          banner += '<div class="trip-banner">' + I('shield') +
+            '<span>MCB breaker tripped on overload (' + esc(Engine.formatSI(flt, 'A')) + ' exceeded ' + esc(Engine.formatSI(lim, 'A')) + ' rating). Increase load resistance or raise rating to restore power.</span></div>';
+        });
+      }
       parts.forEach(function (p) {
         if (p.type === 'wire' || p.type === 'ground') return;
         var c = result.currents[p.id] || { re: 0, im: 0 };
@@ -513,15 +977,20 @@
         if (vp[nA] && vp[nB]) vd = Math.hypot((vp[nA].re - vp[nB].re), (vp[nA].im - vp[nB].im));
         var curI = isAC() ? Math.hypot(c.re, c.im) : Math.abs(c.re);
         var icon = iconForPart(p.type);
+        var roSrc = PART_IMG[p.type];
+        if ((p.type === 'lamp' || p.type === 'led') && steadyBrightness(p) > 0.02 && PART_IMG_LIT[p.type]) roSrc = PART_IMG_LIT[p.type];
+        else if (p.type === 'breaker' && (p.state === 'open' || (result.tripped && result.tripped[p.id])) && PART_IMG_OFF.breaker) roSrc = PART_IMG_OFF.breaker;
+        var thumb = roSrc ? '<img class="ro-thumb" src="' + roSrc + '" alt="">' : I(icon);
         var big;
         if (p.type === 'voltmeter') big = Engine.formatSI(vd, 'V');
         else if (p.type === 'ammeter') big = Engine.formatSI(curI, 'A');
         else if (p.type === 'lamp') big = powerOf(p).toFixed(2) + ' W';
+        else if (p.type === 'breaker' && result.tripped && result.tripped[p.id]) big = 'TRIPPED';
         else big = Engine.formatSI(curI, 'A');
-        rows += '<div class="ro"><div class="ro-k">' + I(icon) + esc(PART_LABEL[p.type] || p.type) + '</div>' +
+        rows += '<div class="ro"><div class="ro-k">' + thumb + esc(PART_LABEL[p.type] || p.type) + '</div>' +
           '<div class="ro-v">' + esc(big) + (p.type === 'voltmeter' || p.type === 'ammeter' ? '' : ' <small>' + Engine.formatSI(vd, 'V') + ' drop</small>') + '</div></div>';
       });
-      return rows ? '<div class="readouts">' + rows + '</div>' : '';
+      return banner + (rows ? '<div class="readouts">' + rows + '</div>' : '');
     }
     function nodeIndex(coord) {
       if (!result || !result.nodes) return 0;
@@ -534,17 +1003,18 @@
     function iconForPart(t) {
       return ({ wire: 'wire', ground: 'ground', currentsrc: 'current',
         battery: 'battery', acsrc: 'wave', resistor: 'slider', lamp: 'bulb', switch: 'toggle',
-        capacitor: 'capacitor', inductor: 'inductor', diode: 'diode', led: 'led', voltmeter: 'voltmeter',
-        ammeter: 'ammeter' })[t] || 'zap';
+        breaker: 'breaker', capacitor: 'capacitor', inductor: 'inductor', diode: 'diode',
+        led: 'led', voltmeter: 'voltmeter', ammeter: 'ammeter' })[t] || 'zap';
     }
 
     /* ---- editable tools ---- */
     function renderTools() {
-      var tools = ['select', 'wire', 'battery', 'acsrc', 'resistor', 'lamp', 'switch', 'capacitor', 'inductor', 'diode', 'led', 'ground', 'voltmeter', 'ammeter'];
+      var tools = ['select', 'wire', 'breaker', 'switch', 'lamp', 'acsrc', 'battery', 'resistor', 'capacitor', 'inductor', 'diode', 'led', 'ground', 'voltmeter', 'ammeter'];
       var html = '';
       tools.forEach(function (tp) {
         var ic = tp === 'select' ? 'target' : (PART_LABEL[tp] ? iconForPart(tp) : 'grid');
-        html += '<button class="tool' + (tool === tp ? ' active' : '') + '" data-tool="' + tp + '" title="' + esc(PART_LABEL[tp] || 'Select') + '">' + I(ic || 'grid') + '</button>';
+        var inner = PART_IMG[tp] ? '<img class="tool-img" src="' + PART_IMG[tp] + '" alt="">' : I(ic || 'grid');
+        html += '<button class="tool' + (tool === tp ? ' active' : '') + '" data-tool="' + tp + '" title="' + esc(PART_LABEL[tp] || 'Select') + '">' + inner + '</button>';
       });
       var tb = $('.sim-tools', root); tb.innerHTML = html;
       $all('.tool', tb).forEach(function (b) {
@@ -555,7 +1025,7 @@
       var rect = stage.getBoundingClientRect();
       var px = (ev.clientX - rect.left) + stage.scrollLeft;
       var py = (ev.clientY - rect.top) + stage.scrollTop;
-      return { px: px, py: py, fx: (px - PAD) / CELL + minX, fy: (py - PAD) / CELL + minY };
+      return { px: px, py: py, fx: (px - padPx()) / cellPx() + minX, fy: (py - padPx()) / cellPx() + minY };
     }
     function hitPartAt(px, py) {
       var best = null, bestD = 22;
@@ -580,6 +1050,15 @@
     function onStageTap(ev) {
       ev.preventDefault();
       var pt = stagePoint(ev);
+      if (probeMode) {
+        var nx = Math.round(pt.fx), ny = Math.round(pt.fy);
+        if (nextLead === 'red') { probeRed = { x: nx, y: ny }; nextLead = 'blk'; }
+        else { probeBlk = { x: nx, y: ny }; nextLead = 'red'; }
+        sfx('probe');
+        drawSchematic();
+        return;
+      }
+      if (!opts.editable) return;
       if (!tool || tool === 'select') {
         var hit = hitPartAt(pt.px, pt.py);
         if (hit) { selected = hit; openInspector(hit); render(); }
@@ -602,12 +1081,11 @@
       if (occ) { selected = occ; openInspector(occ); render(); toast('Selected existing part on that edge'); return; }
       placePart(tool, edge.x, edge.y, edge.rot);
     }
-    if (opts.editable) {
-      stage.addEventListener('pointerdown', onStageTap);
-    }
+    stage.addEventListener('pointerdown', onStageTap);
     function placeGround(gx, gy) {
       var np = { id: 'u' + (Date.now() % 100000) + Math.floor(Math.random() * 1000), type: 'ground', ax: gx, ay: gy, bx: gx, by: gy };
       parts.push(np);
+      sfx('click');
       selected = np; render(); openInspector(np);
       notifyChange();
       toast('Placed Ground');
@@ -615,8 +1093,9 @@
     function placePart(type, cx, cy, rot) {
       var np = { id: 'u' + (Date.now() % 100000) + Math.floor(Math.random() * 1000), type: type, x: cx, y: cy, rot: rot || 0 };
       if (DEFAULT_VALUE[type] != null && type !== 'switch') np.value = DEFAULT_VALUE[type];
-      if (type === 'switch') np.state = 'closed';
+      if (type === 'switch' || type === 'breaker') np.state = 'closed';
       parts.push(np);
+      sfx('click');
       selected = np; render(); openInspector(np);
       notifyChange();
       toast('Placed ' + (PART_LABEL[type] || type));
@@ -644,16 +1123,21 @@
       inspector = document.createElement('div');
       inspector.className = 'inspector';
       var vctl = '';
-      var hasVal = (p.type === 'battery' || p.type === 'acsrc' || p.type === 'resistor' || p.type === 'lamp' || p.type === 'capacitor' || p.type === 'inductor' || p.type === 'currentsrc');
+      var hasVal = (p.type === 'battery' || p.type === 'acsrc' || p.type === 'resistor' || p.type === 'lamp' || p.type === 'capacitor' || p.type === 'inductor' || p.type === 'currentsrc' || p.type === 'breaker');
       if (hasVal) {
         var rg = rangeFor(p.type);
-        vctl = '<div class="field"><label>Value</label>' +
+        var valTitle = (p.type === 'breaker') ? 'Trip current rating' : 'Value';
+        vctl = '<div class="field"><label>' + valTitle + '</label>' +
           '<input type="range" min="' + rg.min + '" max="' + rg.max + '" step="' + rg.step + '" value="' + (p.value != null ? p.value : rg.min) + '" id="insp-val">' +
           '<span class="ctrl-val" id="insp-val-t">' + esc(Engine.formatSI(p.value || 0, unitFor(p.type))) + '</span></div>';
       }
-      var toggle = (p.type === 'switch') ? '<div class="field"><label>State</label><div class="toggle"><button data-s="closed" class="' + (p.state !== 'open' ? 'on' : '') + '">Closed</button><button data-s="open" class="' + (p.state === 'open' ? 'on' : '') + '">Open</button></div></div>' : '';
+      var toggle = (p.type === 'switch' || p.type === 'breaker') ? '<div class="field"><label>State</label><div class="toggle"><button data-s="closed" class="' + (p.state !== 'open' ? 'on' : '') + '">Closed (ON)</button><button data-s="open" class="' + (p.state === 'open' ? 'on' : '') + '">Open (OFF)</button></div></div>' : '';
+      var inspImg = PART_IMG[p.type];
+      if ((p.type === 'lamp' || p.type === 'led') && steadyBrightness(p) > 0.02 && PART_IMG_LIT[p.type]) inspImg = PART_IMG_LIT[p.type];
+      else if (p.type === 'breaker' && (p.state === 'open' || (result && result.tripped && result.tripped[p.id])) && PART_IMG_OFF.breaker) inspImg = PART_IMG_OFF.breaker;
+      var headLead = inspImg ? '<img class="insp-thumb" src="' + inspImg + '" alt="">' : I(iconForPart(p.type));
       inspector.innerHTML =
-        '<h4>' + I(iconForPart(p.type)) + esc(PART_LABEL[p.type] || p.type) + '</h4>' +
+        '<h4>' + headLead + '<span>' + esc(PART_LABEL[p.type] || p.type) + '</span></h4>' +
         vctl + toggle +
         '<div class="insp-btns">' +
           (p.type !== 'ground' ? '<button class="btn sm ghost" id="insp-rot">' + I('rotate') + ' Rotate</button>' : '') +
@@ -678,7 +1162,9 @@
     }
     function closeInspector() { if (inspector) { inspector.remove(); inspector = null; } }
     function rangeFor(type) {
-      if (type === 'battery' || type === 'acsrc') return { min: 0, max: 24, step: 0.5 };
+      if (type === 'battery') return { min: 0, max: 24, step: 0.5 };
+      if (type === 'acsrc') return { min: 0, max: 240, step: 1 };
+      if (type === 'breaker') return { min: 1, max: 63, step: 1 };
       if (type === 'resistor' || type === 'lamp') return { min: 1, max: 10000, step: 1 };
       if (type === 'capacitor') return { min: 1e-7, max: 5e-3, step: 1e-7 };
       if (type === 'inductor') return { min: 1e-4, max: 2, step: 1e-4 };
@@ -686,7 +1172,7 @@
       return { min: 0, max: 10, step: 1 };
     }
     function unitFor(type) {
-      return ({ battery: 'V', acsrc: 'V', resistor: 'Ω', lamp: 'Ω', capacitor: 'F', inductor: 'H', currentsrc: 'A' })[type] || '';
+      return ({ battery: 'V', acsrc: 'V', breaker: 'A', resistor: 'Ω', lamp: 'Ω', capacitor: 'F', inductor: 'H', currentsrc: 'A' })[type] || '';
     }
 
     /* ---- auto controls (live parameters) ---- */
@@ -699,7 +1185,12 @@
       parts.forEach(function (p) {
         if (p.type === 'switch') {
           html += '<div class="ctrl"><div class="ctrl-top"><span>' + esc(PART_LABEL[p.type]) + '</span></div>' +
-            '<div class="toggle" data-id="' + p.id + '"><button data-s="closed" class="' + (p.state !== 'open' ? 'on' : '') + '">Closed</button><button data-s="open" class="' + (p.state === 'open' ? 'on' : '') + '">Open</button></div></div>';
+            '<div class="toggle" data-id="' + p.id + '"><button data-s="closed" class="' + (p.state !== 'open' ? 'on' : '') + '">Closed (ON)</button><button data-s="open" class="' + (p.state === 'open' ? 'on' : '') + '">Open (OFF)</button></div></div>';
+        } else if (p.type === 'breaker') {
+          var brg = rangeFor('breaker');
+          html += '<div class="ctrl"><div class="ctrl-top"><span>' + esc(PART_LABEL[p.type]) + ' . Trip rating</span><span class="ctrl-val" id="ctl-' + p.id + '-t">' + esc(Engine.formatSI(p.value || 16, 'A')) + '</span></div>' +
+            '<input type="range" min="' + brg.min + '" max="' + brg.max + '" step="' + brg.step + '" value="' + (p.value != null ? p.value : 16) + '" data-id="' + p.id + '" class="ctl-range">' +
+            '<div style="margin-top:6px"><div class="toggle" data-id="' + p.id + '"><button data-s="closed" class="' + (p.state !== 'open' ? 'on' : '') + '">Breaker ON</button><button data-s="open" class="' + (p.state === 'open' ? 'on' : '') + '">Breaker OFF</button></div></div></div>';
         } else if (['battery', 'acsrc', 'resistor', 'lamp', 'capacitor', 'inductor', 'currentsrc'].indexOf(p.type) >= 0) {
           var rg = rangeFor(p.type);
           var flipBtn = (p.type === 'battery') ? ' <button class="btn sm ghost ctl-flip" data-flip="' + p.id + '" style="padding:3px 9px;font-size:11.5px">' + I('refresh') + ' Flip +/-</button>' : '';
@@ -719,6 +1210,7 @@
         fb.onclick = function () {
           var id = fb.getAttribute('data-flip');
           var p = parts.find(function (q) { return q.id === id; }); if (!p) return;
+          sfx('click');
           flipPart(p); solve(); drawSchematic(); notifySolve();
         };
       });
@@ -727,6 +1219,7 @@
         $all('button', tg).forEach(function (b) { b.onclick = function () {
           var p = parts.find(function (q) { return q.id === id; }); if (!p) return;
           p.state = b.getAttribute('data-s');
+          sfx('click');
           $all('button', tg).forEach(function (x) { x.classList.remove('on'); }); b.classList.add('on');
           solve(); drawSchematic(); notifySolve();
         }; });
@@ -743,10 +1236,22 @@
       return box;
     }
 
+    function calcPowerFactor() {
+      if (!isAC()) return 1;
+      var ref = acRefCurrent();
+      if (!ref || Math.hypot(ref.re, ref.im) < 1e-9) return 0;
+      return Math.abs(Math.cos(Math.atan2(ref.im, ref.re)));
+    }
+
     api = {
       el: root,
       getParts: function () { return cloneParts(parts); },
       setParts: function (pp) { parts = cloneParts(pp); selected = null; closeInspector(); render(); },
+      getFreq: function () { return freq; },
+      setFreq: function (nf) { freq = nf; render(); },
+      powerOf: powerOf,
+      magCurrent: magCurrent,
+      powerFactor: calcPowerFactor,
       solve: function () { solve(); return result; },
       getResult: function () { return result; },
       readouts: function () { return readoutsHTML(); },
@@ -775,17 +1280,29 @@
   };
 
   function topbar(title, leftAction) {
-    var left = leftAction ? '<button class="icon-btn" id="tb-back">' + I('chevL') + '</button>' : '<span class="brand"><span class="brand-ico">' + I('bolt') + '</span>ElecSim</span>';
+    var left = leftAction ? '<button class="icon-btn" id="tb-back" title="Back">' + I('chevL') + '</button>' : '<span class="brand"><span class="brand-ico">' + I('bolt') + '</span>ElecSim</span>';
+    var sndOn = S.sound !== false;
     return '<div class="topbar">' + left +
       (title ? '<div style="font-weight:800;font-size:16px">' + esc(title) + '</div>' : '<div></div>') +
-      '<button class="icon-btn" id="tb-theme">' + I(S.theme === 'day' ? 'moon' : 'sun') + '</button></div>';
+      '<div class="topbar-right">' +
+        '<button class="icon-btn" id="tb-sound" title="Sound effects">' + I(sndOn ? 'volume' : 'mute') + '</button>' +
+        '<button class="icon-btn" id="tb-theme" title="Toggle theme">' + I(S.theme === 'day' ? 'moon' : 'sun') + '</button>' +
+      '</div></div>';
   }
   function bindTop() {
     var b = $('#tb-back', app); if (b) b.onclick = function () { if (!window.__back() && screen.name !== 'home') goTab('home'); };
+    var sn = $('#tb-sound', app); if (sn) sn.onclick = function () { toggleSound(); };
     var th = $('#tb-theme', app); if (th) th.onclick = function () { toggleTheme(); };
   }
   function navbar(active) {
-    var items = [['home', 'home', 'Home'], ['levels', 'layers', 'Learn'], ['sandbox', 'grid', 'Sandbox'], ['guide', 'book', 'Guide'], ['profile', 'award', 'You']];
+    var items = [
+      ['home', 'home', 'Home'],
+      ['levels', 'layers', 'Learn'],
+      ['sandbox', 'grid', 'Sandbox'],
+      ['tools', 'wrench', 'Tools'],
+      ['guide', 'book', 'Guide'],
+      ['profile', 'award', 'You']
+    ];
     return '<div class="navbar">' + items.map(function (it) {
       return '<button class="nav-btn' + (active === it[0] ? ' active' : '') + '" data-go="' + it[0] + '">' + I(it[1]) + esc(it[2]) + '</button>';
     }).join('') + '</div>';
@@ -797,6 +1314,20 @@
     S.theme = S.theme === 'day' ? 'night' : 'day';
     document.documentElement.dataset.theme = S.theme;
     kvSet('state', S); render();
+  }
+  function toggleSound() {
+    S.sound = (S.sound === false);
+    kvSet('state', S);
+    if (S.sound) sfx('click');
+    toast(S.sound ? 'Sound effects ON' : 'Sound effects muted', S.sound ? 'volume' : 'mute');
+    render();
+  }
+  function solvedLabCount() {
+    var labs = (Tools && Tools.FAULT_LABS) || [];
+    return labs.filter(function (l) { return S.labs && S.labs[l.id]; }).length;
+  }
+  function starCount() {
+    return Object.keys(S.stars || {}).filter(function (k) { return S.stars[k]; }).length;
   }
 
   /* ============================== SCREENS =============================== */
@@ -810,6 +1341,9 @@
       case 'lesson': renderLesson(screen.id); break;
       case 'quiz': renderQuiz(screen.id); break;
       case 'sandbox': renderSandbox(); break;
+      case 'tools': renderToolsHub(); break;
+      case 'labs': renderLabs(); break;
+      case 'lab': renderLab(screen.id); break;
       case 'guide': renderGuide(); break;
       case 'guideChapter': renderGuideChapter(screen.id); break;
       case 'exam': renderExam(); break;
@@ -822,38 +1356,84 @@
     bindNav();
   }
 
+  function goSandboxPreset(preset, customParts) {
+    screen = { name: 'sandbox', preset: preset, customParts: customParts || null };
+    navStack.push(screen);
+    if (navStack.length > 40) navStack.shift();
+    render(); window.scrollTo(0, 0);
+  }
+  function hwCardsHTML() {
+    return '<div class="hw-grid">' + HARDWARE_BENCH.map(function (it) {
+      return '<button type="button" class="hw-card" data-hw-preset="' + esc(it.preset) + '">' +
+        '<div class="hw-photo"><img src="' + PART_IMG[it.type] + '" alt="' + esc(it.title) + '" loading="lazy"></div>' +
+        '<div class="hw-tag">' + esc(it.tag) + '</div>' +
+        '<h4>' + esc(it.title) + '</h4>' +
+        '<p>' + esc(it.desc) + '</p></button>';
+    }).join('') + '</div>';
+  }
+  function bindHardwareCards() {
+    $all('[data-hw-preset]', app).forEach(function (b) {
+      b.onclick = function () { goSandboxPreset(b.getAttribute('data-hw-preset')); };
+    });
+  }
+  function lessonHardwareHTML(parts) {
+    var seen = {}, chips = '';
+    (parts || []).forEach(function (p) {
+      if (!PART_IMG[p.type] || seen[p.type]) return;
+      seen[p.type] = true;
+      chips += '<span class="lesson-hw-chip"><img src="' + PART_IMG[p.type] + '" alt=""><span>' + esc(PART_LABEL[p.type] || p.type) + '</span></span>';
+    });
+    return chips ? '<div class="lesson-hw">' + chips + '</div>' : '';
+  }
+
   function renderHome() {
+    var totalLabs = (Tools && Tools.FAULT_LABS) ? Tools.FAULT_LABS.length : 6;
     h(topbar('', false) +
       '<div class="hero">' +
         '<h1>Electricity, <span class="grad">live.</span></h1>' +
-        '<p>Build real circuits and watch current flow in real time. Start as a beginner and work up to AC, motors and transistors — fully offline.</p>' +
+        '<p>Build real circuits with real-world electrical hardware and schematic views. Diagnose live faults, size wires and resistors, and master DC/AC power — 100% offline.</p>' +
         '<div class="stat-strip">' +
           '<span class="chip">' + I('layers') + doneCount() + ' / ' + (COURSE ? COURSE.topics.length : '?') + ' lessons</span>' +
+          '<span class="chip">' + I('wrench') + solvedLabCount() + ' / ' + totalLabs + ' fault labs</span>' +
           '<span class="chip">' + I('flame') + streak() + ' day streak</span>' +
-          '<span class="chip">' + I('bolt') + 'DC + AC engine</span>' +
         '</div>' +
         '<button class="btn big amber" data-go="levels">' + I('rocket') + ' Start learning</button>' +
-        '<button class="btn big ghost" data-go="sandbox">' + I('grid') + ' Open the sandbox</button>' +
+        '<div class="two-col" style="margin-top:8px">' +
+          '<button class="btn ghost" style="width:100%" data-go="sandbox">' + I('grid') + ' Open sandbox</button>' +
+          '<button class="btn ghost" style="width:100%" id="home-labs">' + I('alert') + ' Fault lab (' + solvedLabCount() + '/' + totalLabs + ')</button>' +
+        '</div>' +
+        '<button class="btn big ghost" data-go="tools">' + I('calc') + ' Electrician toolkit (5 calculators)</button>' +
       '</div>' +
+      '<div class="group-label">Real-world hardware bench (tap to simulate)</div>' +
+      hwCardsHTML() +
       '<div class="group-label">Why ElecSim</div>' +
       '<div class="card-list">' +
-        card('bolt', 'Real-time simulation', 'Every circuit is solved with a real circuit engine (Modified Nodal Analysis). Change a value and the electrons move instantly.') +
-        card('layers', 'Beginner to pro', '30+ lessons take you from what a charge is, to Ohm’s law, to AC phasors, transformers, motors and transistors.') +
-        card('target', 'Learn by doing', 'Tweak voltages, flip switches, watch lamps glow and meters read. Then prove it with a quiz.') +
-        card('shield', 'Private & offline', 'No account, no network. Your progress stays on your device.') +
+        card('bolt', 'Real-time simulation + Two-probe meter', 'Every circuit is solved with Modified Nodal Analysis. Probe any two nodes with live V+ / COM multimeter leads.') +
+        card('wrench', 'Hands-on fault troubleshooting + Toolkit', 'Diagnose 6 broken real-world circuits, decode 4/5-band resistors, size AWG cables for voltage drop, and calculate kWh backup.') +
+        card('layers', 'Beginner to pro', '34 lessons take you from charge and Ohm’s law to residential breakers, AC phasors, transformers, motors and transistors.') +
+        card('shield', 'Private & offline', 'No account, no network. Your progress and custom saved circuits stay on your device.') +
       '</div>' +
       '<div class="credit">by ' + esc(APP_AUTHOR) + ' &middot; v' + APP_VERSION + '</div>' +
       navbar('home'));
     $all('[data-go]', app).forEach(function (b) { b.onclick = function () { goTab(b.getAttribute('data-go')); }; });
+    var hl = $('#home-labs', app); if (hl) hl.onclick = function () { go('labs'); };
+    bindHardwareCards();
   }
   function card(icon, title, body) {
     return '<div class="card"><div class="row-between"><div style="font-weight:700;font-size:16px">' + esc(title) + '</div><span style="color:var(--accent);width:26px;height:26px;display:grid;place-items:center">' + I(icon) + '</span></div><p class="muted" style="margin:6px 0 0">' + esc(body) + '</p></div>';
   }
 
   function renderLevels() {
+    var totalLabs = (Tools && Tools.FAULT_LABS) ? Tools.FAULT_LABS.length : 6;
     h(topbar('Learn', true) +
-      '<div class="screen-title">Choose your level</div><div class="screen-sub">Work through in order — each lesson unlocks the next.</div>' +
-      '<div class="card-list">' +
+      '<div class="screen-title">Choose your level</div><div class="screen-sub">Work through in order, search any topic, or practice live troubleshooting.</div>' +
+      '<div class="search-row"><span class="s-ico">' + I('search') + '</span><input id="learn-search" placeholder="Search 34 lessons, formulas, Ohm, AC, LED..."></div>' +
+      '<div class="stat-strip" style="justify-content:flex-start;margin:0 0 12px">' +
+        '<button type="button" class="btn sm ghost" id="learn-star-filter">' + I('star') + ' Bookmarked (' + starCount() + ')</button>' +
+        '<button type="button" class="btn sm ghost" id="learn-open-labs">' + I('alert') + ' Fault-finding lab (' + solvedLabCount() + '/' + totalLabs + ')</button>' +
+      '</div>' +
+      '<div id="learn-results"></div>' +
+      '<div class="card-list" id="levels-list">' +
         COURSE.levels.map(function (lv) {
           var ts = COURSE.topics.filter(function (t) { return t.level === lv.id; });
           var done = ts.filter(lessonDone).length;
@@ -865,6 +1445,52 @@
         }).join('') +
       '</div>' + navbar('levels'));
     $all('[data-level]', app).forEach(function (b) { b.onclick = function () { go('level', { id: b.getAttribute('data-level') }); }; });
+    var labBtn = $('#learn-open-labs', app); if (labBtn) labBtn.onclick = function () { go('labs'); };
+    var starOnly = false;
+    var sInput = $('#learn-search', app), sRes = $('#learn-results', app), lvList = $('#levels-list', app), stBtn = $('#learn-star-filter', app);
+    function updateFilter() {
+      var q = (sInput.value || '').trim().toLowerCase();
+      if (!q && !starOnly) {
+        sRes.innerHTML = '';
+        lvList.style.display = '';
+        return;
+      }
+      lvList.style.display = 'none';
+      var matches = COURSE.topics.filter(function (t) {
+        if (starOnly && !(S.stars && S.stars[t.id])) return false;
+        if (!q) return true;
+        var hay = (t.title + ' ' + (t.theory || []).map(function (b) { return (b.text || '') + ' ' + (b.term || ''); }).join(' ')).toLowerCase();
+        return hay.indexOf(q) >= 0;
+      });
+      if (!matches.length) {
+        sRes.innerHTML = '<div class="card center"><p class="muted" style="margin:0">No matching lessons found.</p></div>';
+        return;
+      }
+      sRes.innerHTML = '<div class="card-list">' + matches.map(function (t) {
+        var unlocked = lessonUnlocked(t), done = lessonDone(t), starred = !!(S.stars && S.stars[t.id]);
+        return '<div class="card lesson-row ' + (done ? 'done' : '') + (unlocked ? '' : ' locked') + '" data-topic="' + t.id + '">' +
+          '<div class="num">' + (done ? I('check') : (unlocked ? t.gi : I('lock'))) + '</div>' +
+          '<div style="flex:1"><h4>' + esc(t.title) + '</h4>' +
+          '<div class="lr-sub"><span class="tag">' + esc(levelOf(t).name) + '</span>' +
+          (t.circuit ? '<span class="tag">' + I('bolt') + ' Live sim</span>' : '') +
+          (starred ? '<span class="tag" style="color:var(--accent)">Bookmarked</span>' : '') + '</div></div>' +
+          (unlocked ? '<span style="color:var(--muted)">' + I('chevR') + '</span>' : '') + '</div>';
+      }).join('') + '</div>';
+      $all('[data-topic]', sRes).forEach(function (b) {
+        b.onclick = function () {
+          var tp = topicById(b.getAttribute('data-topic'));
+          if (!lessonUnlocked(tp)) { toast('Finish the previous lesson first', 'lock'); return; }
+          go('lesson', { id: tp.id });
+        };
+      });
+    }
+    if (sInput) sInput.oninput = updateFilter;
+    if (stBtn) stBtn.onclick = function () {
+      starOnly = !starOnly;
+      stBtn.classList.toggle('amber', starOnly);
+      stBtn.classList.toggle('ghost', !starOnly);
+      updateFilter();
+    };
   }
 
   function renderLevel(id) {
@@ -876,11 +1502,13 @@
         ts.map(function (t) {
           var unlocked = lessonUnlocked(t);
           var done = lessonDone(t);
+          var starred = !!(S.stars && S.stars[t.id]);
           return '<div class="card lesson-row ' + (done ? 'done' : '') + (unlocked ? '' : 'locked') + '" data-topic="' + t.id + '">' +
             '<div class="num">' + (done ? I('check') : (unlocked ? t.n : I('lock'))) + '</div>' +
             '<div style="flex:1"><h4>' + esc(t.title) + '</h4>' +
             '<div class="lr-sub"><span class="tag">' + (unlocked ? 'Ready' : 'Locked') + '</span>' +
             (t.circuit ? '<span class="tag">' + I('bolt') + ' Live sim</span>' : '') +
+            (starred ? '<span class="tag" style="color:var(--accent)">Saved</span>' : '') +
             (done ? '<span class="tag" style="color:var(--good)">Completed</span>' : '') + '</div></div>' +
             (unlocked ? '<span style="color:var(--muted)">' + I('chevR') + '</span>' : '') + '</div>';
         }).join('') +
@@ -897,14 +1525,26 @@
   function renderLesson(id) {
     var t = topicById(id);
     var lv = levelOf(t);
+    var starred = !!(S.stars && S.stars[t.id]);
     h(topbar(t.title, true) +
-      '<div class="group-label" style="margin-top:6px">' + esc(lv.name) + ' &middot; Lesson ' + t.n + '</div>' +
+      '<div class="row-between" style="margin:8px 0 6px">' +
+        '<div class="group-label" style="margin:0">' + esc(lv.name) + ' &middot; Lesson ' + t.n + '</div>' +
+        '<button type="button" class="star-btn' + (starred ? ' on' : '') + '" id="lesson-star" title="Bookmark lesson">' + I(starred ? 'starFill' : 'star') + '</button>' +
+      '</div>' +
       '<div class="card"><div id="theory"></div></div>' +
-      (t.circuit ? '<div class="group-label">Live simulation</div><div id="sim-host"></div><div id="controls-host"></div><div id="readouts-host"></div>' : '') +
+      (t.circuit ? '<div class="group-label">Live simulation</div>' + lessonHardwareHTML(t.circuit.parts) + '<div id="sim-host"></div><div id="controls-host"></div><div id="readouts-host"></div>' : '') +
       '<div class="group-label">Check your understanding</div>' +
       '<button class="btn big" data-quiz="' + t.id + '">' + I('target') + ' Take the quiz</button>' +
       navbar('levels'));
-    // theory
+    var sb = $('#lesson-star', app);
+    if (sb) sb.onclick = function () {
+      if (!S.stars) S.stars = {};
+      S.stars[t.id] = !S.stars[t.id];
+      kvSet('state', S);
+      sfx('click');
+      toast(S.stars[t.id] ? 'Bookmarked lesson' : 'Removed bookmark', 'star');
+      renderLesson(id);
+    };
     var th = $('#theory', app);
     th.innerHTML = (t.theory || []).map(theoryBlock).join('');
     if (t.circuit) {
@@ -1008,6 +1648,37 @@
   /* ---- sandbox ---- */
   var sandboxSim = null;
   var SANDBOX_PRESETS = {
+    house: function () {
+      return [
+        { id: 'ac', type: 'acsrc', ax: 1, ay: 0, bx: 0, by: 0, value: 120 },
+        { id: 'mcb', type: 'breaker', ax: 1, ay: 0, bx: 2, by: 0, value: 16, state: 'closed' },
+        { id: 'sw', type: 'switch', ax: 2, ay: 0, bx: 3, by: 0, state: 'closed' },
+        { id: 'lmp', type: 'lamp', ax: 3, ay: 0, bx: 4, by: 0, value: 100 },
+        { id: 'w1', type: 'wire', ax: 4, ay: 0, bx: 4, by: 1 },
+        { id: 'w2a', type: 'wire', ax: 4, ay: 1, bx: 2, by: 1 },
+        { id: 'w2b', type: 'wire', ax: 2, ay: 1, bx: 0, by: 1 },
+        { id: 'w3', type: 'wire', ax: 0, ay: 1, bx: 0, by: 0 },
+        { id: 'g', type: 'ground', ax: 0, ay: 0, bx: 0, by: 0 }
+      ];
+    },
+    duallamp: function () {
+      return [
+        { id: 'ac', type: 'acsrc', ax: 1, ay: 0, bx: 0, by: 0, value: 120 },
+        { id: 'mcb', type: 'breaker', ax: 1, ay: 0, bx: 2, by: 0, value: 20, state: 'closed' },
+        { id: 'sw1', type: 'switch', ax: 2, ay: 0, bx: 3, by: 0, state: 'closed' },
+        { id: 'lmp1', type: 'lamp', ax: 3, ay: 0, bx: 4, by: 0, value: 100 },
+        { id: 'wf', type: 'wire', ax: 2, ay: 0, bx: 2, by: 1 },
+        { id: 'sw2', type: 'switch', ax: 2, ay: 1, bx: 3, by: 1, state: 'closed' },
+        { id: 'lmp2', type: 'lamp', ax: 3, ay: 1, bx: 4, by: 1, value: 150 },
+        { id: 'wn1', type: 'wire', ax: 4, ay: 0, bx: 4, by: 1 },
+        { id: 'wn2', type: 'wire', ax: 4, ay: 1, bx: 4, by: 2 },
+        { id: 'wb1', type: 'wire', ax: 4, ay: 2, bx: 2, by: 2 },
+        { id: 'wb2', type: 'wire', ax: 2, ay: 2, bx: 0, by: 2 },
+        { id: 'wl1', type: 'wire', ax: 0, ay: 2, bx: 0, by: 1 },
+        { id: 'wl2', type: 'wire', ax: 0, ay: 1, bx: 0, by: 0 },
+        { id: 'g', type: 'ground', ax: 0, ay: 0, bx: 0, by: 0 }
+      ];
+    },
     lamp: function () { return defaultSandbox(); },
     parallel: function () {
       return [
@@ -1034,6 +1705,20 @@
         { id: 'g', type: 'ground', ax: 0, ay: 0, bx: 0, by: 0 }
       ];
     },
+    bridge: function () {
+      return [
+        { id: 'b', type: 'battery', ax: 1, ay: 0, bx: 0, by: 0, value: 9 },
+        { id: 'd1', type: 'diode', ax: 1, ay: 0, bx: 2, by: 0 },
+        { id: 'r', type: 'resistor', ax: 2, ay: 0, bx: 3, by: 0, value: 330 },
+        { id: 'led1', type: 'led', ax: 3, ay: 0, bx: 4, by: 0 },
+        { id: 'cap', type: 'capacitor', ax: 2, ay: 0, bx: 2, by: 1, value: 1e-4 },
+        { id: 'w1', type: 'wire', ax: 4, ay: 0, bx: 4, by: 1 },
+        { id: 'w2a', type: 'wire', ax: 4, ay: 1, bx: 2, by: 1 },
+        { id: 'd2', type: 'diode', ax: 2, ay: 1, bx: 0, by: 1 },
+        { id: 'w3', type: 'wire', ax: 0, ay: 1, bx: 0, by: 0 },
+        { id: 'g', type: 'ground', ax: 0, ay: 0, bx: 0, by: 0 }
+      ];
+    },
     rlc: function () {
       return [
         { id: 'a', type: 'acsrc', ax: 1, ay: 0, bx: 0, by: 0, value: 10 },
@@ -1050,23 +1735,67 @@
     }
   };
   function renderSandbox() {
-    var seed = S.sandbox || defaultSandbox();
+    var seed;
+    if (screen.customParts) seed = cloneParts(screen.customParts);
+    else if (screen.preset && SANDBOX_PRESETS[screen.preset]) seed = SANDBOX_PRESETS[screen.preset]();
+    else seed = S.sandbox || defaultSandbox();
+    delete screen.preset;
+    delete screen.customParts;
+
+    var hist = [cloneParts(seed)], histIdx = 0;
+
     h(topbar('Sandbox', true) +
       '<div class="group-label" style="margin-top:6px">Build any circuit</div>' +
-      '<p class="note">Pick a tool below the canvas, then tap between two grid dots to place a part (or tap Select to inspect, rotate, flip or delete).</p>' +
+      '<p class="note">Pick a real-world part below the canvas, tap between grid dots to wire it, or tap Probe to measure node voltages.</p>' +
       '<div class="stat-strip" style="justify-content:flex-start;margin:8px 0">' +
+        '<button class="btn sm ghost" data-preset="house">' + I('breaker') + ' House wiring</button>' +
+        '<button class="btn sm ghost" data-preset="duallamp">' + I('bulb') + ' Dual lamps</button>' +
         '<button class="btn sm ghost" data-preset="lamp">' + I('bulb') + ' Lamp loop</button>' +
         '<button class="btn sm ghost" data-preset="parallel">' + I('layers') + ' Parallel</button>' +
         '<button class="btn sm ghost" data-preset="led">' + I('led') + ' Switch + LED</button>' +
+        '<button class="btn sm ghost" data-preset="bridge">' + I('diode') + ' Rectifier + Cap</button>' +
         '<button class="btn sm ghost" data-preset="rlc">' + I('wave') + ' AC RLC</button>' +
       '</div>' +
-      '<div id="sb-host"></div><div id="sb-ctl"></div><div id="sb-ro"></div>' +
+      '<div id="sb-host"></div>' +
       '<div class="row-between" style="margin-top:10px">' +
-        '<button class="btn sm ghost" id="sb-clear">' + I('trash') + ' Clear</button>' +
-        '<button class="btn sm ghost" id="sb-reset">' + I('refresh') + ' Reset</button>' +
-        '<button class="btn sm ghost" id="sb-save">' + I('check') + ' Save</button>' +
-      '</div>' + navbar('sandbox'));
+        '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+          '<button class="btn sm ghost" id="sb-undo" disabled title="Undo">' + I('undo') + ' Undo</button>' +
+          '<button class="btn sm ghost" id="sb-redo" disabled title="Redo">' + I('redo') + ' Redo</button>' +
+          '<button class="btn sm ghost" id="sb-clear">' + I('trash') + ' Clear</button>' +
+          '<button class="btn sm ghost" id="sb-reset">' + I('refresh') + ' Reset</button>' +
+        '</div>' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+          '<button class="btn sm ghost" id="sb-io-toggle">' + I('share') + ' Export / Import</button>' +
+          '<button class="btn sm amber" id="sb-save">' + I('check') + ' Save</button>' +
+        '</div>' +
+      '</div>' +
+      '<div id="sb-io-box" style="display:none;margin-top:10px"></div>' +
+      '<div id="sb-ctl"></div><div id="sb-ro"></div>' +
+      '<div class="group-label">Saved circuits library</div>' +
+      '<div class="card">' +
+        '<div style="display:flex;gap:8px;align-items:center">' +
+          '<input id="sb-slot-name" placeholder="Circuit name (e.g. Hallway 2-Lamp)" maxlength="36" style="flex:1;background:var(--card2);border:1px solid var(--border);border-radius:9px;color:var(--text);padding:9px 11px;font:inherit;font-size:14px">' +
+          '<button class="btn sm" id="sb-slot-add">' + I('folder') + ' Save slot</button>' +
+        '</div>' +
+        '<div id="sb-saved-list"></div>' +
+      '</div>' +
+      navbar('sandbox'));
+
     sandboxSim = null;
+    var undoBtn = $('#sb-undo', app), redoBtn = $('#sb-redo', app);
+    function updateUndoBtns() {
+      if (undoBtn) undoBtn.disabled = histIdx <= 0;
+      if (redoBtn) redoBtn.disabled = histIdx >= hist.length - 1;
+    }
+    function pushHistory(pp) {
+      var snap = JSON.stringify(pp);
+      if (histIdx >= 0 && JSON.stringify(hist[histIdx]) === snap) return;
+      hist = hist.slice(0, histIdx + 1);
+      hist.push(cloneParts(pp));
+      if (hist.length > 30) hist.shift();
+      histIdx = hist.length - 1;
+      updateUndoBtns();
+    }
     function syncControls(inst) {
       var s = inst || sandboxSim;
       var ch = $('#sb-ctl', app); if (!ch || !s) return;
@@ -1079,25 +1808,125 @@
         var s = inst || sandboxSim;
         var ro = $('#sb-ro', app); if (ro && s) ro.innerHTML = s.readouts();
       },
-      onChange: function (parts, inst) { syncControls(inst); }
+      onChange: function (parts, inst) {
+        pushHistory(parts);
+        syncControls(inst);
+      }
     });
     $('#sb-host', app).appendChild(sandboxSim.el);
     syncControls(sandboxSim);
     $('#sb-ro', app).innerHTML = sandboxSim.readouts();
     currentSim = sandboxSim;
+
+    function loadIntoSandbox(pp, msg) {
+      sandboxSim.setParts(pp);
+      pushHistory(sandboxSim.getParts());
+      syncControls(sandboxSim);
+      if (msg) toast(msg, 'bolt');
+    }
+
     $all('[data-preset]', app).forEach(function (b) {
       b.onclick = function () {
         var k = b.getAttribute('data-preset');
-        if (SANDBOX_PRESETS[k]) {
-          sandboxSim.setParts(SANDBOX_PRESETS[k]());
-          syncControls(sandboxSim);
-          toast('Loaded preset', 'bolt');
-        }
+        if (SANDBOX_PRESETS[k]) loadIntoSandbox(SANDBOX_PRESETS[k](), 'Loaded preset');
       };
     });
-    $('#sb-clear', app).onclick = function () { sandboxSim.setParts([{ id: 'g', type: 'ground', ax: 0, ay: 0, bx: 0, by: 0 }]); syncControls(sandboxSim); };
-    $('#sb-reset', app).onclick = function () { S.sandbox = null; kvSet('state', S); sandboxSim.setParts(defaultSandbox()); syncControls(sandboxSim); toast('Sandbox reset', 'refresh'); };
-    $('#sb-save', app).onclick = function () { S.sandbox = sandboxSim.getParts(); kvSet('state', S); toast('Sandbox saved', 'check'); };
+    undoBtn.onclick = function () {
+      if (histIdx <= 0) return;
+      histIdx--;
+      sandboxSim.setParts(hist[histIdx]);
+      syncControls(sandboxSim);
+      updateUndoBtns();
+    };
+    redoBtn.onclick = function () {
+      if (histIdx >= hist.length - 1) return;
+      histIdx++;
+      sandboxSim.setParts(hist[histIdx]);
+      syncControls(sandboxSim);
+      updateUndoBtns();
+    };
+    $('#sb-clear', app).onclick = function () { loadIntoSandbox([{ id: 'g', type: 'ground', ax: 0, ay: 0, bx: 0, by: 0 }], 'Canvas cleared'); };
+    $('#sb-reset', app).onclick = function () { S.sandbox = null; kvSet('state', S); loadIntoSandbox(defaultSandbox(), 'Sandbox reset'); };
+    $('#sb-save', app).onclick = function () { S.sandbox = sandboxSim.getParts(); kvSet('state', S); sfx('click'); toast('Sandbox saved', 'check'); };
+
+    // Export / Import JSON box
+    var ioBox = $('#sb-io-box', app);
+    $('#sb-io-toggle', app).onclick = function () {
+      if (ioBox.style.display === 'none') {
+        var code = JSON.stringify(sandboxSim.getParts());
+        ioBox.style.display = 'block';
+        ioBox.innerHTML = '<div class="card">' +
+          '<div class="field" style="margin-top:0"><label>Circuit blueprint JSON (copy, share, or paste to import)</label>' +
+          '<textarea id="sb-json-txt" rows="3" style="font-family:monospace;font-size:12px">' + esc(code) + '</textarea></div>' +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+            '<button class="btn sm ghost" id="sb-json-copy">' + I('copy') + ' Copy JSON</button>' +
+            '<button class="btn sm ghost" id="sb-json-share">' + I('share') + ' Share</button>' +
+            '<button class="btn sm amber" id="sb-json-load">' + I('check') + ' Import JSON</button>' +
+          '</div></div>';
+        $('#sb-json-copy', ioBox).onclick = function () { copyText('ElecSim Circuit', $('#sb-json-txt', ioBox).value); };
+        $('#sb-json-share', ioBox).onclick = function () { shareText('ElecSim Circuit Blueprint', $('#sb-json-txt', ioBox).value); };
+        $('#sb-json-load', ioBox).onclick = function () {
+          try {
+            var arr = JSON.parse($('#sb-json-txt', ioBox).value);
+            if (!Array.isArray(arr) || !arr.length) throw new Error('Invalid');
+            loadIntoSandbox(arr, 'Circuit imported');
+          } catch (e) { toast('Invalid circuit JSON', 'alert'); }
+        };
+      } else {
+        ioBox.style.display = 'none';
+      }
+    };
+
+    // Named Saved Circuits Library
+    function renderSavedList() {
+      var host = $('#sb-saved-list', app);
+      var list = S.savedCircuits || [];
+      if (!list.length) {
+        host.innerHTML = '<p class="note" style="margin:8px 0 0">No named slots saved yet. Save your favorite circuits above for one-tap recall.</p>';
+        return;
+      }
+      host.innerHTML = list.map(function (item, idx) {
+        return '<div class="saved-row">' +
+          '<div><b>' + esc(item.name) + '</b><div class="muted" style="font-size:11.5px">' + (item.parts ? item.parts.length : 0) + ' parts</div></div>' +
+          '<div style="display:flex;gap:6px">' +
+            '<button class="btn sm ghost" data-slot-load="' + idx + '">Load</button>' +
+            '<button class="btn sm ghost" data-slot-share="' + idx + '" title="Share">' + I('share') + '</button>' +
+            '<button class="btn sm ghost" style="color:var(--bad)" data-slot-del="' + idx + '" title="Delete">' + I('trash') + '</button>' +
+          '</div></div>';
+      }).join('');
+      $all('[data-slot-load]', host).forEach(function (b) {
+        b.onclick = function () {
+          var it = S.savedCircuits[parseInt(b.getAttribute('data-slot-load'), 10)];
+          if (it && it.parts) loadIntoSandbox(it.parts, 'Loaded ' + it.name);
+        };
+      });
+      $all('[data-slot-share]', host).forEach(function (b) {
+        b.onclick = function () {
+          var it = S.savedCircuits[parseInt(b.getAttribute('data-slot-share'), 10)];
+          if (it) shareText('ElecSim: ' + it.name, JSON.stringify(it.parts));
+        };
+      });
+      $all('[data-slot-del]', host).forEach(function (b) {
+        b.onclick = function () {
+          S.savedCircuits.splice(parseInt(b.getAttribute('data-slot-del'), 10), 1);
+          kvSet('state', S);
+          renderSavedList();
+        };
+      });
+    }
+    $('#sb-slot-add', app).onclick = function () {
+      if (!Array.isArray(S.savedCircuits)) S.savedCircuits = [];
+      var inp = $('#sb-slot-name', app);
+      var nm = (inp.value || '').trim() || ('Circuit ' + (S.savedCircuits.length + 1));
+      S.savedCircuits.unshift({ name: nm, parts: sandboxSim.getParts(), ts: Date.now() });
+      if (S.savedCircuits.length > 20) S.savedCircuits.length = 20;
+      inp.value = '';
+      kvSet('state', S);
+      sfx('click');
+      toast('Saved "' + nm + '"', 'folder');
+      renderSavedList();
+    };
+    renderSavedList();
   }
   function defaultSandbox() {
     // a simple battery + switch + resistor + lamp loop
@@ -1114,18 +1943,437 @@
     ];
   }
 
+  /* ==================== ELECTRICIAN'S TOOLKIT HUB ======================= */
+  var toolState = {
+    is5Band: false,
+    bands4: ['yellow', 'violet', 'red', 'gold'],
+    bands5: ['brown', 'black', 'black', 'brown', 'brown'],
+    ohm: { v: '120', i: '', r: '100', p: '' },
+    wire: { material: 'cu', phases: '1P', voltage: '120', current: '15', lengthM: '25', awg: '12 AWG' },
+    led: { vs: '9', vf: '2.0', count: '1', targetMa: '15' },
+    energy: { watts: '150', hoursPerDay: '6', ratePerKwh: '0.18', battV: '12', battAh: '100' }
+  };
+
+  function renderToolsHub() {
+    var active = S.activeTool || 'resistor';
+    var totalLabs = (Tools && Tools.FAULT_LABS) ? Tools.FAULT_LABS.length : 6;
+    var tabs = [
+      ['resistor', 'slider', 'Resistor Bands'],
+      ['ohm', 'bolt', 'Ohm & Power'],
+      ['wire', 'gauge', 'Wire Drop'],
+      ['led', 'led', 'LED Sizer'],
+      ['energy', 'battery', 'kWh & Backup']
+    ];
+    h(topbar('Toolkit', true) +
+      '<div class="screen-title">Electrician toolkit</div>' +
+      '<div class="screen-sub">Offline field calculators, component decoders, and live fault diagnostics.</div>' +
+      '<div class="card level-card" id="tools-go-labs" style="margin-bottom:12px">' +
+        '<div class="lc-ico">' + I('alert') + '</div>' +
+        '<div style="flex:1"><h3>Live Fault-Finding Lab</h3>' +
+        '<p>Diagnose and repair 6 realistic circuit faults (' + solvedLabCount() + ' / ' + totalLabs + ' solved).</p></div>' +
+        I('chevR') +
+      '</div>' +
+      '<div class="tool-tabs">' + tabs.map(function (tb) {
+        return '<button type="button" class="tool-tab' + (active === tb[0] ? ' on' : '') + '" data-tool-tab="' + tb[0] + '">' + I(tb[1]) + esc(tb[2]) + '</button>';
+      }).join('') + '</div>' +
+      '<div id="tool-body"></div>' +
+      navbar('tools'));
+
+    $('#tools-go-labs', app).onclick = function () { go('labs'); };
+    $all('[data-tool-tab]', app).forEach(function (b) {
+      b.onclick = function () {
+        S.activeTool = b.getAttribute('data-tool-tab');
+        kvSet('state', S);
+        sfx('click');
+        renderToolsHub();
+      };
+    });
+    var body = $('#tool-body', app);
+    if (active === 'resistor') mountResistorTool(body);
+    else if (active === 'ohm') mountOhmTool(body);
+    else if (active === 'wire') mountWireTool(body);
+    else if (active === 'led') mountLedTool(body);
+    else mountEnergyTool(body);
+  }
+
+  function mountResistorTool(host) {
+    function draw() {
+      var is5 = toolState.is5Band;
+      var bands = is5 ? toolState.bands5 : toolState.bands4;
+      var res = Tools.decodeResistor(bands, is5);
+      var labels = is5 ? ['Band 1 (1st digit)', 'Band 2 (2nd digit)', 'Band 3 (3rd digit)', 'Band 4 (Multiplier)', 'Band 5 (Tolerance)']
+                       : ['Band 1 (1st digit)', 'Band 2 (2nd digit)', 'Band 3 (Multiplier)', 'Band 4 (Tolerance)'];
+      var groups = labels.map(function (lbl, bIdx) {
+        var isMult = bIdx === (is5 ? 3 : 2);
+        var isTol = bIdx === (is5 ? 4 : 3);
+        var opts = Tools.RESISTOR_COLORS.filter(function (c) {
+          if (isTol) return c.tol != null;
+          if (isMult) return c.mult != null;
+          return c.digit != null && (bIdx > 0 || c.digit > 0);
+        });
+        return '<div class="band-group"><div class="band-label">' + esc(lbl) + '</div><div class="swatch-row">' +
+          opts.map(function (c) {
+            var sub = isTol ? ('+-' + c.tol + '%') : (isMult ? '' : c.digit);
+            return '<button type="button" class="swatch' + (bands[bIdx] === c.id ? ' on' : '') + '" data-bidx="' + bIdx + '" data-cid="' + c.id + '" ' +
+              'style="background:' + c.hex + ';color:' + c.text + '">' + esc(c.name) + (sub !== '' ? ' ' + sub : '') + '</button>';
+          }).join('') + '</div></div>';
+      }).join('');
+
+      host.innerHTML = '<div class="card">' +
+        '<div class="row-between" style="margin-bottom:10px"><b>Color-band resistor decoder</b>' +
+          '<div class="toggle"><button type="button" data-bm="4" class="' + (!is5 ? 'on' : '') + '">4-Band</button>' +
+          '<button type="button" data-bm="5" class="' + (is5 ? 'on' : '') + '">5-Band</button></div></div>' +
+        '<div class="res-stage">' + Tools.resistorSVG(bands, is5) +
+          '<div class="res-big" id="res-val-out">' + esc(Engine.formatSI(res.ohms, 'Ω')) + ' &plusmn;' + res.tol + '%</div>' +
+          '<div class="res-sub">Range: ' + esc(Engine.formatSI(res.min, 'Ω')) + ' to ' + esc(Engine.formatSI(res.max, 'Ω')) + '</div>' +
+        '</div>' +
+        groups +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">' +
+          '<button type="button" class="btn sm amber" id="res-to-sb">' + I('bolt') + ' Simulate in Sandbox</button>' +
+          '<button type="button" class="btn sm ghost" id="res-copy">' + I('copy') + ' Copy value</button>' +
+        '</div></div>';
+
+      $all('[data-bm]', host).forEach(function (b) {
+        b.onclick = function () { toolState.is5Band = (b.getAttribute('data-bm') === '5'); sfx('click'); draw(); };
+      });
+      $all('[data-bidx]', host).forEach(function (b) {
+        b.onclick = function () {
+          var bi = parseInt(b.getAttribute('data-bidx'), 10);
+          var cid = b.getAttribute('data-cid');
+          if (toolState.is5Band) toolState.bands5[bi] = cid; else toolState.bands4[bi] = cid;
+          sfx('click');
+          draw();
+        };
+      });
+      $('#res-copy', host).onclick = function () { copyText('Resistor', Engine.formatSI(res.ohms, 'Ω') + ' +-' + res.tol + '%'); };
+      $('#res-to-sb', host).onclick = function () {
+        var rClamped = Math.max(1, Math.min(10000, Math.round(res.ohms)));
+        var ckt = defaultSandbox();
+        ckt.forEach(function (p) { if (p.id === 'r') p.value = rClamped; });
+        goSandboxPreset(null, ckt);
+      };
+    }
+    draw();
+  }
+
+  function mountOhmTool(host) {
+    host.innerHTML = '<div class="card">' +
+      '<div class="row-between"><b>Ohm’s law &amp; power wheel</b>' +
+        '<button type="button" class="btn sm ghost" id="ohm-clear">' + I('refresh') + ' Clear</button></div>' +
+      '<p class="note" style="margin:4px 0 8px">Enter any <b>two</b> positive values below — the other two compute automatically.</p>' +
+      '<div class="two-col">' +
+        '<div class="field"><label>Voltage V (Volts)</label><input type="number" step="any" id="ohm-v" value="' + esc(toolState.ohm.v) + '" placeholder="e.g. 120"></div>' +
+        '<div class="field"><label>Current I (Amps)</label><input type="number" step="any" id="ohm-i" value="' + esc(toolState.ohm.i) + '" placeholder="e.g. 1.2"></div>' +
+        '<div class="field"><label>Resistance R (Ohms)</label><input type="number" step="any" id="ohm-r" value="' + esc(toolState.ohm.r) + '" placeholder="e.g. 100"></div>' +
+        '<div class="field"><label>Power P (Watts)</label><input type="number" step="any" id="ohm-p" value="' + esc(toolState.ohm.p) + '" placeholder="e.g. 144"></div>' +
+      '</div>' +
+      '<div id="ohm-out"></div></div>';
+
+    var iv = $('#ohm-v', host), ii = $('#ohm-i', host), ir = $('#ohm-r', host), ip = $('#ohm-p', host), out = $('#ohm-out', host);
+    function recalc() {
+      toolState.ohm = { v: iv.value, i: ii.value, r: ir.value, p: ip.value };
+      var r = Tools.solveOhm({
+        v: parseFloat(iv.value), i: parseFloat(ii.value),
+        r: parseFloat(ir.value), p: parseFloat(ip.value)
+      });
+      if (!r.ok) {
+        out.innerHTML = '<div class="tip" style="margin-top:10px">' + esc(r.msg) + '</div>';
+        return;
+      }
+      out.innerHTML = '<div class="eq" style="margin-top:10px">' + esc(r.formula) + '</div>' +
+        '<div class="calc-grid">' +
+          '<div class="calc-kpi"><div class="k">Voltage</div><div class="v">' + esc(Engine.formatSI(r.v, 'V')) + '</div></div>' +
+          '<div class="calc-kpi"><div class="k">Current</div><div class="v">' + esc(Engine.formatSI(r.i, 'A')) + '</div></div>' +
+          '<div class="calc-kpi"><div class="k">Resistance</div><div class="v">' + esc(Engine.formatSI(r.r, 'Ω')) + '</div></div>' +
+          '<div class="calc-kpi"><div class="k">Real Power</div><div class="v">' + esc(Engine.formatSI(r.p, 'W')) + '</div></div>' +
+        '</div>';
+    }
+    [iv, ii, ir, ip].forEach(function (el) { el.oninput = recalc; });
+    $('#ohm-clear', host).onclick = function () { iv.value = ''; ii.value = ''; ir.value = ''; ip.value = ''; recalc(); };
+    recalc();
+  }
+
+  function mountWireTool(host) {
+    var w = toolState.wire;
+    host.innerHTML = '<div class="card">' +
+      '<b>Wire gauge (AWG / mm&sup2;) &amp; voltage drop</b>' +
+      '<div class="two-col" style="margin-top:8px">' +
+        '<div class="field"><label>Conductor</label><select id="wd-mat"><option value="cu"' + (w.material === 'cu' ? ' selected' : '') + '>Copper (Cu)</option><option value="al"' + (w.material === 'al' ? ' selected' : '') + '>Aluminum (Al)</option></select></div>' +
+        '<div class="field"><label>System</label><select id="wd-ph"><option value="DC"' + (w.phases === 'DC' ? ' selected' : '') + '>DC 2-wire</option><option value="1P"' + (w.phases === '1P' ? ' selected' : '') + '>AC Single-phase</option><option value="3P"' + (w.phases === '3P' ? ' selected' : '') + '>AC Three-phase</option></select></div>' +
+        '<div class="field"><label>Supply voltage (V)</label><input type="number" step="any" id="wd-v" value="' + esc(w.voltage) + '"></div>' +
+        '<div class="field"><label>Load current (A)</label><input type="number" step="any" id="wd-i" value="' + esc(w.current) + '"></div>' +
+        '<div class="field"><label>One-way length (m)</label><input type="number" step="any" id="wd-l" value="' + esc(w.lengthM) + '"></div>' +
+        '<div class="field"><label>Selected wire size</label><select id="wd-awg">' +
+          Tools.WIRE_GAUGES.map(function (g) {
+            return '<option value="' + esc(g.awg) + '"' + (g.awg === w.awg ? ' selected' : '') + '>' + esc(g.awg + ' (' + g.mm2 + ' mm2)') + '</option>';
+          }).join('') +
+        '</select></div>' +
+      '</div>' +
+      '<div id="wd-out"></div></div>';
+
+    var out = $('#wd-out', host);
+    function recalc() {
+      toolState.wire = {
+        material: $('#wd-mat', host).value,
+        phases: $('#wd-ph', host).value,
+        voltage: $('#wd-v', host).value,
+        current: $('#wd-i', host).value,
+        lengthM: $('#wd-l', host).value,
+        awg: $('#wd-awg', host).value
+      };
+      var res = Tools.solveWireDrop(toolState.wire);
+      var pillCls = res.status === 'good' ? 'good' : (res.status === 'warn' ? 'warn' : 'bad');
+      var pillTxt = res.status === 'over-ampacity'
+        ? ('Exceeds ' + res.ampLimit + ' A ampacity!')
+        : (res.status === 'good' ? 'NEC <= 3% branch drop OK' : (res.status === 'warn' ? '3% - 5% feeder range' : 'Excessive drop (> 5%)'));
+      out.innerHTML = '<div style="margin-top:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">' +
+          '<span class="status-pill ' + pillCls + '">' + I(res.status === 'good' ? 'check' : 'alert') + esc(pillTxt) + '</span>' +
+          '<span class="note">Recommended (&le;3%): <b>' + esc(res.recommended ? (res.recommended.awg + ' / ' + res.recommended.mm2 + ' mm2') : 'Parallel feeders') + '</b></span>' +
+        '</div>' +
+        '<div class="calc-grid">' +
+          '<div class="calc-kpi"><div class="k">Voltage Drop</div><div class="v">' + res.vDrop.toFixed(2) + ' V (' + res.pctDrop.toFixed(2) + '%)</div></div>' +
+          '<div class="calc-kpi"><div class="k">Voltage at Load</div><div class="v">' + res.vLoad.toFixed(1) + ' V</div></div>' +
+          '<div class="calc-kpi"><div class="k">Cable Heat Loss</div><div class="v">' + res.pLoss.toFixed(1) + ' W</div></div>' +
+          '<div class="calc-kpi"><div class="k">Max Ampacity</div><div class="v">' + res.ampLimit + ' A</div></div>' +
+        '</div>';
+    }
+    ['#wd-mat', '#wd-ph', '#wd-v', '#wd-i', '#wd-l', '#wd-awg'].forEach(function (s) {
+      var el = $(s, host); el.oninput = recalc; el.onchange = recalc;
+    });
+    recalc();
+  }
+
+  function mountLedTool(host) {
+    var l = toolState.led;
+    host.innerHTML = '<div class="card">' +
+      '<b>LED series resistor &amp; E12 wattage sizer</b>' +
+      '<div class="stat-strip" style="justify-content:flex-start;margin:8px 0">' +
+        '<button type="button" class="btn sm ghost" data-vf="2.0">Red / Amber 2.0V</button>' +
+        '<button type="button" class="btn sm ghost" data-vf="2.2">Green 2.2V</button>' +
+        '<button type="button" class="btn sm ghost" data-vf="3.2">Blue / White 3.2V</button>' +
+      '</div>' +
+      '<div class="two-col">' +
+        '<div class="field"><label>Supply Vs (V)</label><input type="number" step="any" id="ld-vs" value="' + esc(l.vs) + '"></div>' +
+        '<div class="field"><label>LED forward Vf (V)</label><input type="number" step="any" id="ld-vf" value="' + esc(l.vf) + '"></div>' +
+        '<div class="field"><label>LEDs in series</label><input type="number" min="1" max="20" step="1" id="ld-cnt" value="' + esc(l.count) + '"></div>' +
+        '<div class="field"><label>Target current (mA)</label><input type="number" step="any" id="ld-ma" value="' + esc(l.targetMa) + '"></div>' +
+      '</div>' +
+      '<div id="ld-out"></div></div>';
+
+    var out = $('#ld-out', host);
+    function recalc() {
+      toolState.led = {
+        vs: $('#ld-vs', host).value,
+        vf: $('#ld-vf', host).value,
+        count: $('#ld-cnt', host).value,
+        targetMa: $('#ld-ma', host).value
+      };
+      var res = Tools.solveLED(toolState.led);
+      if (!res.ok) {
+        out.innerHTML = '<div class="tip" style="margin-top:10px">' + esc(res.msg) + '</div>';
+        return;
+      }
+      out.innerHTML = '<div class="res-stage" style="margin-top:10px">' +
+          Tools.resistorSVG(res.bands, false) +
+          '<div class="res-big">Use ' + esc(Engine.formatSI(res.rStd, 'Ω')) + ' (E12 standard)</div>' +
+          '<div class="res-sub">Exact: ' + esc(Engine.formatSI(res.rExact, 'Ω')) + ' &middot; Recommended rating: ' + esc(res.pkg) + '</div>' +
+        '</div>' +
+        '<div class="calc-grid">' +
+          '<div class="calc-kpi"><div class="k">Actual LED Current</div><div class="v">' + res.actualMa.toFixed(1) + ' mA</div></div>' +
+          '<div class="calc-kpi"><div class="k">Resistor Heat</div><div class="v">' + (res.pResW * 1000).toFixed(0) + ' mW</div></div>' +
+          '<div class="calc-kpi"><div class="k">Package Rating</div><div class="v">' + esc(res.pkg) + '</div></div>' +
+        '</div>' +
+        '<button type="button" class="btn sm amber" style="margin-top:12px" id="ld-sim">' + I('led') + ' Simulate LED circuit in Sandbox</button>';
+      $('#ld-sim', out).onclick = function () {
+        var ckt = SANDBOX_PRESETS.led();
+        ckt.forEach(function (p) {
+          if (p.id === 'b') p.value = Math.min(24, Math.max(2, res.vs));
+          if (p.id === 'r') p.value = Math.min(10000, Math.max(1, Math.round(res.rStd)));
+        });
+        goSandboxPreset(null, ckt);
+      };
+    }
+    $all('[data-vf]', host).forEach(function (b) {
+      b.onclick = function () { $('#ld-vf', host).value = b.getAttribute('data-vf'); sfx('click'); recalc(); };
+    });
+    ['#ld-vs', '#ld-vf', '#ld-cnt', '#ld-ma'].forEach(function (s) { $(s, host).oninput = recalc; });
+    recalc();
+  }
+
+  function mountEnergyTool(host) {
+    var e = toolState.energy;
+    host.innerHTML = '<div class="card">' +
+      '<b>Appliance energy (kWh), bill &amp; battery backup</b>' +
+      '<div class="two-col" style="margin-top:8px">' +
+        '<div class="field"><label>Load power (Watts)</label><input type="number" step="any" id="en-w" value="' + esc(e.watts) + '"></div>' +
+        '<div class="field"><label>Usage (hours / day)</label><input type="number" step="any" id="en-h" value="' + esc(e.hoursPerDay) + '"></div>' +
+        '<div class="field"><label>Tariff ($ / kWh)</label><input type="number" step="0.01" id="en-r" value="' + esc(e.ratePerKwh) + '"></div>' +
+        '<div class="field"><label>Battery voltage (V)</label><input type="number" step="any" id="en-bv" value="' + esc(e.battV) + '"></div>' +
+        '<div class="field"><label>Battery capacity (Ah)</label><input type="number" step="any" id="en-bah" value="' + esc(e.battAh) + '"></div>' +
+      '</div>' +
+      '<div id="en-out"></div></div>';
+
+    var out = $('#en-out', host);
+    function recalc() {
+      toolState.energy = {
+        watts: $('#en-w', host).value,
+        hoursPerDay: $('#en-h', host).value,
+        ratePerKwh: $('#en-r', host).value,
+        battV: $('#en-bv', host).value,
+        battAh: $('#en-bah', host).value
+      };
+      var res = Tools.solveEnergy(toolState.energy);
+      out.innerHTML = '<div class="calc-grid">' +
+        '<div class="calc-kpi"><div class="k">Daily Energy</div><div class="v">' + res.dayKwh.toFixed(2) + ' kWh</div></div>' +
+        '<div class="calc-kpi"><div class="k">Monthly (30d)</div><div class="v">' + res.monKwh.toFixed(1) + ' kWh ($' + res.monCost.toFixed(2) + ')</div></div>' +
+        '<div class="calc-kpi"><div class="k">Yearly (365d)</div><div class="v">' + res.yrKwh.toFixed(0) + ' kWh ($' + res.yrCost.toFixed(2) + ')</div></div>' +
+        '<div class="calc-kpi"><div class="k">Battery Backup (85%)</div><div class="v">' + res.runtimeHrs.toFixed(1) + ' hrs (' + res.usableWh.toFixed(0) + ' Wh)</div></div>' +
+      '</div>';
+    }
+    ['#en-w', '#en-h', '#en-r', '#en-bv', '#en-bah'].forEach(function (s) { $(s, host).oninput = recalc; });
+    recalc();
+  }
+
+  /* ==================== FAULT-FINDING LAB SCREENS ======================= */
+  function renderLabs() {
+    var labs = (Tools && Tools.FAULT_LABS) || [];
+    h(topbar('Fault Lab', true) +
+      '<div class="screen-title">Fault-finding lab</div>' +
+      '<div class="screen-sub">Diagnose and repair 6 broken real-world circuits using live MNA telemetry, switches, sliders, wires, and multimeter probes.</div>' +
+      '<div class="progressbar" style="margin-bottom:12px"><i style="width:' + (labs.length ? (100 * solvedLabCount() / labs.length) : 0) + '%"></i></div>' +
+      '<div class="card-list">' + labs.map(function (lb) {
+        var solved = !!(S.labs && S.labs[lb.id]);
+        return '<div class="card lesson-row ' + (solved ? 'done' : '') + '" data-lab-id="' + esc(lb.id) + '">' +
+          '<div class="num">' + (solved ? I('check') : lb.n) + '</div>' +
+          '<div style="flex:1"><h4>' + esc(lb.title) + '</h4>' +
+          '<div class="lr-sub"><span class="tag">' + esc(lb.difficulty) + '</span><span class="tag">' + esc(lb.tag) + '</span>' +
+          (solved ? '<span class="tag" style="color:var(--good)">Repaired</span>' : '') + '</div></div>' +
+          I('chevR') + '</div>';
+      }).join('') + '</div>' +
+      navbar('tools'));
+    $all('[data-lab-id]', app).forEach(function (b) {
+      b.onclick = function () { go('lab', { id: b.getAttribute('data-lab-id') }); };
+    });
+  }
+
+  function renderLab(id) {
+    var labs = (Tools && Tools.FAULT_LABS) || [];
+    var lb = labs.find(function (x) { return x.id === id; }) || labs[0];
+    var lbIdx = labs.indexOf(lb);
+    var nextLb = labs[lbIdx + 1] || null;
+    var wasSolved = !!(S.labs && S.labs[lb.id]);
+
+    h(topbar('Fault ' + lb.n + ': ' + lb.title, true) +
+      '<div class="group-label" style="margin-top:6px">' + esc(lb.difficulty) + ' &middot; ' + esc(lb.tag) + '</div>' +
+      '<div class="card">' +
+        '<div style="font-weight:800;font-size:15.5px;margin-bottom:4px">Reported symptom</div>' +
+        '<p style="margin:0 0 8px" class="muted">' + esc(lb.symptom) + '</p>' +
+        '<div class="def" style="margin:0"><b>Repair objective:</b> ' + esc(lb.goal) + '</div>' +
+      '</div>' +
+      '<div id="lab-status"></div>' +
+      '<div id="lab-sim"></div>' +
+      '<div class="row-between" style="margin-top:10px">' +
+        '<button type="button" class="btn sm ghost" id="lab-hint-btn">' + I('bulb') + ' Show field hint</button>' +
+        '<button type="button" class="btn sm ghost" id="lab-reset-btn">' + I('refresh') + ' Reset fault</button>' +
+      '</div>' +
+      '<div id="lab-hint-box" style="display:none" class="tip"><b>Field technician hint:</b> ' + esc(lb.hint) + '</div>' +
+      '<div id="lab-ctl"></div><div id="lab-ro"></div>' +
+      '<div id="lab-next-wrap"></div>' +
+      navbar('tools'));
+
+    var labSim = null;
+    function syncLabControls(inst) {
+      var s = inst || labSim;
+      var ch = $('#lab-ctl', app); if (!ch || !s) return;
+      ch.innerHTML = '';
+      var ctl = s.controls(); if (ctl) ch.appendChild(ctl);
+    }
+    function checkDiagnostic(res, parts, inst) {
+      var s = inst || labSim;
+      if (!s) return;
+      var ro = $('#lab-ro', app); if (ro) ro.innerHTML = s.readouts();
+      var diag = lb.evaluate({
+        findPart: function (pid) { return parts.find(function (q) { return q.id === pid; }); },
+        powerOf: function (p) { return s.powerOf(p); },
+        currentOf: function (p) { return s.magCurrent(p); },
+        anyTripped: function () { return !!(res && res.tripped && Object.keys(res.tripped).length); },
+        powerFactor: function () { return s.powerFactor(); },
+        freq: function () { return s.getFreq(); }
+      });
+      var st = $('#lab-status', app);
+      if (st) {
+        st.innerHTML = '<div class="lab-banner' + (diag.pass ? ' ok' : '') + '">' +
+          I(diag.pass ? 'check' : 'wrench') + '<span>' + esc(diag.status) + '</span></div>';
+      }
+      if (diag.pass) {
+        if (!S.labs) S.labs = {};
+        if (!S.labs[lb.id]) {
+          S.labs[lb.id] = true;
+          kvSet('state', S);
+          if (!wasSolved) { wasSolved = true; sfx('win'); toast('Fault repaired!', 'medal'); }
+        }
+        var nw = $('#lab-next-wrap', app);
+        if (nw && !nw.innerHTML) {
+          nw.innerHTML = nextLb
+            ? ('<button type="button" class="btn big amber" id="lab-next-btn">' + I('arrowR') + ' Next fault: ' + esc(nextLb.title) + '</button>')
+            : ('<button type="button" class="btn big amber" id="lab-done-btn">' + I('medal') + ' All faults complete — back to Lab</button>');
+          var nb = $('#lab-next-btn', nw); if (nb) nb.onclick = function () { go('lab', { id: nextLb.id }); };
+          var db = $('#lab-done-btn', nw); if (db) db.onclick = function () { go('labs'); };
+        }
+      }
+    }
+
+    labSim = createSim(lb.parts(), {
+      editable: !!lb.editable,
+      initialFreq: lb.freq || 50,
+      modeIcon: 'wrench',
+      onSolve: checkDiagnostic,
+      onChange: function (parts, inst) { syncLabControls(inst); }
+    });
+    $('#lab-sim', app).appendChild(labSim.el);
+    syncLabControls(labSim);
+    checkDiagnostic(labSim.getResult(), labSim.getParts(), labSim);
+    currentSim = labSim;
+
+    $('#lab-hint-btn', app).onclick = function () {
+      var hb = $('#lab-hint-box', app);
+      hb.style.display = (hb.style.display === 'none') ? 'block' : 'none';
+    };
+    $('#lab-reset-btn', app).onclick = function () {
+      labSim.setParts(lb.parts());
+      labSim.setFreq(lb.freq || 50);
+      syncLabControls(labSim);
+      toast('Fault reset', 'refresh');
+    };
+  }
+
   /* ---- guide ---- */
   function renderGuide() {
     h(topbar('Reference guide', true) +
       '<div class="screen-title">Electricity reference</div><div class="screen-sub">A compact handbook from first principles to power systems.</div>' +
-      '<div class="card-list">' +
-        (GUIDE.chapters || []).map(function (c, i) {
-          return '<div class="card lesson-row" data-ch="' + i + '"><div class="num">' + (i + 1) + '</div>' +
-            '<div style="flex:1"><h4>' + esc(c.title) + '</h4><p class="muted" style="margin:2px 0 0">' + esc((c.body || []).length) + ' sections</p></div>' +
-            I('chevR') + '</div>';
-        }).join('') +
-      '</div>' + navbar('guide'));
-    $all('[data-ch]', app).forEach(function (b) { b.onclick = function () { go('guideChapter', { id: parseInt(b.getAttribute('data-ch'), 10) }); }; });
+      '<div class="search-row"><span class="s-ico">' + I('search') + '</span><input id="guide-search" placeholder="Search handbook chapters, formulas, safety..."></div>' +
+      '<div class="card-list" id="guide-list"></div>' +
+      '<div class="group-label">Real-world hardware catalog (tap to test live)</div>' +
+      hwCardsHTML() +
+      navbar('guide'));
+    var gList = $('#guide-list', app), gSearch = $('#guide-search', app);
+    function drawChapters() {
+      var q = (gSearch.value || '').trim().toLowerCase();
+      var chs = (GUIDE.chapters || []).map(function (c, i) { return { c: c, i: i }; }).filter(function (x) {
+        if (!q) return true;
+        var hay = (x.c.title + ' ' + JSON.stringify(x.c.body || [])).toLowerCase();
+        return hay.indexOf(q) >= 0;
+      });
+      gList.innerHTML = chs.length ? chs.map(function (x) {
+        return '<div class="card lesson-row" data-ch="' + x.i + '"><div class="num">' + (x.i + 1) + '</div>' +
+          '<div style="flex:1"><h4>' + esc(x.c.title) + '</h4><p class="muted" style="margin:2px 0 0">' + esc((x.c.body || []).length) + ' sections</p></div>' +
+          I('chevR') + '</div>';
+      }).join('') : '<div class="card center"><p class="muted" style="margin:0">No matching chapters.</p></div>';
+      $all('[data-ch]', gList).forEach(function (b) { b.onclick = function () { go('guideChapter', { id: parseInt(b.getAttribute('data-ch'), 10) }); }; });
+    }
+    if (gSearch) gSearch.oninput = drawChapters;
+    drawChapters();
+    bindHardwareCards();
   }
   function renderGuideChapter(i) {
     var c = GUIDE.chapters[i];
@@ -1162,7 +2410,7 @@
           if (b.hasAttribute('data-done')) return;
           $all('.opt', host).forEach(function (x) { x.setAttribute('data-done', '1'); });
           var i = parseInt(b.getAttribute('data-i'), 10);
-          if (i === q.answer) { b.classList.add('correct'); correct++; }
+          if (i === q.answer) { b.classList.add('correct'); correct++; sfx('click'); }
           else { b.classList.add('wrong'); $all('.opt', host)[q.answer].classList.add('correct'); }
           var fb = $('#efb', host); fb.className = 'quiz-feedback show ' + (i === q.answer ? 'ok' : 'no');
           fb.innerHTML = (i === q.answer ? I('check') + ' ' : I('x') + ' ') + inline(q.explain || '');
@@ -1176,7 +2424,7 @@
       var pass = pct >= 70;
       S.exam = { score: pct, correct: correct, total: qs.length, pass: pass, date: new Date().toISOString() };
       kvSet('state', S);
-      if (pass) go('certificate');
+      if (pass) { sfx('win'); go('certificate'); }
       else {
         h(topbar('Exam result', true) +
           '<div class="card center" style="margin-top:18px"><div style="font-size:46px;color:var(--bad)">' + I('refresh') + '</div>' +
@@ -1216,35 +2464,52 @@
   /* ---- profile / settings ---- */
   function renderProfile() {
     var examOk = S.exam && S.exam.pass;
+    var totalLabs = (Tools && Tools.FAULT_LABS) ? Tools.FAULT_LABS.length : 6;
     h(topbar('You', true) +
       '<div class="screen-title">Your progress</div>' +
       '<div class="card">' +
         '<div class="field"><label>Your name (for certificate)</label><input id="pname" value="' + esc(S.name) + '" placeholder="Your name" maxlength="40"></div>' +
         '<div class="row-between"><span class="count">Lessons completed</span><b>' + doneCount() + ' / ' + (COURSE ? COURSE.topics.length : 0) + '</b></div>' +
         '<div class="progressbar" style="margin:8px 0"><i style="width:' + (100 * doneCount() / (COURSE ? COURSE.topics.length : 1)) + '%"></i></div>' +
+        '<div class="row-between"><span class="count">Fault labs repaired</span><b>' + solvedLabCount() + ' / ' + totalLabs + '</b></div>' +
+        '<div class="row-between"><span class="count">Bookmarked lessons</span><b>' + starCount() + '</b></div>' +
+        '<div class="row-between"><span class="count">Saved circuits</span><b>' + ((S.savedCircuits || []).length) + '</b></div>' +
         '<div class="row-between"><span class="count">Day streak</span><b>' + I('flame') + ' ' + streak() + '</b></div>' +
         '<div class="row-between"><span class="count">Exam</span><b>' + (examOk ? (S.exam.score + '% ' + I('medal')) : 'Not taken') + '</b></div>' +
       '</div>' +
       (examOk ? '<button class="btn big amber" data-cert="1">' + I('certificate') + ' View certificate</button>'
               : '<button class="btn big" data-exam="1">' + I('target') + ' Take final exam</button>') +
-      '<button class="btn big ghost" data-set="1">' + I('settings') + ' Settings</button>' +
+      '<div class="two-col" style="margin-top:8px">' +
+        '<button class="btn ghost" style="width:100%" id="prof-share">' + I('share') + ' Share progress</button>' +
+        '<button class="btn ghost" style="width:100%" data-set="1">' + I('settings') + ' Settings</button>' +
+      '</div>' +
       navbar('profile'));
     var nm = $('#pname', app); if (nm) nm.oninput = function () { S.name = nm.value; kvSet('state', S); };
+    var ps = $('#prof-share', app);
+    if (ps) ps.onclick = function () {
+      var who = S.name || 'ElecSim Student';
+      shareText('ElecSim Progress', who + ' completed ' + doneCount() + '/' + (COURSE ? COURSE.topics.length : 34) +
+        ' lessons and repaired ' + solvedLabCount() + '/' + totalLabs + ' fault labs in ElecSim v' + APP_VERSION + '!');
+    };
     $all('[data-cert]', app).forEach(function (b) { b.onclick = function () { go('certificate'); }; });
     $all('[data-exam]', app).forEach(function (b) { b.onclick = function () { go('exam'); }; });
     $all('[data-set]', app).forEach(function (b) { b.onclick = function () { go('settings'); }; });
   }
   function renderSettings() {
+    var sndOn = S.sound !== false;
     h(topbar('Settings', true) +
       '<div class="screen-title">Settings</div>' +
       '<div class="card">' +
         '<div class="row-between"><span>Theme</span><button class="btn sm ghost" id="th">' + I(S.theme === 'day' ? 'moon' : 'sun') + ' ' + (S.theme === 'day' ? 'Night' : 'Day') + '</button></div>' +
         '<div class="divider"></div>' +
+        '<div class="row-between"><span>Tactile sound &amp; haptics</span><button class="btn sm ghost" id="set-snd">' + I(sndOn ? 'volume' : 'mute') + ' ' + (sndOn ? 'Enabled' : 'Muted') + '</button></div>' +
+        '<div class="divider"></div>' +
         '<div class="row-between"><span>Reset progress</span><button class="btn sm" style="border-color:var(--bad);color:var(--bad)" id="rst">' + I('trash') + ' Reset</button></div>' +
-        '<p class="note" style="margin-top:8px">Resets lesson completions, quiz scores and your saved sandbox. Cannot be undone.</p>' +
+        '<p class="note" style="margin-top:8px">Resets lesson completions, quiz scores, fault labs and saved circuits. Cannot be undone.</p>' +
       '</div>' +
       '<button class="btn big ghost" data-h="1">Back</button>' + navbar('profile'));
     $('#th', app).onclick = function () { toggleTheme(); };
+    $('#set-snd', app).onclick = function () { toggleSound(); };
     $('#rst', app).onclick = function () { S = defaultState(); S.theme = document.documentElement.dataset.theme; kvSet('state', S); toast('Progress reset', 'check'); goTab('home'); };
     $all('[data-h]', app).forEach(function (b) { b.onclick = function () { goTab('profile'); }; });
   }

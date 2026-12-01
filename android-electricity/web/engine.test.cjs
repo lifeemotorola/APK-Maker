@@ -183,5 +183,23 @@ function loop(items) {
   approx('DC capacitor blocks current (A)', E.solveDC(parts).currents['r'].re, 0, 1e-6);
 }
 
+// --- Test 8: MCB circuit breaker conducts below rating & trips on overload ---
+{
+  const makeHouse = (loadR) => [
+    { id: 'ac', type: 'acsrc', value: 120, ax: 1, ay: 0, bx: 0, by: 0 },
+    { id: 'mcb', type: 'breaker', value: 16, state: 'closed', ax: 1, ay: 0, bx: 2, by: 0 },
+    { id: 'sw', type: 'switch', state: 'closed', ax: 2, ay: 0, bx: 3, by: 0 },
+    { id: 'lamp', type: 'lamp', value: loadR, ax: 3, ay: 0, bx: 3, by: 1 },
+    { id: 'w1', type: 'wire', ax: 3, ay: 1, bx: 0, by: 1 },
+    { id: 'w2', type: 'wire', ax: 0, ay: 1, bx: 0, by: 0 },
+    { id: 'g', type: 'ground', ax: 0, ay: 0, bx: 0, by: 0 }
+  ];
+  const normal = E.solveAC(makeHouse(100), 60);
+  approx('MCB normal load current (A)', E.cAbs(normal.currents['lamp']), 1.2, 1e-3);
+  const overload = E.solveAC(makeHouse(5), 60); // 120V / 5 ohm = 24A > 16A -> trips!
+  approx('MCB tripped load current (A)', E.cAbs(overload.currents['lamp']), 0, 1e-5);
+  approx('MCB recorded prospective fault (A)', overload.tripped['mcb'] || 0, 24, 1e-2);
+}
+
 if (failures) { console.log('\n' + failures + ' FAILURES'); process.exit(1); }
 console.log('\nALL ENGINE TESTS PASSED');
