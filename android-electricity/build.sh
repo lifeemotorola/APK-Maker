@@ -46,13 +46,27 @@ if [ ! -f "$TOOLS/d8.jar" ] || [ ! -x "$TOOLS/aapt2" ]; then
     "$ROOT/android/fetch-tools.sh"
 fi
 
+# --- version: every commit gets a higher versionCode -----------------------
+# versionCode = minutes since 2023-11-14 of the source commit, so each change
+# merged to main is published with a larger code than any installed build and
+# the in-app updater (Updater.java) offers it automatically.
+VERSION_NAME="${ELECSIM_VERSION_NAME:-2.5}"
+BUILD_COMMIT="${GITHUB_SHA:-$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)}"
+COMMIT_TIME="$(git -C "$ROOT" log -1 --format=%ct 2>/dev/null || date +%s)"
+VERSION_CODE="${ELECSIM_VERSION_CODE:-$(( (COMMIT_TIME - 1700000000) / 60 ))}"
+echo "Version: $VERSION_NAME (code $VERSION_CODE, commit $BUILD_COMMIT)"
+
 echo "==> [1/6] Testing MNA engine, generating + validating course, staging assets"
 node "$WEB/engine.test.cjs"
+node "$WEB/workshop.test.cjs"
+node "$WEB/appliances.test.cjs"
 
 rm -rf "$WWW"
 mkdir -p "$WWW/data"
-cp "$WEB/index.html" "$WEB/styles.css" "$WEB/icons.js" "$WEB/engine.js" "$WEB/tools.js" "$WEB/app.js" "$WEB/favicon.svg" "$WWW/"
+cp "$WEB/index.html" "$WEB/styles.css" "$WEB/icons.js" "$WEB/engine.js" "$WEB/appliances.js" "$WEB/tools.js" "$WEB/workshop.js" "$WEB/practice.js" "$WEB/wclass.js" "$WEB/app.js" "$WEB/favicon.svg" "$WWW/"
 cp -R "$WEB/img" "$WWW/img"
+printf '{"code":%s,"name":"%s","commit":"%s","time":"%s"}\n' "$VERSION_CODE" "$VERSION_NAME" "$BUILD_COMMIT" \
+    "$(date -u -d "@$COMMIT_TIME" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u +%Y-%m-%dT%H:%M:%SZ)" > "$WWW/build.json"
 
 node "$WEB/gen_course.js" "$WWW/data"
 node "$WEB/test_course.js" "$WWW/data"
@@ -90,7 +104,7 @@ rm -f "$BUILD/res.zip" "$BUILD/unsigned.apk" "$BUILD/aligned.apk" "$BUILD"/ElecS
     -I "$TOOLS/android.jar" \
     --manifest "$APP/src/main/AndroidManifest.xml" \
     --min-sdk-version 23 --target-sdk-version 34 \
-    --version-code 2 --version-name 2.0 \
+    --version-code "$VERSION_CODE" --version-name "$VERSION_NAME" \
     "$BUILD/res.zip" \
     -A "$APP/src/main/assets"
 

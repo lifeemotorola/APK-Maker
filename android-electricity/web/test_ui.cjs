@@ -353,10 +353,23 @@ async function runSuite() {
     copyText() { bridgeCalls.copies++; },
     shareText() { bridgeCalls.shares++; }
   };
+  const updCalls = [];
+  let updAuto = true;
+  ctx.ElecUpdater = {
+    info() { return JSON.stringify({ bridge: true, code: 1600000, name: '2.5', commit: 'abcdef1234567', auto: updAuto, lastCheck: 0, canInstall: true }); },
+    check(force) { updCalls.push('check:' + force); },
+    download() { updCalls.push('download'); },
+    install() { updCalls.push('install'); },
+    setAuto(on) { updAuto = on; updCalls.push('auto:' + on); }
+  };
 
   vm.runInContext(fs.readFileSync(path.join(WEB, 'icons.js'), 'utf8'), ctx, { filename: 'icons.js' });
   vm.runInContext(fs.readFileSync(path.join(WEB, 'engine.js'), 'utf8'), ctx, { filename: 'engine.js' });
+  vm.runInContext(fs.readFileSync(path.join(WEB, 'appliances.js'), 'utf8'), ctx, { filename: 'appliances.js' });
   vm.runInContext(fs.readFileSync(path.join(WEB, 'tools.js'), 'utf8'), ctx, { filename: 'tools.js' });
+  vm.runInContext(fs.readFileSync(path.join(WEB, 'workshop.js'), 'utf8'), ctx, { filename: 'workshop.js' });
+  vm.runInContext(fs.readFileSync(path.join(WEB, 'practice.js'), 'utf8'), ctx, { filename: 'practice.js' });
+  vm.runInContext(fs.readFileSync(path.join(WEB, 'wclass.js'), 'utf8'), ctx, { filename: 'wclass.js' });
   vm.runInContext(fs.readFileSync(path.join(WEB, 'app.js'), 'utf8'), ctx, { filename: 'app.js' });
 
   // Flush boot promises
@@ -559,6 +572,382 @@ async function runSuite() {
   assert.ok(app.querySelector('.lab-banner.ok'), 'Fault 6 (AC RLC resonance) solved at 335 Hz');
   assert.ok(bridgeCalls.haptics >= 1, 'Android haptic vibration bridge invoked during interactions');
 
+  // Hands-on Wiring Workshop: wire Job 1 screw by screw, power it, flip the switch, inspect.
+  app.querySelector('.navbar [data-go="workshop"]').click();
+  const WSAPI = ctx.ElecWorkshop;
+  assert.strictEqual(app.querySelectorAll('[data-wjob]').length, WSAPI.MISSIONS.length, 'All wiring jobs listed');
+  assert.ok(app.querySelectorAll('.ws-mat img').length >= 6, 'Materials shelf shows real hardware photos');
+  app.querySelector('[data-wjob="w1"]').click();
+  assert.strictEqual(app.querySelector('.ws-board'), null, 'Switch job locked until lamp job or its lesson is done');
+
+  // ---- Wiring Class: guided step-by-step lessons
+  const WC = ctx.ElecWiringClass;
+  app.querySelector('#ws-open-class').click();
+  assert.strictEqual(app.querySelectorAll('[data-wlesson]').length, WC.LESSONS.length, 'All wiring class lessons listed');
+  function answerQuiz(lesson) {
+    const q0 = lesson.quiz[0];
+    app.querySelector(`.wl-opt[data-wq="0"][data-wo="${(q0.a + 1) % q0.o.length}"]`).click();
+    assert.ok(app.querySelector('#wl-quiz .wl-why.bad'), lesson.id + ' wrong answer explained');
+    lesson.quiz.forEach((q, qi) => app.querySelector(`.wl-opt[data-wq="${qi}"][data-wo="${q.a}"]`).click());
+  }
+  function guidedWire(lessonId) {
+    const L = WC.lessonById(lessonId), m = WSAPI_.missionById(L.mission);
+    assert.ok(app.querySelector('#wl-board .ws-board'), lessonId + ' guided board mounted');
+    assert.ok(app.querySelector('#ws-status').textContent.includes('Step 1 of ' + m.solution.length), lessonId + ' step 1 shown');
+    assert.ok(app.querySelector('#ws-status .ws-why'), lessonId + ' step explains why');
+    app.querySelector('[data-term="panel.gb4"]').click();
+    assert.strictEqual(app.querySelectorAll('#wl-board [data-wire]').length, 0, lessonId + ' wrong terminal refused');
+    app.querySelector('#ws-main').click();
+    assert.ok(!app.querySelector('#wl-board .ws-stage.live'), lessonId + ' power blocked until every step is done');
+    for (const [a, b] of m.solution) {
+      app.querySelector(`#wl-board [data-term="${a}"]`).click();
+      app.querySelector(`#wl-board [data-term="${b}"]`).click();
+    }
+    assert.strictEqual(app.querySelectorAll('#wl-board [data-wire]').length, m.solution.length, lessonId + ' all guided conductors run');
+    app.querySelector('#ws-main').click();
+    assert.ok(app.querySelector('#wl-board #ws-report.pass'), lessonId + ' guided build passes live test');
+  }
+  const WSAPI_ = ctx.ElecWorkshop;
+  app.querySelector('[data-wlesson="c1"]').click();
+  assert.ok(app.querySelectorAll('.wl-part').length >= 5, 'Safety lesson shows tools + colour anatomy');
+  answerQuiz(WC.lessonById('c1'));
+  assert.ok(app.querySelector('#wl-finish .wl-done'), 'Safety lesson completes after quiz');
+  app.querySelector('#wl-next').click();
+  guidedWire('c2');
+  answerQuiz(WC.lessonById('c2'));
+  assert.ok(app.querySelector('#wl-practice'), 'Lamp lesson offers solo practice');
+
+  // 2-gang switch lesson: each gang controls its own lamp
+  app.querySelector('.navbar [data-go="workshop"]').click();
+  app.querySelector('#ws-open-class').click();
+  app.querySelector('[data-wlesson="c6"]').click();
+  guidedWire('c6');
+  const lit = id => parseFloat(app.querySelector(`#wl-board .ws-lit[data-ws-lit="${id}"]`).getAttribute('opacity'));
+  assert.ok(lit('lamp1') === 1 && lit('lamp2') === 1, '2-gang: both lamps lit');
+  app.querySelector('#wl-board [data-ws-sw="sw1:b"]').click();
+  assert.ok(lit('lamp1') === 1 && lit('lamp2') === 0, '2-gang: gang 2 OFF darkens only lamp 2');
+  app.querySelector('#wl-board [data-ws-sw="sw1"]').click();
+  assert.ok(lit('lamp1') === 0 && lit('lamp2') === 0, '2-gang: both gangs OFF');
+  answerQuiz(WC.lessonById('c6'));
+  assert.ok(app.querySelector('#wl-finish .wl-done'), '2-gang lesson complete');
+
+  // Receptacle + switch lessons, then practise the switch job solo
+  for (const id of ['c4', 'c3']) {
+    app.querySelector('.navbar [data-go="workshop"]').click();
+    app.querySelector('#ws-open-class').click();
+    app.querySelector(`[data-wlesson="${id}"]`).click();
+    guidedWire(id);
+    answerQuiz(WC.lessonById(id));
+    assert.ok(app.querySelector('#wl-finish .wl-done'), id + ' lesson complete');
+  }
+  for (let i = 0; i < 8; i++) await Promise.resolve();
+  const wc = JSON.parse(localStorage.getItem('es_state')).wclass;
+  assert.ok(wc.c1 && wc.c2 && wc.c3 && wc.c4 && wc.c6, 'Lesson progress saved');
+  app.querySelector('.navbar [data-go="workshop"]').click();
+  app.querySelector('[data-wjob="w7"]').click();
+  assert.strictEqual(app.querySelector('.ws-board'), null, 'Pigtail job still locked (lesson not done)');
+  app.querySelector('.navbar [data-go="workshop"]').click();
+
+  // ---- Practice lab: 100+ jobs, filters, build + troubleshoot + GFCI
+  const PRL = ctx.ElecPractice;
+  app.querySelector('#ws-open-practice').click();
+  assert.ok(PRL.PRACTICES.length >= 100, 'At least 100 practices');
+  assert.ok(app.querySelector('.screen-title').textContent.includes('Practice lab'), 'Practice lab opens');
+  assert.strictEqual(app.querySelectorAll('[data-pjob]').length, 30, 'First page shows 30 jobs');
+  app.querySelector('#pl-more').click();
+  assert.strictEqual(app.querySelectorAll('[data-pjob]').length, 60, 'Show more pages in 30 more');
+  app.querySelector('[data-pf="cat:fix"]').click();
+  assert.ok([...app.querySelectorAll('[data-pjob]')].every(el => el.getAttribute('data-pjob').startsWith('f-')), 'Troubleshoot filter shows service calls only');
+  app.querySelector('[data-pf="cat:build"]').click();
+  app.querySelector('[data-pf="lay:D"]').click();
+  assert.ok([...app.querySelectorAll('[data-pjob]')].every(el => PRL.byId(el.getAttribute('data-pjob')).layout === 'D'), 'Enclosure filter: surface conduit only');
+  app.querySelector('[data-pf="dev:gfci"]').click();
+  const gfRows = [...app.querySelectorAll('[data-pjob]')].map(el => el.getAttribute('data-pjob'));
+  assert.ok(gfRows.length >= 3 && gfRows.every(id => PRL.byId(id).devices.some(d => d.type === 'gfci')), 'Device filter: GFCI jobs');
+
+  // Build a GFCI + downstream outlet on surface conduit (no junction box: device to device)
+  app.querySelector('[data-pjob="p-gfci1-D"]').click();
+  assert.ok(app.querySelector('.ws-board'), 'Practice board mounted');
+  assert.ok(!app.querySelector('.ws-board').innerHTML.includes('JUNCTION BOX'), 'Surface conduit board has no junction box');
+  const pg = PRL.byId('p-gfci1-D');
+  for (const [a, b, c] of pg.solution) {
+    app.querySelector(`[data-ws-color="${c}"]`).click();
+    app.querySelector(`[data-term="${a}"]`).click();
+    app.querySelector(`[data-term="${b}"]`).click();
+  }
+  assert.strictEqual(app.querySelectorAll('[data-wire]').length, pg.solution.length, 'Device-to-device conductors accepted without a box');
+  app.querySelector('#ws-main').click();
+  app.querySelector('[data-ws-tester="out1"]').click();
+  assert.ok(app.querySelector('.ws-ros').textContent.includes('Correct wiring'), 'Downstream outlet tests CORRECT');
+  app.querySelector('.ws-ros [data-ws-gfci="gf1:test"]').click();
+  assert.ok(app.querySelector('.ws-ros').textContent.includes('TRIPPED'), 'GFCI TEST trips it');
+  assert.ok(!app.querySelector('.ws-ros').textContent.includes('Correct wiring'), 'Downstream outlet dead after TEST');
+  app.querySelector('.ws-ros [data-ws-gfci="gf1:reset"]').click();
+  assert.ok(app.querySelector('.ws-ros').textContent.includes('Correct wiring'), 'RESET restores protected outlet');
+  app.querySelector('#ws-inspect').click();
+  assert.ok(app.querySelector('#ws-report.pass'), 'GFCI surface-conduit build passes');
+  for (let i = 0; i < 8; i++) await Promise.resolve();
+  assert.strictEqual(JSON.parse(localStorage.getItem('es_state')).pstars['p-gfci1-D'], 3, 'Practice stars saved');
+  assert.ok(app.querySelector('#ws-next-btn'), 'Next practice offered');
+
+  // Troubleshoot: reversed polarity service call
+  app.querySelector('.navbar [data-go="workshop"]').click();
+  app.querySelector('#ws-open-practice').click();
+  app.querySelector('[data-pf="cat:fix"]').click();
+  app.querySelector('[data-pf="lay:all"]').click();
+  app.querySelector('[data-pf="dev:all"]').click();
+  const fx = PRL.byId('f-outlet-rev');
+  while (!app.querySelector('[data-pjob="f-outlet-rev"]') && app.querySelector('#pl-more')) app.querySelector('#pl-more').click();
+  app.querySelector('[data-pjob="f-outlet-rev"]').click();
+  assert.ok(app.querySelector('.pl-symptom').textContent.includes('REVERSED'), 'Service call shows the customer complaint');
+  assert.strictEqual(app.querySelectorAll('[data-wire]').length, fx.start.length, 'Service call starts pre-wired');
+  app.querySelector('#ws-main').click();
+  app.querySelector('[data-ws-tester="out1"]').click();
+  assert.ok(app.querySelector('.ws-ros').textContent.includes('reversed'), 'Tester shows reversed polarity');
+  app.querySelector('#ws-main').click();
+  app.querySelector('#ws-restart').click();
+  assert.strictEqual(app.querySelectorAll('[data-wire]').length, fx.start.length, 'Reset service call restores the faulty board');
+  // Fix it: "Next wire" points at each suspect conductor; remove it, then run the missing ones
+  let removed = 0;
+  for (let pass = 0; pass < 8; pass++) {
+    app.querySelector('#ws-hint').click();
+    const rm = app.querySelector('#ws-status [data-ws-act="remove"]');
+    if (!rm) break;
+    rm.click(); removed++;
+  }
+  assert.ok(removed >= 1, 'Hint located the faulty conductor(s): ' + removed);
+  const key = (x, y, c) => [x, y].sort().join('|') + '|' + c;
+  const kept = new Set(fx.start.map(w => key(w[0], w[1], w[2])).filter(k => fx.solution.some(w => key(w[0], w[1], w[2]) === k)));
+  for (const [a, b, c] of fx.solution) {
+    if (kept.has(key(a, b, c))) continue;
+    app.querySelector(`[data-ws-color="${c}"]`).click();
+    app.querySelector(`[data-term="${a}"]`).click();
+    app.querySelector(`[data-term="${b}"]`).click();
+  }
+  app.querySelector('#ws-inspect').click();
+  assert.ok(app.querySelector('#ws-report.pass'), 'Reversed-polarity service call fixed and signed off');
+
+  // ---- Appliances: guide + quiz, load bench, practice, workshop outlet plugs
+  const AP = ctx.ElecAppliances;
+  assert.ok(AP.LIST.length >= 100, '100+ appliances');
+  app.querySelector('.navbar [data-go="workshop"]').click();
+  assert.ok(app.querySelector('#ws-open-appl'), 'Workshop offers appliance practice');
+  app.querySelector('.navbar [data-go="levels"]').click();
+  app.querySelector('#learn-open-appl').click();
+  assert.ok(app.querySelector('.screen-title').textContent.includes('Appliance guide'), 'Appliance guide opens from Learn');
+  assert.strictEqual(app.querySelectorAll('[data-appl]').length, 40, 'Guide pages 40 appliances');
+  app.querySelector('#ap-more').click();
+  assert.strictEqual(app.querySelectorAll('[data-appl]').length, 80, 'Show more pages in 40 more');
+  app.querySelector('[data-acat="laundry"]').click();
+  assert.ok([...app.querySelectorAll('[data-appl]')].every(el => AP.byId(el.getAttribute('data-appl')).cat === 'laundry'), 'Category filter');
+  const si = app.querySelector('#ap-search'); si.value = 'kettle'; si.dispatchEvent({ type: 'input' });
+  app.querySelector('[data-acat="all"]').click();
+  assert.ok(app.querySelector('[data-appl="kettle"]'), 'Search finds the kettle');
+  app.querySelector('[data-appl="kettle"]').click();
+  assert.ok(app.querySelector('.ap-specs').textContent.includes('12.5 A'), 'Kettle detail shows 12.5 A');
+  assert.ok(app.querySelector('#ap-energy').textContent.includes('kWh'), 'Energy and cost shown');
+  const kq = AP.quizFor(AP.byId('kettle'));
+  kq.forEach((q, i) => app.querySelector(`[data-aq="${i}"][data-ao="${q.a}"]`).click());
+  assert.ok(app.querySelector('#ap-fin .wl-done'), 'Kettle quiz complete');
+  for (let i = 0; i < 8; i++) await Promise.resolve();
+  assert.ok(JSON.parse(localStorage.getItem('es_state')).astudied.kettle, 'Studied appliance saved');
+  // Bench: kettle preset, add a toaster, both on -> 20 A breaker trips
+  app.querySelector('#ap-try').click();
+  assert.ok(app.querySelector('.screen-title').textContent.includes('Load bench'), 'Load bench opens');
+  app.querySelector('[data-bl="0:0:t"]').click();
+  assert.ok(app.querySelector('.bn-meter').textContent.includes('12.'), 'Kettle runs on the bench');
+  assert.ok(app.querySelector('.bn-load.on'), 'Running appliance highlighted');
+  app.querySelector('[data-bn-add="0"]').click();
+  app.querySelector('[data-bp="0:toaster"]').click();
+  app.querySelector('[data-bl="0:1:t"]').click();
+  assert.ok(app.querySelector('.bn-circ.tripped'), 'Kettle + toaster trip the 20 A breaker');
+  app.querySelector('[data-bl="0:1:t"]').click();
+  app.querySelector('button[data-bn-reset="0"]').click();
+  assert.ok(!app.querySelector('.bn-circ.tripped') && app.querySelector('.bn-load.on'), 'Reset with one load off restores power');
+  const len = app.querySelector('[data-bn="0:Run"]'); len.value = '150'; len.dispatchEvent({ type: 'change' });
+  const awg = app.querySelector('[data-bn="0:Wire"]'); awg.value = '14'; awg.dispatchEvent({ type: 'change' });
+  assert.ok(app.querySelector('.bn-warn'), 'Undersized wire / long run warning');
+  // Practice: size, trip, split
+  app.querySelector('.navbar [data-go="workshop"]').click();
+  app.querySelector('#ws-open-appl').click();
+  assert.ok(AP.PRACTICE.length >= 100 && app.querySelectorAll('[data-apj]').length === 30, 'Appliance practice lists 30 of 100+');
+  app.querySelector('[data-apj="size-kettle"]').click();
+  const sp = AP.practiceById('size-kettle');
+  let sel = app.querySelector('[data-bn="0:Breaker"]'); sel.value = '15'; sel.dispatchEvent({ type: 'change' });
+  app.querySelector('#aj-test').click();
+  assert.ok(app.querySelector('.ws-report.fail'), '15 A kitchen circuit fails');
+  sel = app.querySelector('[data-bn="0:Breaker"]'); sel.value = String(sp.answer.breaker); sel.dispatchEvent({ type: 'change' });
+  sel = app.querySelector('[data-bn="0:Wire"]'); sel.value = sp.answer.awg; sel.dispatchEvent({ type: 'change' });
+  app.querySelector('#aj-test').click();
+  assert.ok(app.querySelector('.ws-report.pass'), 'Correct kettle circuit passes');
+  assert.ok(app.querySelector('.bn-load.on'), 'Kettle energised on pass');
+  for (let i = 0; i < 8; i++) await Promise.resolve();
+  assert.strictEqual(JSON.parse(localStorage.getItem('es_state')).astars['size-kettle'], 3, 'Size stars saved');
+  const tp = AP.PRACTICE.find(p => p.type === 'trip' && p.answer.trips);
+  app.querySelector('.navbar [data-go="workshop"]').click();
+  app.querySelector('#ws-open-appl').click();
+  app.querySelector('[data-apt="trip"]').click();
+  app.querySelector(`[data-apj="${tp.id}"]`).click();
+  app.querySelector('#aj-trip').click();
+  app.querySelector('#aj-allon').click();
+  assert.ok(app.querySelector('.bn-circ.tripped') && app.querySelector('.ws-report.pass'), 'Trip prediction confirmed live');
+  const spl = AP.PRACTICE.find(p => p.type === 'split');
+  app.querySelector('.navbar [data-go="workshop"]').click();
+  app.querySelector('#ws-open-appl').click();
+  app.querySelector('[data-apt="split"]').click();
+  app.querySelector(`[data-apj="${spl.id}"]`).click();
+  const bs = AP.bestSplit(spl.appl.map(AP.byId), 20);
+  spl.appl.forEach((id, i) => app.querySelector(`[data-as="${i}:${(bs.mask & (1 << i)) ? 0 : 1}"]`).click());
+  app.querySelector('#aj-run').click();
+  assert.ok(app.querySelector('#aj-res .ws-report.pass'), 'Best split holds on both circuits');
+  // Workshop outlet accepts a real appliance
+  app.querySelector('.navbar [data-go="workshop"]').click();
+  app.querySelector('[data-wjob="w2"]').click();
+  for (const [a, b, c] of WSAPI.missionById('w2').solution) {
+    app.querySelector(`[data-ws-color="${c}"]`).click();
+    app.querySelector(`[data-term="${a}"]`).click();
+    app.querySelector(`[data-term="${b}"]`).click();
+  }
+  app.querySelector('#ws-main').click();
+  const pl = app.querySelector('[data-ws-plug="out1"]');
+  assert.ok(pl, 'Outlet offers appliance plug-in');
+  pl.value = 'kettle'; pl.dispatchEvent({ type: 'change' });
+  assert.ok(app.querySelector('.ws-plug-st.on') && app.querySelector('.ws-plug-st.on').textContent.includes('A'), 'Kettle runs from the wired outlet');
+  const pl2 = app.querySelector('[data-ws-plug="out1"]'); pl2.value = ''; pl2.dispatchEvent({ type: 'change' });
+  app.querySelector('#ws-main').click();
+  app.querySelector('#ws-restart').click();
+  assert.strictEqual(app.querySelectorAll('[data-wire]').length, 0, 'Outlet job reset for the later workshop suite');
+  app.querySelector('.navbar [data-go="profile"]').click();
+  assert.ok(app.textContent.includes('Appliances studied'), 'Profile shows appliance progress');
+
+  // ---- In-app updates: native bridge check, banner, sheet, download, install
+  const U = ctx.ElecUpdate;
+  assert.ok(updCalls.includes('check:false'), 'Automatic update check on launch');
+  const card = app.querySelector('#upd-card');
+  assert.ok(card && card.textContent.includes('App updates') && card.textContent.includes('build 1600000'), 'Profile shows installed version + build');
+  card.querySelector('#upd-check').click();
+  assert.ok(updCalls.includes('check:true'), 'Check now forces a check');
+  assert.ok(app.querySelector('#upd-card').textContent.includes('Checking'), 'Card shows checking state');
+  U.onEvent('result', JSON.stringify({ ok: true, available: false, currentCode: 1600000, checkedAt: Date.now() }));
+  assert.ok(app.querySelector('#upd-card').textContent.includes('Up to date'), 'Up to date state');
+  assert.strictEqual(doc.getElementById('upd-banner'), null, 'No banner when current');
+  U.onEvent('result', JSON.stringify({ ok: true, available: true, currentCode: 1600000, checkedAt: Date.now(),
+    latest: { code: 1600900, version: '2.6', commit: 'f'.repeat(40), size: 600000, url: 'https://github.com/x/ElecSim.apk', notes: ['Add 40 new appliances', 'Fix bench trip toast'] } }));
+  const banner = doc.getElementById('upd-banner');
+  assert.ok(banner && banner.textContent.includes('Update available') && banner.textContent.includes('1600900'), 'Real-time update banner appears');
+  assert.ok(app.querySelector('#upd-card').textContent.includes('Update available'), 'Profile card shows the new build');
+  doc.getElementById('upd-open').click();
+  const sheet = doc.getElementById('upd-root');
+  assert.ok(sheet.textContent.includes('What is new') && sheet.textContent.includes('Add 40 new appliances'), 'Update sheet lists changes');
+  assert.ok(sheet.textContent.includes('Download and install'), 'Download and install offered');
+  doc.getElementById('upd-go').click();
+  assert.ok(updCalls.includes('download'), 'Download requested from native updater');
+  U.onEvent('progress', JSON.stringify({ done: 300000, total: 600000 }));
+  assert.ok(doc.getElementById('upd-root').querySelector('.upd-prog'), 'Download progress bar shown');
+  assert.ok(doc.getElementById('upd-go').disabled, 'Button disabled while downloading');
+  U.onEvent('ready', '{}');
+  assert.ok(doc.getElementById('upd-root').textContent.includes('Install now'), 'Install now after verified download');
+  doc.getElementById('upd-go').click();
+  assert.ok(updCalls.includes('install'), 'Install handed to the system installer');
+  U.onEvent('error', JSON.stringify({ message: 'Installation cancelled. Tap Install to try again.' }));
+  assert.ok(doc.getElementById('upd-root').querySelector('.upd-msg.bad'), 'Installer errors shown');
+  doc.getElementById('upd-close').click();
+  assert.strictEqual(doc.getElementById('upd-root').querySelector('.upd-sheet'), null, 'Sheet closes');
+  U.onEvent('ready', '{}');
+  U.onEvent('result', JSON.stringify({ ok: true, available: true, latest: { code: 1600900, version: '2.6' } }));
+  doc.getElementById('upd-later').click();
+  assert.strictEqual(doc.getElementById('upd-banner'), null, 'Later snoozes the banner');
+  app.querySelector('#upd-auto').click();
+  assert.ok(updCalls.includes('auto:false'), 'Automatic checks can be turned off');
+  app.querySelector('#upd-auto').click();
+
+  // Wiring class: new GFCI lesson uses generated step explanations
+  app.querySelector('.navbar [data-go="workshop"]').click();
+  app.querySelector('#ws-open-class').click();
+  assert.strictEqual(app.querySelectorAll('[data-wlesson]').length, 15, '15 wiring class lessons');
+  app.querySelector('[data-wlesson="c10"]').click();
+  assert.ok(app.querySelector('#ws-status .ws-why'), 'GFCI lesson explains each step');
+  app.querySelector('.navbar [data-go="workshop"]').click();
+  app.querySelector('[data-wjob="w1"]').click();
+  assert.ok(app.querySelector('#ws-host .ws-board'), 'Workshop wiring board rendered');
+  assert.ok(app.querySelector('[data-term="panel.load"]') && app.querySelector('[data-term="jb.A"]') && app.querySelector('[data-term="sw1.s1"]') && app.querySelector('[data-term="lamp1.L"]'), 'Panel, junction box, switch and lamp terminals present');
+
+  // Route rule: device-to-panel direct runs are refused; screw capacity enforced
+  app.querySelector('[data-term="panel.load"]').click();
+  app.querySelector('[data-term="sw1.s1"]').click();
+  assert.strictEqual(app.querySelectorAll('[data-wire]').length, 0, 'Panel-to-device direct run refused (must land in junction box)');
+
+  const job1 = WSAPI.missionById('w1').solution;
+  for (const [a, b, color] of job1) {
+    app.querySelector(`[data-ws-color="${color}"]`).click();
+    app.querySelector(`[data-term="${a}"]`).click();
+    app.querySelector(`[data-term="${b}"]`).click();
+  }
+  assert.strictEqual(app.querySelectorAll('[data-wire]').length, job1.length, 'All Job 1 conductors connected by tapping terminals');
+  app.querySelector('[data-term="panel.load"]').click();
+  app.querySelector('[data-term="jb.D"]').click();
+  assert.strictEqual(app.querySelectorAll('[data-wire]').length, job1.length, 'Single-conductor screw refuses a second wire');
+
+  // Select + remove + undo a wire
+  app.querySelector('[data-wire="0"]').click();
+  app.querySelector('#ws-status [data-ws-act="remove"]').click();
+  assert.strictEqual(app.querySelectorAll('[data-wire]').length, job1.length - 1, 'Selected wire removed');
+  app.querySelector('#ws-undo').click();
+  assert.strictEqual(app.querySelectorAll('[data-wire]').length, job1.length, 'Undo restores wire');
+
+  // Restore power: lamp lights in real time, switch controls it, current flows
+  app.querySelector('#ws-main').click();
+  assert.ok(app.querySelector('.ws-stage.live'), 'Board energised after MAIN ON');
+  assert.strictEqual(parseFloat(app.querySelector('.ws-lit[data-ws-lit="lamp1"]').getAttribute('opacity')), 1, 'Ceiling lamp lights at full 100 W');
+  assert.ok(app.querySelectorAll('.ws-flow').length >= 4, 'Live current-flow animation on energised conductors');
+  app.querySelector('[data-ws-sw="sw1"]').click();
+  assert.strictEqual(parseFloat(app.querySelector('.ws-lit[data-ws-lit="lamp1"]').getAttribute('opacity')), 0, 'Switch OFF darkens lamp in real time');
+  app.querySelector('[data-ws-sw="sw1"]').click();
+  // Voltage tester reads 120 V on the switch line screw
+  app.querySelector('#ws-meter').click();
+  app.querySelector('[data-term="sw1.s1"]').click();
+  assert.ok(/(119\.\d|120\.\d) V AC/.test(app.querySelector('#ws-status').textContent), 'Voltage tester reads ~120 V on the line screw: ' + app.querySelector('#ws-status').textContent);
+  app.querySelector('#ws-meter').click();
+  app.querySelector('#ws-inspect').click();
+  assert.ok(app.querySelector('#ws-report').classList.contains('pass'), 'Job 1 inspection PASSED');
+  assert.strictEqual(app.querySelectorAll('#ws-report .ws-star.on').length, 3, 'Clean job earns 3 stars');
+  assert.ok(app.querySelector('#ws-next-btn'), 'Next job unlocked');
+  app.querySelector('#ws-next-btn').click();
+
+  // Job 2: working live is a shock + lost star; outlet tester; dead short trips breaker
+  assert.ok(app.querySelector('[data-term="out1.h1"]'), 'Job 2 outlet terminals present');
+  app.querySelector('#ws-main').click();
+  app.querySelector('[data-term="panel.load"]').click();
+  app.querySelector('[data-term="jb.A"]').click();
+  assert.strictEqual(app.querySelectorAll('[data-wire]').length, 0, 'Wiring blocked while circuit is live');
+  for (let i = 0; i < 8; i++) await Promise.resolve();
+  assert.strictEqual(JSON.parse(localStorage.getItem('es_state')).workshop.w2.strikes, 1, 'Working live recorded as a safety strike');
+  app.querySelector('#ws-main').click();
+  app.querySelector('#ws-hint').click();
+  assert.ok(app.querySelector('.ws-ghost'), 'Next-wire hint shows a ghost conductor');
+  // Dead short: load -> nut A -> neutral bar
+  app.querySelector('[data-ws-color="black"]').click();
+  app.querySelector('[data-term="panel.load"]').click();
+  app.querySelector('[data-term="jb.A"]').click();
+  app.querySelector('[data-term="jb.A"]').click();
+  app.querySelector('[data-term="panel.nb2"]').click();
+  app.querySelector('#ws-main').click();
+  assert.ok(app.querySelector('#ws-host').innerHTML.includes('TRIPPED'), 'Dead short trips the 20 A branch breaker');
+  app.querySelector('#ws-main').click();
+  app.querySelector('#ws-clear').click();
+  assert.strictEqual(app.querySelectorAll('[data-wire]').length, 0, 'Strip all clears the board');
+  app.querySelector('#ws-demo').click();
+  app.querySelector('[data-ws-tester="out1"]').click();
+  app.querySelector('#ws-main').click();
+  assert.ok(app.querySelector('.ws-ro-card').textContent.includes('Correct wiring'), 'Plug-in receptacle tester reads Correct wiring');
+  app.querySelector('#ws-inspect').click();
+  assert.ok(app.querySelector('#ws-report').textContent.includes('demo wiring'), 'Demo wiring cannot earn stars');
+  for (let i = 0; i < 8; i++) await Promise.resolve();
+  assert.ok(!(JSON.parse(localStorage.getItem('es_state')).wstars.w2 > 0), 'No stars stored for demo wiring');
+  app.querySelector('#ws-main').click();
+  app.querySelector('#ws-restart').click();
+  assert.strictEqual(app.querySelectorAll('[data-wire]').length, 0, 'Fresh board resets the job');
+
   // 2. Test Learn search + Bookmark star, complete Lesson 1 quiz, then verify all 34 lessons + live sims!
   app.querySelector('.navbar [data-go="levels"]').click();
   assert.strictEqual(app.querySelectorAll('[data-level]').length, topicsJSON.levels.length, 'All levels listed');
@@ -627,7 +1016,8 @@ async function runSuite() {
   assert.strictEqual(liveSimLessons, 27, 'All 27 live-circuit lessons mounted and solved cleanly');
 
   // 3. Guide + all 7 chapters
-  app.querySelector('.navbar [data-go="guide"]').click();
+  app.querySelector('.navbar [data-go="levels"]').click();
+  app.querySelector('#learn-open-guide').click();
   assert.strictEqual(app.querySelectorAll('[data-ch]').length, guideJSON.chapters.length, 'All guide chapters rendered');
   for (let i = 0; i < guideJSON.chapters.length; i++) {
     app.querySelector(`[data-ch="${i}"]`).click();
@@ -672,7 +1062,7 @@ async function runSuite() {
   assert.ok(app.querySelector('.hero'), 'Reset returns cleanly to Home');
   assert.strictEqual(runtimeErrors.length, 0, 'Zero console/runtime errors across entire app');
 
-  console.log(`UI tests: PASS (Home, Sandbox + 7 presets + Probe meter + Undo/Redo + Saved slots, Toolkit 5 calculators, 6 Fault Labs, all ${topicsJSON.topics.length} lessons + ${liveSimLessons} live sims + search/bookmarks, ${guideJSON.chapters.length} guide chapters, 34-q Final Exam + Certificate, Android bridge)`);
+  console.log(`UI tests: PASS (Home, Sandbox + 7 presets + Probe meter + Undo/Redo + Saved slots, Toolkit 5 calculators, 6 Fault Labs, Wiring Class (15 lessons, guided wiring, quizzes, 2-gang), Practice Lab (100+ jobs, filters, surface-conduit GFCI build, TEST/RESET, service-call fix), Appliances (160 guide + quiz, load bench trip/drop, size/trip/split practice, outlet plug-in), In-app updates (check, banner, sheet, download, install, snooze), Wiring Workshop (wire/power/test/inspect/shock/short/tester), all ${topicsJSON.topics.length} lessons + ${liveSimLessons} live sims + search/bookmarks, ${guideJSON.chapters.length} guide chapters, 34-q Final Exam + Certificate, Android bridge)`);
 }
 
 runSuite().catch(err => {

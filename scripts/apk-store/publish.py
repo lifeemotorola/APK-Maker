@@ -42,10 +42,19 @@ def inspect_apk(apk, badging):
     return version.group(1), sdk.group(1), digest.hexdigest()
 
 
-def label_for(version, sdk, digest, sha, run):
+def version_code(badging):
+    """versionCode from aapt badging (lets installed apps detect newer builds)."""
+    match = re.search(r"versionCode='(\d{1,10})'", badging.read_text())
+    return match.group(1) if match else None
+
+
+def label_for(version, sdk, digest, sha, run, code=None):
     if not re.fullmatch(r'[a-f0-9]{40}', sha) or not str(run).isdigit():
         raise ValueError('Invalid source commit/run')
-    return f'version={version};sha256={digest};commit={sha};run={run};minSdk={sdk}'
+    if code is not None and not str(code).isdigit():
+        raise ValueError('Invalid versionCode')
+    label = f'version={version};sha256={digest};commit={sha};run={run};minSdk={sdk}'
+    return label + (f';code={code}' if code is not None else '')
 
 
 def existing_run(label):
@@ -96,7 +105,7 @@ def main():
                 if len(apks) != 1 or len(badging) != 1:
                     raise ValueError('Expected exactly one root APK and badging.txt')
                 version, sdk, digest = inspect_apk(apks[0], badging[0])
-                prepared.append((app, apks[0], label_for(version, sdk, digest, sha, run)))
+                prepared.append((app, apks[0], label_for(version, sdk, digest, sha, run, version_code(badging[0]))))
             except Exception as error:
                 failures.append(app['name'] + ': ' + str(error))
         if prepared and release is None:
