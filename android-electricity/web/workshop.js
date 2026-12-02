@@ -24,13 +24,15 @@
 
   var W = 360, H = 548;
   var VOLTS = 120, FREQ = 60, LAMP_OHMS = 144; // 100 W @ 120 V
+  var FAN_OHMS = 240; // 60 W ceiling fan motor @ 120 V (resistive model)
   var NEON_STRIKE = 80; // receptacle tester neon lamps strike above ~80 V
 
   var IMG = {
     panel: '/img/parts/panel.jpg', jbox: '/img/parts/jbox.jpg', wirenut: '/img/parts/wirenut.jpg',
     breaker: '/img/parts/breaker.jpg', breakerOff: '/img/parts/breaker_off.jpg',
     switch: '/img/parts/switch.jpg', switch2: '/img/parts/switch2.jpg', lamp: '/img/parts/lamp.jpg', lampOn: '/img/parts/lamp_on.jpg',
-    outlet: '/img/parts/outlet.jpg', multimeter: '/img/parts/multimeter.jpg'
+    outlet: '/img/parts/outlet.jpg', multimeter: '/img/parts/multimeter.jpg',
+    gfci: '/img/parts/gfci.jpg', dimmer: '/img/parts/dimmer.jpg', fan: '/img/parts/fan.jpg'
   };
 
   var COLORS = {
@@ -57,16 +59,33 @@
   ];
   var JB = { cx: 238, cy: 302, r: 72 };
   var NUT_COLORS = { A: '#f2c318', B: '#e03a2f', C: '#f2c318', D: '#e8742a', E: '#f2c318', F: '#e03a2f' };
-  var JB_TERMS = [
-    { t: 'A', x: 200, y: 272, kind: 'nut', cap: 4, name: 'Wire nut A' },
-    { t: 'B', x: 238, y: 272, kind: 'nut', cap: 4, name: 'Wire nut B' },
-    { t: 'C', x: 276, y: 272, kind: 'nut', cap: 4, name: 'Wire nut C' },
-    { t: 'D', x: 200, y: 314, kind: 'nut', cap: 4, name: 'Wire nut D' },
-    { t: 'E', x: 238, y: 314, kind: 'nut', cap: 4, name: 'Wire nut E' },
-    { t: 'F', x: 276, y: 314, kind: 'nut', cap: 4, name: 'Wire nut F' },
-    { t: 'G', x: 216, y: 352, kind: 'gnut', cap: 4, name: 'Ground nut' },
-    { t: 'box', x: 262, y: 352, kind: 'green', cap: 1, label: 'BOX', lx: 0, ly: 15, name: 'Box ground screw' }
+  // Splice enclosures. Terminal coordinates are relative to the box centre.
+  var BIG_BOX_TERMS = [
+    { t: 'A', x: -38, y: -30, kind: 'nut', cap: 4, name: 'Wire nut A' },
+    { t: 'B', x: 0, y: -30, kind: 'nut', cap: 4, name: 'Wire nut B' },
+    { t: 'C', x: 38, y: -30, kind: 'nut', cap: 4, name: 'Wire nut C' },
+    { t: 'D', x: -38, y: 12, kind: 'nut', cap: 4, name: 'Wire nut D' },
+    { t: 'E', x: 0, y: 12, kind: 'nut', cap: 4, name: 'Wire nut E' },
+    { t: 'F', x: 38, y: 12, kind: 'nut', cap: 4, name: 'Wire nut F' },
+    { t: 'G', x: -22, y: 50, kind: 'gnut', cap: 6, name: 'Ground nut' },
+    { t: 'box', x: 24, y: 50, kind: 'green', cap: 1, label: 'BOX', lx: 0, ly: 15, name: 'Box ground screw' }
   ];
+  var SMALL_BOX_TERMS = [
+    { t: 'A', x: -31, y: -10, kind: 'nut', cap: 4, name: 'nut A' },
+    { t: 'B', x: 0, y: -10, kind: 'nut', cap: 4, name: 'nut B' },
+    { t: 'C', x: 31, y: -10, kind: 'nut', cap: 4, name: 'nut C' },
+    { t: 'G', x: -14, y: 22, kind: 'gnut', cap: 6, name: 'ground nut' },
+    { t: 'box', x: 16, y: 22, kind: 'green', cap: 1, label: 'BOX', lx: 14, ly: 4, name: 'box ground screw' }
+  ];
+  var BOX_TYPES = {
+    oct: { title: 'Junction box', label: 'JUNCTION BOX', r: 72, terms: BIG_BOX_TERMS },
+    sq: { title: '4-inch square box', label: '4-INCH SQUARE BOX', r: 70, terms: BIG_BOX_TERMS },
+    octs: { title: 'Ceiling box', label: 'CEILING BOX', r: 48, terms: SMALL_BOX_TERMS },
+    gang: { title: 'Switch box', label: 'SWITCH BOX', r: 46, terms: SMALL_BOX_TERMS }
+  };
+  var DEFAULT_BOXES = [{ id: 'jb', type: 'oct', cx: JB.cx, cy: JB.cy }];
+  function boxesOf(mission) { return mission.boxes || DEFAULT_BOXES; }
+  var JB_TERMS = BIG_BOX_TERMS; // legacy alias
 
   // Devices (terminal coordinates relative to device origin).
   var DEVICE_DEFS = {
@@ -103,6 +122,41 @@
         { t: 'N', x: 48, y: 80, kind: 'silver', cap: 1, label: 'N', lx: 0, ly: 15, name: 'N terminal (silver, screw shell)' }
       ]
     },
+    dimmer: {
+      title: 'Dimmer switch', img: IMG.dimmer, w: 84, h: 100,
+      terms: [
+        { t: 's1', x: 72, y: 16, kind: 'brass', cap: 1, label: '1', lx: 11, ly: 3, name: 'line screw (brass)' },
+        { t: 's2', x: 72, y: 44, kind: 'brass', cap: 1, label: '2', lx: 11, ly: 3, name: 'load screw (brass)' },
+        { t: 'g', x: 28, y: 70, kind: 'green', cap: 1, label: 'G', lx: -12, ly: 3, name: 'ground screw' }
+      ]
+    },
+    switch4: {
+      title: '4-way switch', img: IMG.switch, w: 84, h: 100,
+      terms: [
+        { t: 'i1', x: 72, y: 6, kind: 'dark', cap: 1, label: 'I1', lx: 13, ly: 3, name: 'traveler IN 1 (dark)' },
+        { t: 'i2', x: 72, y: 24, kind: 'dark', cap: 1, label: 'I2', lx: 13, ly: 3, name: 'traveler IN 2 (dark)' },
+        { t: 'o1', x: 72, y: 42, kind: 'brass', cap: 1, label: 'O1', lx: 13, ly: 3, name: 'traveler OUT 1 (brass)' },
+        { t: 'o2', x: 72, y: 60, kind: 'brass', cap: 1, label: 'O2', lx: 13, ly: 3, name: 'traveler OUT 2 (brass)' },
+        { t: 'g', x: 22, y: 70, kind: 'green', cap: 1, label: 'G', lx: -12, ly: 3, name: 'ground screw' }
+      ]
+    },
+    fan: {
+      title: 'Ceiling fan', img: IMG.fan, w: 64, h: 104,
+      terms: [
+        { t: 'L', x: 16, y: 80, kind: 'brass', cap: 1, label: 'L', lx: 0, ly: 15, name: 'motor L lead (black)' },
+        { t: 'N', x: 48, y: 80, kind: 'silver', cap: 1, label: 'N', lx: 0, ly: 15, name: 'motor N lead (white)' }
+      ]
+    },
+    gfci: {
+      title: 'GFCI receptacle', img: IMG.gfci, w: 92, h: 100,
+      terms: [
+        { t: 'ln', x: -4, y: 16, kind: 'silver', cap: 1, label: 'N', lx: -11, ly: 3, name: 'LINE neutral (silver)' },
+        { t: 'on', x: -4, y: 42, kind: 'silver', cap: 1, label: 'N', lx: -11, ly: 3, name: 'LOAD neutral (silver)' },
+        { t: 'lh', x: 76, y: 16, kind: 'brass', cap: 1, label: 'H', lx: 11, ly: 3, name: 'LINE hot (brass)' },
+        { t: 'oh', x: 76, y: 42, kind: 'brass', cap: 1, label: 'H', lx: 11, ly: 3, name: 'LOAD hot (brass)' },
+        { t: 'g', x: 36, y: 70, kind: 'green', cap: 1, label: 'G', lx: 12, ly: 3, name: 'ground screw' }
+      ]
+    },
     outlet: {
       title: 'Duplex outlet', img: IMG.outlet, w: 92, h: 100,
       terms: [
@@ -114,6 +168,28 @@
       ]
     }
   };
+
+  // Contact pairs a switching device can close (used for hot tracing and short checks).
+  function contactPairs(dv) {
+    var i = dv.id + '.';
+    switch (dv.type) {
+      case 'switch': case 'dimmer': return [[i + 's1', i + 's2']];
+      case 'switch3': return [[i + 'com', i + 't1'], [i + 'com', i + 't2']];
+      case 'switch2': return [[i + 'com', i + 'l1'], [i + 'com', i + 'l2']];
+      case 'switch4': return [[i + 'i1', i + 'o1'], [i + 'i2', i + 'o2'], [i + 'i1', i + 'o2'], [i + 'i2', i + 'o1']];
+      case 'gfci': return [[i + 'lh', i + 'oh']];
+    }
+    return [];
+  }
+  function isSwitchType(t) { return t === 'switch' || t === 'switch3' || t === 'switch2' || t === 'switch4' || t === 'dimmer'; }
+  function isLoadType(t) { return t === 'lamp' || t === 'fan'; }
+  function isRecepType(t) { return t === 'outlet' || t === 'gfci'; }
+  // face = the receptacle contacts a plug touches. On a GFCI they sit behind the relay
+  // (LINE - relay - face - relay - LOAD), so a tripped or LOAD-fed GFCI has a dead face.
+  function recepTerms(dv, face) {
+    if (dv.type === 'gfci') return face ? { h: dv.id + ':fh', n: dv.id + ':fn', g: dv.id + '.g' } : { h: dv.id + '.lh', n: dv.id + '.ln', g: dv.id + '.g' };
+    return { h: dv.id + '.h1', n: dv.id + '.n1', g: dv.id + '.g' };
+  }
 
   /* -------------------------------- missions ---------------------------- */
   var MISSIONS = [
@@ -285,7 +361,13 @@
   function esc(s) {
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
+  var EXTRA = [], EXTRA_MAP = {};
+  function addMissions(list) {
+    (list || []).forEach(function (m) { if (!EXTRA_MAP[m.id]) EXTRA.push(m); EXTRA_MAP[m.id] = m; });
+    return EXTRA;
+  }
   function missionById(id) {
+    if (EXTRA_MAP[id]) return EXTRA_MAP[id];
     for (var i = 0; i < MISSIONS.length; i++) if (MISSIONS[i].id === id) return MISSIONS[i];
     return MISSIONS[0];
   }
@@ -309,7 +391,12 @@
       T[id] = term; order.push(id);
     }
     PANEL_TERMS.forEach(function (d) { add('panel.' + d.t, d, 0, 0, 'panel', '', 'panel'); });
-    JB_TERMS.forEach(function (d) { add('jb.' + d.t, d, 0, 0, 'jbox', '', 'jb'); });
+    var bxs = boxesOf(mission);
+    bxs.forEach(function (b) {
+      var bt = BOX_TYPES[b.type];
+      var pre = bxs.length > 1 ? bt.title + ' ' : (bt.terms === SMALL_BOX_TERMS ? bt.title + ' ' : '');
+      bt.terms.forEach(function (d) { add(b.id + '.' + d.t, d, b.cx, b.cy, 'jbox', pre ? pre.replace(/ $/, '') : '', b.id); });
+    });
     mission.devices.forEach(function (dv) {
       var def = DEVICE_DEFS[dv.type];
       def.terms.forEach(function (d) { add(dv.id + '.' + d.t, d, dv.x, dv.y, 'dev', dv.label, dv.id); });
@@ -372,11 +459,34 @@
         var onB = !!(state.sw && state.sw[dv.id + ':b']);
         parts.push(seg(dv.id + ':1', 'switch', dv.id + '.com', dv.id + '.l1', { state: on ? 'closed' : 'open' }));
         parts.push(seg(dv.id + ':2', 'switch', dv.id + '.com', dv.id + '.l2', { state: onB ? 'closed' : 'open' }));
+      } else if (dv.type === 'switch4') {
+        // ON = straight (I1-O1, I2-O2); OFF = crossed (I1-O2, I2-O1)
+        parts.push(seg(dv.id + ':a', 'switch', dv.id + '.i1', dv.id + '.o1', { state: on ? 'closed' : 'open' }));
+        parts.push(seg(dv.id + ':b', 'switch', dv.id + '.i2', dv.id + '.o2', { state: on ? 'closed' : 'open' }));
+        parts.push(seg(dv.id + ':c', 'switch', dv.id + '.i1', dv.id + '.o2', { state: on ? 'open' : 'closed' }));
+        parts.push(seg(dv.id + ':d', 'switch', dv.id + '.i2', dv.id + '.o1', { state: on ? 'open' : 'closed' }));
+      } else if (dv.type === 'dimmer') {
+        var lvl = dimLevel(state, dv.id);
+        if (!on) parts.push(seg(dv.id, 'switch', dv.id + '.s1', dv.id + '.s2', { state: 'open' }));
+        else if (lvl >= 0.999) parts.push(seg(dv.id, 'switch', dv.id + '.s1', dv.id + '.s2', { state: 'closed' }));
+        else parts.push(seg(dv.id, 'resistor', dv.id + '.s1', dv.id + '.s2', { value: LAMP_OHMS * (1 / Math.sqrt(lvl) - 1) }));
       } else if (dv.type === 'lamp') parts.push(seg(dv.id, 'lamp', dv.id + '.L', dv.id + '.N', { value: LAMP_OHMS }));
-      else if (dv.type === 'outlet' && state.tester && state.tester[dv.id]) {
-        parts.push(seg(dv.id + ':hn', 'resistor', dv.id + '.h1', dv.id + '.n1', { value: 20000 }));
-        parts.push(seg(dv.id + ':hg', 'resistor', dv.id + '.h1', dv.id + '.g', { value: 20000 }));
-        parts.push(seg(dv.id + ':ng', 'resistor', dv.id + '.n1', dv.id + '.g', { value: 20000 }));
+      else if (dv.type === 'fan') parts.push(seg(dv.id, 'lamp', dv.id + '.L', dv.id + '.N', { value: FAN_OHMS }));
+      else if (dv.type === 'gfci') {
+        var closed = !!(opt.gfci && opt.gfci[dv.id]);
+        var cs = { state: closed ? 'closed' : 'open' };
+        parts.push(seg(dv.id + ':rh1', 'switch', dv.id + '.lh', dv.id + ':fh', cs));
+        parts.push(seg(dv.id + ':rh2', 'switch', dv.id + ':fh', dv.id + '.oh', cs));
+        parts.push(seg(dv.id + ':rn1', 'switch', dv.id + '.ln', dv.id + ':fn', cs));
+        parts.push(seg(dv.id + ':rn2', 'switch', dv.id + ':fn', dv.id + '.on', cs));
+        parts.push(seg(dv.id + ':lkh', 'resistor', dv.id + ':fh', 'NBAR', { value: 1e7 }));
+        parts.push(seg(dv.id + ':lkn', 'resistor', dv.id + ':fn', 'NBAR', { value: 1e7 }));
+      }
+      if (isRecepType(dv.type) && state.tester && state.tester[dv.id]) {
+        var rt = recepTerms(dv, true);
+        parts.push(seg(dv.id + ':hn', 'resistor', rt.h, rt.n, { value: 20000 }));
+        parts.push(seg(dv.id + ':hg', 'resistor', rt.h, rt.g, { value: 20000 }));
+        parts.push(seg(dv.id + ':ng', 'resistor', rt.n, rt.g, { value: 20000 }));
       }
     });
     state.wires.forEach(function (w, i) { parts.push(seg('w' + i, 'wire', w.a, w.b)); });
@@ -385,7 +495,11 @@
     return { parts: parts, idx: idx };
   }
 
-  function simulate(mission, terms, state, opt) {
+  function dimLevel(state, id) {
+    var v = state.sw ? state.sw[id + ':dim'] : null;
+    return (typeof v === 'number' && v > 0) ? Math.min(1, Math.max(0.1, v)) : 1;
+  }
+  function solveOnce(mission, terms, state, opt) {
     var built = buildParts(mission, terms, state, opt);
     var res = Engine.solveAC(built.parts, FREQ);
     var nodeOfX = {};
@@ -395,15 +509,38 @@
       if (x == null || !(x in nodeOfX)) return { re: 0, im: 0 };
       return res.voltages[nodeOfX[x]] || { re: 0, im: 0 };
     }
+    return { res: res, V: V };
+  }
+  function simulate(mission, terms, state, opt) {
+    opt = opt || {};
+    // GFCI: the relay only closes (resets) when its LINE terminals see voltage, like a real
+    // miswire-protected GFCI. Pass 1 solves with every relay open to read the LINE side.
+    var gf = mission.devices.filter(function (d) { return d.type === 'gfci'; });
+    var gfInfo = {};
+    var o2 = Object.assign({}, opt, { gfci: {} });
+    var pass = solveOnce(mission, terms, state, o2);
+    if (gf.length) {
+      gf.forEach(function (d) {
+        var vl = cDiffAbs(pass.V(d.id + '.lh'), pass.V(d.id + '.ln'));
+        var powered = vl > NEON_STRIKE && !(pass.res.tripped && pass.res.tripped.brk);
+        var trip = !!(state.sw && state.sw[d.id + ':trip']);
+        gfInfo[d.id] = { linePowered: powered, tripped: trip, closed: powered && !trip };
+        o2.gfci[d.id] = powered && !trip;
+      });
+      pass = solveOnce(mission, terms, state, o2);
+    }
+    var res = pass.res, V = pass.V;
     var tripped = !!(res.tripped && res.tripped.brk);
-    var out = { res: res, V: V, tripped: tripped, faultAmps: tripped ? res.tripped.brk : 0, lamps: {}, testers: {}, wireAmps: [], totalAmps: 0 };
+    var out = { res: res, V: V, tripped: tripped, faultAmps: tripped ? res.tripped.brk : 0, lamps: {}, testers: {}, gfci: gfInfo, wireAmps: [], totalAmps: 0 };
     mission.devices.forEach(function (dv) {
-      if (dv.type === 'lamp') {
+      if (isLoadType(dv.type)) {
+        var ohms = dv.type === 'fan' ? FAN_OHMS : LAMP_OHMS, rated = VOLTS * VOLTS / ohms;
         var I = cAbs(res.currents[dv.id]);
-        var P = I * I * LAMP_OHMS;
-        out.lamps[dv.id] = { watts: P, amps: I, volts: I * LAMP_OHMS, on: P > 50, level: Math.max(0, Math.min(1, P / 100)) };
-      } else if (dv.type === 'outlet') {
-        var vh = V(dv.id + '.h1'), vn = V(dv.id + '.n1'), vg = V(dv.id + '.g');
+        var P = I * I * ohms;
+        out.lamps[dv.id] = { watts: P, amps: I, volts: I * ohms, on: P > rated / 2, level: Math.max(0, Math.min(1, P / rated)), rated: rated };
+      } else if (isRecepType(dv.type)) {
+        var rt = recepTerms(dv, true);
+        var vh = V(rt.h), vn = V(rt.n), vg = V(rt.g);
         out.testers[dv.id] = testerPattern(cDiffAbs(vh, vn), cDiffAbs(vh, vg), cDiffAbs(vn, vg));
       }
     });
@@ -431,17 +568,14 @@
     terms.order.forEach(function (t) { uf.find(t); });
     uf.find('NBAR'); uf.find('GBAR');
     fixedLinks(mission).forEach(function (l) { uf.union(l[0], l[1]); });
+    mission.devices.forEach(function (dv) { if (dv.type === 'gfci') uf.union(dv.id + '.ln', dv.id + '.on'); });
     wires.forEach(function (w) { uf.union(w.a, w.b); });
     var nNeutral = uf.find('NBAR'), nGround = uf.find('GBAR'), nLine = uf.find('panel.load');
     // Propagate "hot" through switches (any position) from the line net.
     var hot = {}; hot[nLine] = true;
     var links = [];
-    mission.devices.forEach(function (dv) {
-      if (dv.type === 'switch') links.push([dv.id + '.s1', dv.id + '.s2']);
-      if (dv.type === 'switch3') { links.push([dv.id + '.com', dv.id + '.t1']); links.push([dv.id + '.com', dv.id + '.t2']); }
-      if (dv.type === 'switch2') { links.push([dv.id + '.com', dv.id + '.l1']); links.push([dv.id + '.com', dv.id + '.l2']); }
-    });
-    for (var pass = 0; pass < 6; pass++) {
+    mission.devices.forEach(function (dv) { contactPairs(dv).forEach(function (p) { links.push(p); }); });
+    for (var pass = 0; pass < 10; pass++) {
       links.forEach(function (l) {
         var a = uf.find(l[0]), b = uf.find(l[1]);
         if (hot[a] && b !== nNeutral && b !== nGround) hot[b] = true;
@@ -475,7 +609,7 @@
     var shortMsg = '';
     if (nets.role('panel.load') === 'short') shortMsg = 'The breaker LOAD conductor is tied straight to neutral or ground.';
     mission.devices.forEach(function (dv) {
-      var pairs = dv.type === 'switch' ? [[dv.id + '.s1', dv.id + '.s2']] : dv.type === 'switch3' ? [[dv.id + '.com', dv.id + '.t1'], [dv.id + '.com', dv.id + '.t2']] : dv.type === 'switch2' ? [[dv.id + '.com', dv.id + '.l1'], [dv.id + '.com', dv.id + '.l2']] : [];
+      var pairs = contactPairs(dv);
       pairs.forEach(function (p) {
         var r1 = nets.role(p[0]), r2 = nets.role(p[1]);
         var hotSide = (r1 === 'line' || r1 === 'switched') || (r2 === 'line' || r2 === 'switched');
@@ -499,7 +633,7 @@
     // 3. Lamp: switched hot on L (centre contact), neutral on N (shell)
     var lampIssues = [];
     mission.devices.forEach(function (dv) {
-      if (dv.type !== 'lamp') return;
+      if (!isLoadType(dv.type)) return;
       var rl = nets.role(dv.id + '.L'), rn = nets.role(dv.id + '.N');
       if (rl === 'open' && rn === 'open') return;
       if (rn !== 'neutral' && (rl === 'neutral')) lampIssues.push(dv.label + ': polarity reversed, the screw shell (N) is live while the centre contact goes to neutral');
@@ -508,10 +642,11 @@
     });
     var switchedNeutral = [];
     mission.devices.forEach(function (dv) {
-      if (dv.type !== 'switch' && dv.type !== 'switch3' && dv.type !== 'switch2') return;
-      var ts = dv.type === 'switch' ? ['s1', 's2'] : dv.type === 'switch2' ? ['com', 'l1', 'l2'] : ['com', 't1', 't2'];
-      var onNeutral = ts.some(function (t) { return nets.role(dv.id + '.' + t) === 'neutral'; });
-      var onHot = ts.some(function (t) { var r = nets.role(dv.id + '.' + t); return r === 'line' || r === 'switched'; });
+      if (!isSwitchType(dv.type)) return;
+      var ts = [];
+      contactPairs(dv).forEach(function (p) { p.forEach(function (t) { if (ts.indexOf(t) < 0) ts.push(t); }); });
+      var onNeutral = ts.some(function (t) { return nets.role(t) === 'neutral'; });
+      var onHot = ts.some(function (t) { var r = nets.role(t); return r === 'line' || r === 'switched'; });
       if (onNeutral && !onHot) switchedNeutral.push(dv.label + ' is breaking the neutral, so the lamp socket stays live when OFF');
     });
     add(!switchedNeutral.length, 'Switch breaks the HOT leg, never the neutral', switchedNeutral.join('. '));
@@ -520,27 +655,33 @@
     // 4. Outlet polarity
     var outIssues = [];
     mission.devices.forEach(function (dv) {
-      if (dv.type !== 'outlet') return;
-      var rh = nets.role(dv.id + '.h1'), rn = nets.role(dv.id + '.n1'), rg = nets.role(dv.id + '.g');
+      if (!isRecepType(dv.type)) return;
+      var rt = recepTerms(dv);
+      var rh = nets.role(rt.h), rn = nets.role(rt.n), rg = nets.role(rt.g);
+      if (dv.type === 'gfci') {
+        var rlh = nets.uf.find(rt.h) === nets.nLine, roh = nets.uf.find(dv.id + '.oh') === nets.nLine;
+        if (roh && !rlh) { outIssues.push(dv.label + ': the supply is on the LOAD terminals. Feed lands on LINE; LOAD only feeds protected outlets downstream'); return; }
+      }
       if (rh === 'open' && rn === 'open' && rg === 'open') return;
       if (rh !== 'line' && rh !== 'switched') outIssues.push(dv.label + ': brass (H) screw is not on the hot conductor');
       if (rn !== 'neutral') outIssues.push(dv.label + ': silver (N) screw is not on neutral');
     });
-    add(!outIssues.length, 'Outlet polarity: hot to brass, neutral to silver', outIssues.join('. '));
+    add(!outIssues.length, 'Receptacle polarity: hot to brass, neutral to silver' + (mission.devices.some(function (d) { return d.type === 'gfci'; }) ? ', GFCI fed on LINE' : ''), outIssues.join('. '));
 
     // 5. Grounding
     var ungrounded = [];
-    var gTerms = ['jb.box'];
-    mission.devices.forEach(function (dv) { if (dv.type !== 'lamp') gTerms.push(dv.id + '.g'); });
+    var gTerms = boxesOf(mission).map(function (b) { return b.id + '.box'; });
+    mission.devices.forEach(function (dv) { if (!isLoadType(dv.type)) gTerms.push(dv.id + '.g'); });
     gTerms.forEach(function (t) { if (nets.role(t) !== 'ground') ungrounded.push(terms.map[t].name); });
     add(!ungrounded.length, 'Every metal box and device yoke bonded to the ground bar', ungrounded.length ? 'Not grounded: ' + ungrounded.join(', ') : '');
 
     // 6. Splices
     var counts = wireCounts(state.wires);
     var loose = [];
-    JB_TERMS.forEach(function (d) {
+    terms.order.forEach(function (tid) {
+      var d = terms.map[tid];
       if (d.kind !== 'nut' && d.kind !== 'gnut') return;
-      if (counts['jb.' + d.t] === 1) loose.push(d.name);
+      if (counts[tid] === 1) loose.push(d.name);
     });
     add(!loose.length, 'Every wire nut joins at least two conductors (no loose ends)', loose.length ? 'Single conductor capped under: ' + loose.join(', ') : '');
 
@@ -553,7 +694,7 @@
     var checks = mission.checks && mission.checks.length ? mission.checks : [{ label: 'Circuit energises with every switch ON without tripping', set: allOn(mission), expect: {} }];
     checks.forEach(function (ck) {
       var st = { wires: state.wires, power: true, tripped: false, sw: Object.assign({}, state.sw, ck.set), tester: {} };
-      mission.devices.forEach(function (dv) { if (dv.type === 'outlet') st.tester[dv.id] = true; });
+      mission.devices.forEach(function (dv) { if (isRecepType(dv.type)) st.tester[dv.id] = true; });
       var sim = simulate(mission, terms, st, { ignoreTrip: true });
       var ok = !sim.tripped;
       var why = sim.tripped ? 'Breaker tripped at ' + sim.faultAmps.toFixed(0) + ' A' : '';
@@ -563,6 +704,9 @@
           var lp = sim.lamps[dev];
           var got = !!(lp && lp.on);
           if (got !== want) { ok = false; why = why || (devLabel(mission, dev) + (want ? ' stayed dark' : ' stayed lit')); }
+        } else if (want === 'dim') {
+          var ld = sim.lamps[dev];
+          if (!ld || !(ld.level > 0.08 && ld.level < 0.7)) { ok = false; why = why || (devLabel(mission, dev) + (ld && ld.level >= 0.7 ? ' did not dim' : ' stayed dark')); }
         } else {
           var tp = sim.testers[dev];
           if (!tp || tp.code !== want) { ok = false; why = why || ('Tester shows: ' + (tp ? tp.text : 'no reading')); }
@@ -574,13 +718,16 @@
     var funcPass = func.every(function (f) { return f.ok; });
     var codeFails = codes.filter(function (c) { return !c.ok; }).length;
     var pass = funcPass && codes[0].ok && !trippedAny && state.wires.length > 0;
+    // Troubleshooting jobs are only signed off when every code item is clean (lockout aside).
+    var strictFails = codes.slice(0, -1).filter(function (c) { return !c.ok; }).length;
+    if (mission.strict && strictFails) pass = false;
     var stars = !pass ? 0 : codeFails === 0 ? 3 : codeFails <= 2 ? 2 : 1;
-    return { pass: pass, stars: stars, functional: func, codes: codes, codeFails: codeFails };
+    return { pass: pass, stars: stars, functional: func, codes: codes, codeFails: codeFails, strict: !!mission.strict };
   }
   function allOn(mission) {
     var s = {};
     mission.devices.forEach(function (dv) {
-      if (dv.type === 'switch' || dv.type === 'switch3' || dv.type === 'switch2') s[dv.id] = true;
+      if (isSwitchType(dv.type)) s[dv.id] = true;
       if (dv.type === 'switch2') s[dv.id + ':b'] = true;
     });
     return s;
@@ -590,6 +737,15 @@
     return id;
   }
 
+  function wrongWire(mission, wires) {
+    var want = {};
+    mission.solution.forEach(function (s) { want[pairKey(s[0], s[1])] = s[2]; });
+    for (var i = 0; i < wires.length; i++) {
+      var c = want[pairKey(wires[i].a, wires[i].b)];
+      if (!c || c !== wires[i].color) return i;
+    }
+    return -1;
+  }
   function nextHint(mission, wires) {
     var have = {};
     wires.forEach(function (w) { have[pairKey(w.a, w.b)] = w; });
@@ -648,6 +804,33 @@
     return 'M' + p.x.toFixed(1) + ' ' + p.y.toFixed(1) + ' C' + (p.x + dx * 0.25).toFixed(1) + ' ' + (p.y + sag).toFixed(1) + ' ' + (p.x + dx * 0.75).toFixed(1) + ' ' + (q.y + sag).toFixed(1) + ' ' + q.x.toFixed(1) + ' ' + q.y.toFixed(1);
   }
 
+  function boxSVG(b) {
+    var bt = BOX_TYPES[b.type], cx = b.cx, cy = b.cy, r = bt.r, s = '', i;
+    if (b.type === 'oct' || b.type === 'octs') {
+      var oct = [];
+      for (i = 0; i < 8; i++) {
+        var ang = Math.PI / 8 + i * Math.PI / 4;
+        oct.push((cx + r * Math.cos(ang)).toFixed(1) + ',' + (cy + r * Math.sin(ang)).toFixed(1));
+      }
+      s += '<polygon points="' + oct.join(' ') + '" fill="url(#ws-steel)" stroke="#5c6672" stroke-width="2.5"/>';
+      s += '<polygon points="' + oct.map(function (p) { var a = p.split(','); return (cx + (a[0] - cx) * 0.86).toFixed(1) + ',' + (cy + (a[1] - cy) * 0.86).toFixed(1); }).join(' ') + '" fill="#b8c1cd" opacity=".55"/>';
+    } else if (b.type === 'sq') {
+      s += '<rect x="' + (cx - r) + '" y="' + (cy - r) + '" width="' + (2 * r) + '" height="' + (2 * r) + '" rx="10" fill="url(#ws-steel)" stroke="#5c6672" stroke-width="2.5"/>';
+      s += '<rect x="' + (cx - r + 9) + '" y="' + (cy - r + 9) + '" width="' + (2 * r - 18) + '" height="' + (2 * r - 18) + '" rx="6" fill="#b8c1cd" opacity=".55"/>';
+      [[-r + 14, -r + 14], [r - 14, -r + 14], [-r + 14, r - 14], [r - 14, r - 14]].forEach(function (k) { s += '<circle cx="' + (cx + k[0]) + '" cy="' + (cy + k[1]) + '" r="3.2" fill="#7d8896"/>'; });
+    } else {
+      // single-gang device / switch box (rectangular, blue PVC style)
+      s += '<rect x="' + (cx - 50) + '" y="' + (cy - 34) + '" width="100" height="70" rx="6" fill="#3d7bd9" stroke="#1f4f99" stroke-width="2.5"/>';
+      s += '<rect x="' + (cx - 44) + '" y="' + (cy - 28) + '" width="88" height="58" rx="4" fill="#6fa2ee" opacity=".6"/>';
+      s += '<circle cx="' + cx + '" cy="' + (cy - 30) + '" r="2.6" fill="#1f4f99"/><circle cx="' + cx + '" cy="' + (cy + 32) + '" r="2.6" fill="#1f4f99"/>';
+      return s;
+    }
+    if (r > 60) [[cx - 50, cy - 22], [cx + 50, cy - 22], [cx - 50, cy + 30], [cx + 50, cy + 30]].forEach(function (kp) {
+      s += '<circle cx="' + kp[0] + '" cy="' + kp[1] + '" r="6" fill="none" stroke="#7d8896" stroke-width="1.2"/>';
+    });
+    return s;
+  }
+
   function boardSVG(mission, terms, st, ctx) {
     var s = '<svg class="ws-board" viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg">';
     s += '<defs>' +
@@ -695,22 +878,25 @@
     s += '<text x="66" y="386" text-anchor="middle" class="ws-psub">tap MAIN to lock out</text>';
     s += '<text x="66" y="400" text-anchor="middle" class="ws-psub">tap breaker to reset</text>';
 
-    // ---- Junction box (octagon "ceiling cup")
-    var cx = JB.cx, cy = JB.cy, r = JB.r, oct = [];
-    for (var i = 0; i < 8; i++) {
-      var ang = Math.PI / 8 + i * Math.PI / 4;
-      oct.push((cx + r * Math.cos(ang)).toFixed(1) + ',' + (cy + r * Math.sin(ang)).toFixed(1));
-    }
-    s += '<polygon points="' + oct.join(' ') + '" fill="url(#ws-steel)" stroke="#5c6672" stroke-width="2.5"/>';
-    s += '<polygon points="' + oct.map(function (p) { var a = p.split(','); return (cx + (a[0] - cx) * 0.86).toFixed(1) + ',' + (cy + (a[1] - cy) * 0.86).toFixed(1); }).join(' ') + '" fill="#b8c1cd" opacity=".55"/>';
-    [[cx - 50, cy - 22], [cx + 50, cy - 22], [cx - 50, cy + 30], [cx + 50, cy + 30]].forEach(function (kp) {
-      s += '<circle cx="' + kp[0] + '" cy="' + kp[1] + '" r="6" fill="none" stroke="#7d8896" stroke-width="1.2"/>';
-    });
+    // ---- Splice enclosures
+    boxesOf(mission).forEach(function (b) { s += boxSVG(b); });
 
     // ---- Devices
     mission.devices.forEach(function (dv) {
       var def = DEVICE_DEFS[dv.type];
-      if (dv.type === 'lamp') {
+      if (dv.type === 'fan') {
+        var fp = ctx.sim && ctx.live ? ctx.sim.lamps[dv.id] : null;
+        var spin = fp && fp.level > 0.2;
+        s += '<rect x="' + (dv.x + 2) + '" y="' + dv.y + '" width="60" height="60" rx="8" fill="#fff" stroke="' + (spin ? '#4cc9f0' : '#c9d2e2') + '" stroke-width="2"/>';
+        s += '<image href="' + def.img + '" x="' + (dv.x + 4) + '" y="' + (dv.y + 2) + '" width="56" height="56" preserveAspectRatio="xMidYMid slice"/>';
+        var fcx = dv.x + 50, fcy = dv.y + 12;
+        s += '<g class="ws-fan' + (spin ? ' spin' : '') + '" data-ws-fan="' + dv.id + '" style="transform-origin:' + fcx + 'px ' + fcy + 'px">' +
+          '<circle cx="' + fcx + '" cy="' + fcy + '" r="9" fill="' + (spin ? '#e8f8ff' : '#f1f3f6') + '" stroke="#8d96a8" stroke-width="1"/>' +
+          [0, 120, 240].map(function (a) { return '<ellipse cx="' + fcx + '" cy="' + (fcy - 5) + '" rx="2.6" ry="5" fill="#6c7684" transform="rotate(' + a + ' ' + fcx + ' ' + fcy + ')"/>'; }).join('') +
+          '<circle cx="' + fcx + '" cy="' + fcy + '" r="1.8" fill="#2a2d33"/></g>';
+        s += '<rect x="' + dv.x + '" y="' + (dv.y + 66) + '" width="64" height="26" rx="5" fill="#f1ede4" stroke="#b7ad98"/>';
+        s += '<text x="' + (dv.x + 32) + '" y="' + (dv.y + 64) + '" text-anchor="middle" class="ws-dlabel">' + esc(dv.label) + '</text>';
+      } else if (dv.type === 'lamp') {
         var lp = ctx.sim && ctx.live ? ctx.sim.lamps[dv.id] : null;
         var lvl = lp ? lp.level : 0;
         if (lvl > 0.05) s += '<circle cx="' + (dv.x + 32) + '" cy="' + (dv.y + 30) + '" r="' + (34 + 14 * lvl) + '" fill="url(#ws-glow)" opacity="' + lvl.toFixed(2) + '"/>';
@@ -731,7 +917,7 @@
         s += '</g>';
         s += '<text x="' + (dv.x + 30) + '" y="' + (dv.y + 88) + '" text-anchor="middle" class="ws-dlabel">' + esc(dv.label) + '</text>';
         s += '<text x="' + (dv.x + 30) + '" y="' + (dv.y + 100) + '" text-anchor="middle" class="ws-dstate ' + (g1 || g2 ? 'on' : '') + '">1 ' + (g1 ? 'ON' : 'OFF') + ' . 2 ' + (g2 ? 'ON' : 'OFF') + '</text>';
-      } else if (dv.type === 'switch' || dv.type === 'switch3') {
+      } else if (dv.type === 'switch' || dv.type === 'switch3' || dv.type === 'switch4' || dv.type === 'dimmer') {
         var on = !!(st.sw && st.sw[dv.id]);
         s += '<g class="ws-tap">';
         s += '<rect x="' + dv.x + '" y="' + dv.y + '" width="60" height="64" rx="8" fill="#fff" stroke="' + (on ? '#2fbf55' : '#c9d2e2') + '" stroke-width="2"/>';
@@ -740,14 +926,23 @@
         s += '<rect x="' + (dv.x + 22) + '" y="' + (dv.y + (on ? 20 : 34)) + '" width="16" height="10" rx="2" fill="' + (on ? '#2fbf55' : '#9aa5b4') + '" opacity=".85"/>';
         s += '<rect x="' + dv.x + '" y="' + dv.y + '" width="60" height="64" rx="8" fill="transparent" data-ws-sw="' + dv.id + '"/>';
         s += '</g>';
-        var stTxt = dv.type === 'switch3' ? (on ? 'UP (COM-T1)' : 'DOWN (COM-T2)') : (on ? 'ON' : 'OFF');
+        var stTxt = dv.type === 'switch3' ? (on ? 'UP (COM-T1)' : 'DOWN (COM-T2)') : dv.type === 'switch4' ? (on ? 'STRAIGHT' : 'CROSSED') : dv.type === 'dimmer' ? (on ? 'ON ' + Math.round(100 * dimLevel(st, dv.id)) + '%' : 'OFF') : (on ? 'ON' : 'OFF');
         s += '<text x="' + (dv.x + 30) + '" y="' + (dv.y + 88) + '" text-anchor="middle" class="ws-dlabel">' + esc(dv.label) + '</text>';
         s += '<text x="' + (dv.x + 30) + '" y="' + (dv.y + 100) + '" text-anchor="middle" class="ws-dstate ' + (on ? 'on' : '') + '">' + stTxt + '</text>';
-      } else if (dv.type === 'outlet') {
+      } else if (isRecepType(dv.type)) {
         var plugged = !!(st.tester && st.tester[dv.id]);
-        s += '<rect x="' + (dv.x + 6) + '" y="' + dv.y + '" width="60" height="64" rx="8" fill="#fff" stroke="#c9d2e2" stroke-width="2"/>';
+        var gfi = dv.type === 'gfci' && ctx.sim && ctx.live ? ctx.sim.gfci[dv.id] : null;
+        s += '<rect x="' + (dv.x + 6) + '" y="' + dv.y + '" width="60" height="64" rx="8" fill="#fff" stroke="' + (gfi ? (gfi.closed ? '#2fbf55' : '#ff9f1c') : '#c9d2e2') + '" stroke-width="2"/>';
+        if (dv.type === 'gfci') {
+          s += '<text x="' + (dv.x - 4) + '" y="' + (dv.y + 5) + '" text-anchor="middle" class="ws-psub ws-gl">LINE</text>';
+          s += '<text x="' + (dv.x - 4) + '" y="' + (dv.y + 31) + '" text-anchor="middle" class="ws-psub ws-gl">LOAD</text>';
+          s += '<text x="' + (dv.x + 76) + '" y="' + (dv.y + 5) + '" text-anchor="middle" class="ws-psub ws-gl">LINE</text>';
+          s += '<text x="' + (dv.x + 76) + '" y="' + (dv.y + 31) + '" text-anchor="middle" class="ws-psub ws-gl">LOAD</text>';
+        }
         s += '<image href="' + def.img + '" x="' + (dv.x + 8) + '" y="' + (dv.y + 2) + '" width="56" height="60" preserveAspectRatio="xMidYMid slice"/>';
+        if (dv.type === 'gfci') s += '<rect x="' + (dv.x + 6) + '" y="' + dv.y + '" width="60" height="64" rx="8" fill="transparent" data-ws-gfci="' + dv.id + ':test"/>';
         s += '<text x="' + (dv.x + 36) + '" y="' + (dv.y + 88) + '" text-anchor="middle" class="ws-dlabel">' + esc(dv.label) + '</text>';
+        if (dv.type === 'gfci' && st.sw[dv.id + ':trip']) s += '<text x="' + (dv.x + 36) + '" y="' + (dv.y + 76) + '" text-anchor="middle" class="ws-dstate">TRIPPED</text>';
         if (plugged) {
           var tp = ctx.sim ? ctx.sim.testers[dv.id] : null;
           var lights = tp && ctx.live ? tp.lights : [false, false, false];
@@ -784,7 +979,11 @@
       if (ha && hb) s += '<path d="' + wirePath(ha, hb) + '" class="ws-ghost" stroke="' + (COLORS[ctx.hint.color] || COLORS.black).stroke + '" fill="none"/>';
     }
 
-    s += '<text x="' + JB.cx + '" y="' + (JB.cy + JB.r + 12) + '" text-anchor="middle" class="ws-zone strong ws-halo">JUNCTION BOX</text>';
+    boxesOf(mission).forEach(function (b) {
+      var bt = BOX_TYPES[b.type];
+      s += '<text x="' + b.cx + '" y="' + (b.cy + bt.r + 12) + '" text-anchor="middle" class="ws-zone strong ws-halo">' + bt.label + '</text>';
+    });
+    if (!boxesOf(mission).length) s += '<text x="244" y="300" text-anchor="middle" class="ws-zone ws-halo">SURFACE CONDUIT RUN</text><text x="244" y="314" text-anchor="middle" class="ws-zone ws-halo">device to device, no splices</text>';
     s += '<text x="66" y="270" text-anchor="middle" class="ws-plabel ws-halo-d">NEUTRAL BAR</text><text x="66" y="330" text-anchor="middle" class="ws-plabel ws-halo-d">GROUND BAR</text>';
     // ---- Terminals on top
     terms.order.forEach(function (tid) { s += screwSVG(terms.map[tid], ctx); });
@@ -806,6 +1005,9 @@
       wires: [], power: false, tripped: false, sw: {}, tester: {}, strikes: 0
     };
     Object.assign(st.sw, allOn(mission));
+    if (mission.start && !(opts.saved && opts.saved.wires)) {
+      st.wires = mission.start.map(function (w) { return { a: w[0], b: w[1], color: w[2] }; });
+    }
     if (opts.saved && opts.saved.wires) {
       st.wires = opts.saved.wires.filter(function (w) { return terms.map[w.a] && terms.map[w.b] && COLORS[w.color]; }).map(function (w) { return { a: w.a, b: w.b, color: w.color }; });
       st.strikes = opts.saved.strikes | 0;
@@ -856,7 +1058,7 @@
       if (st.power) return shock('touch wiring');
       var za = ta.zone, zb = tb.zone;
       var okRoute = (za === 'jbox' || zb === 'jbox');
-      if (!okRoute) {
+      if (!okRoute && mission.route !== 'any') {
         toast('Real cables run panel to junction box, then box to each device. Land one end in the junction box.', 'info');
         return;
       }
@@ -919,8 +1121,15 @@
         toast(ui.meter ? 'Voltage tester ON: tap any screw or wire nut to read volts to ground.' : 'Voltage tester OFF: tap terminals to wire again.', 'probe');
       } else if (name === 'hint') {
         if (mission.free) { toast('Free bench: no job sheet. Run the inspection to check your work.', 'info'); return; }
-        var hn = nextHint(mission, st.wires);
         if (st.power) { toast('Switch the MAIN OFF before running the next conductor.', 'lock'); return; }
+        var bad = wrongWire(mission, st.wires);
+        if (bad >= 0) {
+          var bw = st.wires[bad];
+          ui.selWire = bad; ui.hint = null; ui.showGhost = false;
+          toast('Suspect conductor: ' + COLORS[bw.color].label + ' ' + terms.map[bw.a].name + ' to ' + terms.map[bw.b].name + ' is not on the job sheet. Remove it.', 'alert');
+          sfx('probe'); draw(); return;
+        }
+        var hn = nextHint(mission, st.wires);
         if (!hn) { ui.hint = null; ui.showGhost = false; toast('Every conductor is in. Turn the MAIN ON, test the switches, then run the inspection.', 'check'); }
         else { ui.hint = hn; ui.showGhost = true; ui.color = hn.color; }
         sfx('probe');
@@ -1019,7 +1228,24 @@
       if (sim && live()) chips.push('<span class="ws-chip">' + icon('current') + sim.totalAmps.toFixed(2) + ' A load</span>');
       var rows = '';
       mission.devices.forEach(function (dv) {
-        if (dv.type === 'lamp') {
+        if (dv.type === 'fan') {
+          var fp = sim && live() ? sim.lamps[dv.id] : null;
+          rows += '<div class="ws-ro"><img src="' + IMG.fan + '" alt=""><div><b>' + esc(dv.label) + '</b><span>' + (fp && fp.level > 0.2 ? 'SPINNING . ' + fp.watts.toFixed(0) + ' W . ' + fp.volts.toFixed(0) + ' V' : 'STOPPED') + '</span></div></div>';
+        } else if (dv.type === 'dimmer') {
+          var don = !!st.sw[dv.id], dl = Math.round(100 * dimLevel(st, dv.id));
+          rows += '<div class="ws-ro"><img src="' + IMG.dimmer + '" alt=""><div><b>' + esc(dv.label) + '</b><span>' + (don ? 'ON . ' + dl + '% brightness' : 'OFF') + '</span></div>' +
+            '<button type="button" class="btn sm ghost" data-ws-sw="' + dv.id + '">' + (don ? 'Off' : 'On') + '</button>' +
+            '<button type="button" class="btn sm ghost" data-ws-dim="' + dv.id + ':-1">Dim</button><button type="button" class="btn sm ghost" data-ws-dim="' + dv.id + ':1">Bright</button></div>';
+        } else if (dv.type === 'gfci') {
+          var gp = !!st.tester[dv.id];
+          var gtp = sim && gp ? sim.testers[dv.id] : null;
+          var gi = sim && live() ? sim.gfci[dv.id] : null;
+          rows += '<div class="ws-ro"><img src="' + IMG.gfci + '" alt=""><div><b>' + esc(dv.label) + '</b><span>' +
+            (st.sw[dv.id + ':trip'] ? 'TRIPPED (press RESET)' : gi ? (gi.closed ? 'Armed . protecting LOAD' : 'Will not reset: no power on LINE') : 'no power') +
+            (gp ? ' . Tester: ' + (live() && gtp ? esc(gtp.text) : 'no power') : '') + '</span></div>' +
+            '<button type="button" class="btn sm ghost" data-ws-gfci="' + dv.id + ':test">Test</button><button type="button" class="btn sm ghost" data-ws-gfci="' + dv.id + ':reset">Reset</button>' +
+            '<button type="button" class="btn sm ghost" data-ws-tester="' + dv.id + '">' + (gp ? 'Unplug' : 'Tester') + '</button></div>';
+        } else if (dv.type === 'lamp') {
           var lp = sim && live() ? sim.lamps[dv.id] : null;
           rows += '<div class="ws-ro"><img src="' + (lp && lp.on ? IMG.lampOn : IMG.lamp) + '" alt=""><div><b>' + esc(dv.label) + '</b><span>' + (lp && lp.on ? 'ON . ' + lp.watts.toFixed(0) + ' W . ' + lp.volts.toFixed(0) + ' V' : 'OFF') + '</span></div></div>';
         } else if (dv.type === 'outlet') {
@@ -1034,7 +1260,7 @@
             '<button type="button" class="btn sm ghost" data-ws-sw="' + dv.id + '">Flip 1</button><button type="button" class="btn sm ghost" data-ws-sw="' + dv.id + ':b">Flip 2</button></div>';
         } else {
           var on = !!st.sw[dv.id];
-          rows += '<div class="ws-ro"><img src="' + IMG.switch + '" alt=""><div><b>' + esc(dv.label) + '</b><span>' + (dv.type === 'switch3' ? (on ? 'UP' : 'DOWN') : (on ? 'ON' : 'OFF')) + '</span></div>' +
+          rows += '<div class="ws-ro"><img src="' + IMG.switch + '" alt=""><div><b>' + esc(dv.label) + '</b><span>' + (dv.type === 'switch3' ? (on ? 'UP' : 'DOWN') : dv.type === 'switch4' ? (on ? 'STRAIGHT (I1-O1, I2-O2)' : 'CROSSED (I1-O2, I2-O1)') : (on ? 'ON' : 'OFF')) + '</span></div>' +
             '<button type="button" class="btn sm ghost" data-ws-sw="' + dv.id + '">Flip</button></div>';
         }
       });
@@ -1132,6 +1358,42 @@
           draw();
         };
       });
+      each('[data-ws-dim]', function (el) {
+        el.onclick = function () {
+          var p = el.getAttribute('data-ws-dim').split(':');
+          var cur = dimLevel(st, p[0]);
+          var steps = [0.25, 0.5, 0.75, 1], k = 0;
+          for (var i = 0; i < steps.length; i++) if (Math.abs(steps[i] - cur) < 0.13) k = i;
+          k = Math.max(0, Math.min(steps.length - 1, k + parseInt(p[1], 10)));
+          st.sw[p[0] + ':dim'] = steps[k];
+          if (!st.sw[p[0]]) st.sw[p[0]] = true;
+          sfx('click');
+          if (st.power) resolve(false);
+          draw();
+        };
+      });
+      each('[data-ws-gfci]', function (el) {
+        el.onclick = function (e) {
+          if (e && e.stopPropagation) e.stopPropagation();
+          var p = el.getAttribute('data-ws-gfci').split(':');
+          if (p[1] === 'test') {
+            if (st.sw[p[0] + ':trip']) { toast('GFCI already tripped. Press RESET.', 'info'); return; }
+            st.sw[p[0] + ':trip'] = true;
+            sfx('trip');
+            toast('TEST pressed: GFCI tripped. Its face and every outlet on its LOAD side should now be dead.', 'alert');
+          } else {
+            if (!st.sw[p[0] + ':trip']) { toast('GFCI is not tripped.', 'info'); return; }
+            if (!st.power) { toast('A GFCI can only reset with power on its LINE terminals. Turn the MAIN ON first.', 'lock'); return; }
+            var info = sim && sim.gfci ? sim.gfci[p[0]] : null;
+            if (info && !info.linePowered) { toast('Will not reset: no voltage on the LINE terminals. Is the supply landed on LOAD?', 'alert'); return; }
+            st.sw[p[0] + ':trip'] = false;
+            sfx('click');
+            toast('GFCI reset.', 'refresh');
+          }
+          if (st.power) resolve(false);
+          draw();
+        };
+      });
       each('[data-ws-tester]', function (el) {
         el.onclick = function () {
           var id = el.getAttribute('data-ws-tester');
@@ -1164,6 +1426,8 @@
     missionById: missionById, buildTerminals: buildTerminals,
     simulate: function (missionId, state) { var m = missionById(missionId); return simulate(m, buildTerminals(m), state); },
     inspect: function (missionId, state) { var m = missionById(missionId); return inspect(m, buildTerminals(m), Object.assign({ strikes: 0, sw: {}, tester: {} }, state)); },
-    testerPattern: testerPattern, nextHint: nextHint, mount: mount
+    testerPattern: testerPattern, nextHint: nextHint, wrongWire: wrongWire, mount: mount,
+    addMissions: addMissions, extraMissions: function () { return EXTRA; },
+    DEVICE_DEFS: DEVICE_DEFS, BOX_TYPES: BOX_TYPES
   };
 });

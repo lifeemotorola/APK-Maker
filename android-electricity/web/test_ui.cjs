@@ -358,6 +358,7 @@ async function runSuite() {
   vm.runInContext(fs.readFileSync(path.join(WEB, 'engine.js'), 'utf8'), ctx, { filename: 'engine.js' });
   vm.runInContext(fs.readFileSync(path.join(WEB, 'tools.js'), 'utf8'), ctx, { filename: 'tools.js' });
   vm.runInContext(fs.readFileSync(path.join(WEB, 'workshop.js'), 'utf8'), ctx, { filename: 'workshop.js' });
+  vm.runInContext(fs.readFileSync(path.join(WEB, 'practice.js'), 'utf8'), ctx, { filename: 'practice.js' });
   vm.runInContext(fs.readFileSync(path.join(WEB, 'wclass.js'), 'utf8'), ctx, { filename: 'wclass.js' });
   vm.runInContext(fs.readFileSync(path.join(WEB, 'app.js'), 'utf8'), ctx, { filename: 'app.js' });
 
@@ -636,6 +637,93 @@ async function runSuite() {
   app.querySelector('[data-wjob="w7"]').click();
   assert.strictEqual(app.querySelector('.ws-board'), null, 'Pigtail job still locked (lesson not done)');
   app.querySelector('.navbar [data-go="workshop"]').click();
+
+  // ---- Practice lab: 100+ jobs, filters, build + troubleshoot + GFCI
+  const PRL = ctx.ElecPractice;
+  app.querySelector('#ws-open-practice').click();
+  assert.ok(PRL.PRACTICES.length >= 100, 'At least 100 practices');
+  assert.ok(app.querySelector('.screen-title').textContent.includes('Practice lab'), 'Practice lab opens');
+  assert.strictEqual(app.querySelectorAll('[data-pjob]').length, 30, 'First page shows 30 jobs');
+  app.querySelector('#pl-more').click();
+  assert.strictEqual(app.querySelectorAll('[data-pjob]').length, 60, 'Show more pages in 30 more');
+  app.querySelector('[data-pf="cat:fix"]').click();
+  assert.ok([...app.querySelectorAll('[data-pjob]')].every(el => el.getAttribute('data-pjob').startsWith('f-')), 'Troubleshoot filter shows service calls only');
+  app.querySelector('[data-pf="cat:build"]').click();
+  app.querySelector('[data-pf="lay:D"]').click();
+  assert.ok([...app.querySelectorAll('[data-pjob]')].every(el => PRL.byId(el.getAttribute('data-pjob')).layout === 'D'), 'Enclosure filter: surface conduit only');
+  app.querySelector('[data-pf="dev:gfci"]').click();
+  const gfRows = [...app.querySelectorAll('[data-pjob]')].map(el => el.getAttribute('data-pjob'));
+  assert.ok(gfRows.length >= 3 && gfRows.every(id => PRL.byId(id).devices.some(d => d.type === 'gfci')), 'Device filter: GFCI jobs');
+
+  // Build a GFCI + downstream outlet on surface conduit (no junction box: device to device)
+  app.querySelector('[data-pjob="p-gfci1-D"]').click();
+  assert.ok(app.querySelector('.ws-board'), 'Practice board mounted');
+  assert.ok(!app.querySelector('.ws-board').innerHTML.includes('JUNCTION BOX'), 'Surface conduit board has no junction box');
+  const pg = PRL.byId('p-gfci1-D');
+  for (const [a, b, c] of pg.solution) {
+    app.querySelector(`[data-ws-color="${c}"]`).click();
+    app.querySelector(`[data-term="${a}"]`).click();
+    app.querySelector(`[data-term="${b}"]`).click();
+  }
+  assert.strictEqual(app.querySelectorAll('[data-wire]').length, pg.solution.length, 'Device-to-device conductors accepted without a box');
+  app.querySelector('#ws-main').click();
+  app.querySelector('[data-ws-tester="out1"]').click();
+  assert.ok(app.querySelector('.ws-ros').textContent.includes('Correct wiring'), 'Downstream outlet tests CORRECT');
+  app.querySelector('.ws-ros [data-ws-gfci="gf1:test"]').click();
+  assert.ok(app.querySelector('.ws-ros').textContent.includes('TRIPPED'), 'GFCI TEST trips it');
+  assert.ok(!app.querySelector('.ws-ros').textContent.includes('Correct wiring'), 'Downstream outlet dead after TEST');
+  app.querySelector('.ws-ros [data-ws-gfci="gf1:reset"]').click();
+  assert.ok(app.querySelector('.ws-ros').textContent.includes('Correct wiring'), 'RESET restores protected outlet');
+  app.querySelector('#ws-inspect').click();
+  assert.ok(app.querySelector('#ws-report.pass'), 'GFCI surface-conduit build passes');
+  for (let i = 0; i < 8; i++) await Promise.resolve();
+  assert.strictEqual(JSON.parse(localStorage.getItem('es_state')).pstars['p-gfci1-D'], 3, 'Practice stars saved');
+  assert.ok(app.querySelector('#ws-next-btn'), 'Next practice offered');
+
+  // Troubleshoot: reversed polarity service call
+  app.querySelector('.navbar [data-go="workshop"]').click();
+  app.querySelector('#ws-open-practice').click();
+  app.querySelector('[data-pf="cat:fix"]').click();
+  app.querySelector('[data-pf="lay:all"]').click();
+  app.querySelector('[data-pf="dev:all"]').click();
+  const fx = PRL.byId('f-outlet-rev');
+  while (!app.querySelector('[data-pjob="f-outlet-rev"]') && app.querySelector('#pl-more')) app.querySelector('#pl-more').click();
+  app.querySelector('[data-pjob="f-outlet-rev"]').click();
+  assert.ok(app.querySelector('.pl-symptom').textContent.includes('REVERSED'), 'Service call shows the customer complaint');
+  assert.strictEqual(app.querySelectorAll('[data-wire]').length, fx.start.length, 'Service call starts pre-wired');
+  app.querySelector('#ws-main').click();
+  app.querySelector('[data-ws-tester="out1"]').click();
+  assert.ok(app.querySelector('.ws-ros').textContent.includes('reversed'), 'Tester shows reversed polarity');
+  app.querySelector('#ws-main').click();
+  app.querySelector('#ws-restart').click();
+  assert.strictEqual(app.querySelectorAll('[data-wire]').length, fx.start.length, 'Reset service call restores the faulty board');
+  // Fix it: "Next wire" points at each suspect conductor; remove it, then run the missing ones
+  let removed = 0;
+  for (let pass = 0; pass < 8; pass++) {
+    app.querySelector('#ws-hint').click();
+    const rm = app.querySelector('#ws-status [data-ws-act="remove"]');
+    if (!rm) break;
+    rm.click(); removed++;
+  }
+  assert.ok(removed >= 1, 'Hint located the faulty conductor(s): ' + removed);
+  const key = (x, y, c) => [x, y].sort().join('|') + '|' + c;
+  const kept = new Set(fx.start.map(w => key(w[0], w[1], w[2])).filter(k => fx.solution.some(w => key(w[0], w[1], w[2]) === k)));
+  for (const [a, b, c] of fx.solution) {
+    if (kept.has(key(a, b, c))) continue;
+    app.querySelector(`[data-ws-color="${c}"]`).click();
+    app.querySelector(`[data-term="${a}"]`).click();
+    app.querySelector(`[data-term="${b}"]`).click();
+  }
+  app.querySelector('#ws-inspect').click();
+  assert.ok(app.querySelector('#ws-report.pass'), 'Reversed-polarity service call fixed and signed off');
+
+  // Wiring class: new GFCI lesson uses generated step explanations
+  app.querySelector('.navbar [data-go="workshop"]').click();
+  app.querySelector('#ws-open-class').click();
+  assert.strictEqual(app.querySelectorAll('[data-wlesson]').length, 15, '15 wiring class lessons');
+  app.querySelector('[data-wlesson="c10"]').click();
+  assert.ok(app.querySelector('#ws-status .ws-why'), 'GFCI lesson explains each step');
+  app.querySelector('.navbar [data-go="workshop"]').click();
   app.querySelector('[data-wjob="w1"]').click();
   assert.ok(app.querySelector('#ws-host .ws-board'), 'Workshop wiring board rendered');
   assert.ok(app.querySelector('[data-term="panel.load"]') && app.querySelector('[data-term="jb.A"]') && app.querySelector('[data-term="sw1.s1"]') && app.querySelector('[data-term="lamp1.L"]'), 'Panel, junction box, switch and lamp terminals present');
@@ -830,7 +918,7 @@ async function runSuite() {
   assert.ok(app.querySelector('.hero'), 'Reset returns cleanly to Home');
   assert.strictEqual(runtimeErrors.length, 0, 'Zero console/runtime errors across entire app');
 
-  console.log(`UI tests: PASS (Home, Sandbox + 7 presets + Probe meter + Undo/Redo + Saved slots, Toolkit 5 calculators, 6 Fault Labs, Wiring Class (9 lessons, guided wiring, quizzes, 2-gang), Wiring Workshop (wire/power/test/inspect/shock/short/tester), all ${topicsJSON.topics.length} lessons + ${liveSimLessons} live sims + search/bookmarks, ${guideJSON.chapters.length} guide chapters, 34-q Final Exam + Certificate, Android bridge)`);
+  console.log(`UI tests: PASS (Home, Sandbox + 7 presets + Probe meter + Undo/Redo + Saved slots, Toolkit 5 calculators, 6 Fault Labs, Wiring Class (15 lessons, guided wiring, quizzes, 2-gang), Practice Lab (100+ jobs, filters, surface-conduit GFCI build, TEST/RESET, service-call fix), Wiring Workshop (wire/power/test/inspect/shock/short/tester), all ${topicsJSON.topics.length} lessons + ${liveSimLessons} live sims + search/bookmarks, ${guideJSON.chapters.length} guide chapters, 34-q Final Exam + Certificate, Android bridge)`);
 }
 
 runSuite().catch(err => {

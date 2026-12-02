@@ -9,7 +9,7 @@ const path = require('path');
 const vm = require('vm');
 const ctx = vm.createContext({ Math, JSON, Object, Array, String, Number, Boolean, isFinite, parseInt, parseFloat });
 ctx.window = ctx;
-for (const f of ['engine.js', 'workshop.js', 'wclass.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, f), 'utf8'), ctx, { filename: f });
+for (const f of ['engine.js', 'workshop.js', 'practice.js', 'wclass.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, f), 'utf8'), ctx, { filename: f });
 const WS = ctx.ElecWorkshop;
 
 let failures = 0;
@@ -83,11 +83,12 @@ check('next-wire hint follows job sheet', h && h.index === 3);
 
 // Wiring class: every guided lesson explains each job-sheet step exactly once.
 const WC = ctx.ElecWiringClass;
-check('wiring class has 9 lessons', WC.LESSONS.length === 9);
+check('wiring class has 15 lessons', WC.LESSONS.length === 15);
 for (const L of WC.LESSONS) {
   if (L.mission) {
     const m = WS.missionById(L.mission);
-    check(L.id + ' guided steps match ' + m.id + ' (' + m.solution.length + ')', m.id === L.mission && (L.whys || []).length === m.solution.length, (L.whys || []).length + ' whys');
+    const wy = L.whys || m.whys || [];
+    check(L.id + ' guided steps match ' + m.id + ' (' + m.solution.length + ')', m.id === L.mission && wy.length === m.solution.length, wy.length + ' whys');
   }
   check(L.id + ' quiz answers valid', L.quiz.length >= 3 && L.quiz.every(q => q.a >= 0 && q.a < q.o.length && q.why));
 }
@@ -100,6 +101,55 @@ for (const c of [[true, true], [true, false], [false, true], [false, false]]) {
 // Pigtailed receptacles both correct.
 s = WS.simulate('w7', { wires: W(WS.missionById('w7').solution), power: true, tripped: false, sw: {}, tester: { out1: true, out2: true } });
 check('pigtailed receptacles both read CORRECT', s.testers.out1.code === 'correct' && s.testers.out2.code === 'correct');
+
+// ---- Practice lab: 100+ generated hands-on jobs, every one proven on the MNA solver
+const PR = ctx.ElecPractice;
+check('practice lab has at least 100 jobs', PR.PRACTICES.length >= 100, PR.PRACTICES.length + ' jobs');
+check('practice lab covers 4 enclosures', ['J', 'S', 'L', 'D'].every(k => PR.PRACTICES.some(p => p.layout === k && p.category === 'build')));
+check('practice lab has 60+ troubleshooting calls', PR.fixes().length >= 60, PR.fixes().length + ' calls');
+let solBad = [], faultBad = [], idsSeen = {};
+for (const p of PR.PRACTICES) {
+  if (idsSeen[p.id]) solBad.push('dup ' + p.id); idsSeen[p.id] = 1;
+  const r = WS.inspect(p.id, { wires: W(p.solution) });
+  if (!(r.pass && r.stars === 3)) solBad.push(p.id);
+  if (p.whys.length !== p.solution.length) solBad.push(p.id + ' whys');
+  if (p.start) {
+    const r2 = WS.inspect(p.id, { wires: W(p.start) });
+    if (r2.pass) faultBad.push(p.id);
+  }
+}
+check('every practice solution passes inspection with 3 stars', !solBad.length, solBad.slice(0, 5).join(', '));
+check('every service-call board fails until fixed', !faultBad.length, faultBad.slice(0, 5).join(', '));
+// GFCI behaviour
+const g1 = PR.byId('p-gfci1-J');
+s = WS.simulate(g1.id, { wires: W(g1.solution), power: true, tripped: false, sw: {}, tester: { gf1: true, out1: true } });
+check('GFCI armed: face + downstream CORRECT', s.testers.gf1.code === 'correct' && s.testers.out1.code === 'correct' && s.gfci.gf1.closed);
+s = WS.simulate(g1.id, { wires: W(g1.solution), power: true, tripped: false, sw: { 'gf1:trip': true }, tester: { gf1: true, out1: true } });
+check('GFCI TEST: face and downstream dead', s.testers.gf1.code === 'open-hot' && s.testers.out1.code === 'open-hot');
+const gl = PR.byId('f-gfci1-gfload');
+s = WS.simulate(gl.id, { wires: W(gl.start), power: true, tripped: false, sw: {}, tester: { gf1: true, out1: true } });
+check('GFCI fed on LOAD: face dead, will not reset', s.testers.gf1.code === 'open-hot' && !s.gfci.gf1.linePowered);
+const gu = PR.byId('f-gfci1-gfunprot');
+s = WS.simulate(gu.id, { wires: W(gu.start), power: true, tripped: false, sw: { 'gf1:trip': true }, tester: { gf1: true, out1: true } });
+check('Outlet on GFCI LINE side stays live after TEST (unprotected)', s.testers.out1.code === 'correct');
+// Dimmer
+const dmp = PR.byId('p-dimmer-J');
+const dimW = lv => WS.simulate(dmp.id, { wires: W(dmp.solution), power: true, tripped: false, sw: { dm1: true, 'dm1:dim': lv }, tester: {} }).lamps.lamp1.watts;
+check('dimmer 100% = 100 W, 50% = 50 W, 25% = 25 W', Math.abs(dimW(1) - 100) < 2 && Math.abs(dimW(0.5) - 50) < 2 && Math.abs(dimW(0.25) - 25) < 2, [dimW(1), dimW(0.5), dimW(0.25)].map(x => x.toFixed(1)).join('/'));
+// Fan
+const fp = PR.byId('p-fan-D');
+s = WS.simulate(fp.id, { wires: W(fp.solution), power: true, tripped: false, sw: { sw1: true }, tester: {} });
+check('fan on surface conduit spins at 60 W', s.lamps.fan1.on && Math.abs(s.lamps.fan1.watts - 60) < 2);
+// 4-way truth table (8 combos are the checks themselves)
+check('4-way circuit has 8 verified switch combinations', PR.byId('p-fourway-S').checks.length === 8);
+// Switched neutral fault is caught by the inspector, not by the lamp
+const swn = PR.byId('f-switched-swneu');
+const rs = WS.inspect(swn.id, { wires: W(swn.start) });
+check('switched neutral: lamp works but inspection fails on code', rs.functional.every(f => f.ok) && !rs.pass && rs.codes.some(c => !c.ok && /neutral/i.test(c.title)));
+// Dead short fault trips the breaker
+const sh = PR.byId('f-switched-short');
+s = WS.simulate(sh.id, { wires: W(sh.start), power: true, tripped: false, sw: { sw1: true }, tester: {} });
+check('dead-short service call trips the breaker when switched ON', s.tripped);
 
 if (failures) { console.log('\n' + failures + ' WORKSHOP TEST(S) FAILED'); process.exit(1); }
 console.log('\nALL WORKSHOP TESTS PASSED');

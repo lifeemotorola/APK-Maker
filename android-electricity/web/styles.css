@@ -485,3 +485,23 @@ input[type=range]{width:100%;accent-color:var(--accent);height:26px}
 .wl-done{border:2px solid var(--good)}
 .tag .ico{width:13px;height:13px;vertical-align:-2px;display:inline-block}
 .wl-row .lr-sub{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+/* ---- Practice lab ---- */
+.pl-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.pl-stats>div{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:10px 6px;text-align:center}
+.pl-stats b{display:block;font-size:20px}
+.pl-stats span{font-size:11.5px;color:var(--muted)}
+.pl-chips{display:flex;flex-wrap:wrap;gap:6px}
+.pl-chip{border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer}
+.pl-chip.on{background:var(--accent);border-color:var(--accent);color:#1a1300}
+.pl-chip small{opacity:.7}
+.pl-row h4{white-space:normal}
+.lesson-row .num.pl-fix{background:rgba(255,159,28,.16);color:#c76a00;border-color:rgba(255,159,28,.5)}
+.lesson-row .num .ico{width:16px;height:16px}
+.tag.pl-tag-fix{color:#c76a00;border-color:rgba(255,159,28,.5)}
+.pl-call{border:2px solid rgba(255,159,28,.55)}
+.pl-call .ico{width:16px;height:16px;vertical-align:-2px}
+.pl-symptom{background:rgba(255,159,28,.12);border-radius:10px;padding:8px 10px;font-size:14px;margin-top:4px}
+.ws-fan{transform-box:view-box}
+.ws-fan.spin{animation:ws-spin .6s linear infinite}
+@keyframes ws-spin{to{transform:rotate(360deg)}}
+.ws-gl{font-size:5.6px;font-weight:800;letter-spacing:.3px}

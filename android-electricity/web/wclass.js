@@ -299,6 +299,140 @@
         { q: 'The travelers connect...', o: ['T1 to T1 and T2 to T2', 'COMMON to COMMON', 'T1 to neutral', 'Ground to T2'], a: 0, why: 'Travelers link the brass screws of the two switches.' },
         { q: 'Both switches are DOWN. The light is...', o: ['ON', 'OFF', 'Dim', 'Tripped'], a: 0, why: 'Both pick traveler 2, so the path is complete and the light is ON.' }
       ]
+    },
+    {
+      id: 'c10', title: 'GFCI receptacle (LINE and LOAD)', device: 'gfci', mission: 'p-gfci1-J', whys: null,
+      goal: 'Install a GFCI and use its LOAD terminals to protect a second outlet downstream.',
+      intro: 'A GFCI (ground fault circuit interrupter) compares the current going out on the hot with the current coming back on the neutral. If more than about 5 mA is missing, it is leaking through something, maybe a person, and the GFCI trips in a fraction of a second. It has two pairs of screws: LINE, where the supply lands, and LOAD, which feeds outlets further down the run so they are protected too.',
+      anatomy: [
+        { img: 'gfci', name: 'GFCI receptacle', text: 'TEST trips it on purpose, RESET re-arms it. Required in bathrooms, kitchens, outdoors and garages.' },
+        { dot: 'brass', name: 'LINE hot (brass, top)', text: 'The black supply from the breaker. Usually under a sticker that says LINE.' },
+        { dot: 'silver', name: 'LINE neutral (silver, top)', text: 'The white supply neutral.' },
+        { dot: 'brass', name: 'LOAD hot (brass, bottom)', text: 'Feeds the hot of downstream outlets. They lose power when the GFCI trips.' },
+        { dot: 'silver', name: 'LOAD neutral (silver, bottom)', text: 'Downstream neutral must return through the GFCI or it will trip constantly.' },
+        { dot: 'green', name: 'Green screw', text: 'Ground. A GFCI still protects people without a ground, but bond it whenever one exists.' }
+      ],
+      rules: [
+        'The supply always lands on LINE. Fed on LOAD, a modern GFCI refuses to reset and its face stays dead.',
+        'Only what is wired to LOAD is protected. Outlets spliced to the LINE side are not.',
+        'Keep the LOAD hot and LOAD neutral together: both downstream conductors go to the LOAD pair.',
+        'Press TEST after installing: the GFCI and every protected outlet must go dead. Press RESET to restore.'
+      ],
+      quiz: [
+        { q: 'Where does the supply from the breaker land on a GFCI?', o: ['LOAD terminals', 'LINE terminals', 'Either pair', 'The green screw'], a: 1, why: 'Supply on LINE. LOAD only feeds protected outlets downstream.' },
+        { q: 'You press TEST and the downstream outlet stays live. Why?', o: ['It is fed from the LINE side, so it is not protected', 'The breaker is too small', 'The neutral is reversed', 'This is normal'], a: 0, why: 'Only outlets fed from LOAD lose power when the GFCI trips.' },
+        { q: 'A GFCI trips when...', o: ['The lamp is too bright', 'Hot and neutral currents differ by about 5 mA', 'The voltage reaches 120 V', 'Two outlets are connected'], a: 1, why: 'Missing current is leaking to ground, possibly through a person.' }
+      ]
+    },
+    {
+      id: 'c11', title: 'Dimmer switch', device: 'dimmer', mission: 'p-dimmer-J', whys: null,
+      goal: 'Wire a dimmer in place of a switch and control the brightness of the light.',
+      intro: 'A dimmer goes exactly where a single-pole switch goes: in the HOT leg, between the line and the lamp. Inside, it chops part of each AC cycle so the lamp gets less power. On the board you can turn it on, off, and step the brightness from 25 to 100 percent and watch the watts change live.',
+      anatomy: [
+        { img: 'dimmer', name: 'Rotary dimmer', text: 'Push for on and off, turn for brightness. Rated in watts: never exceed it.' },
+        { dot: 'brass', name: 'Line screw (brass)', text: 'Always-hot black from the breaker.' },
+        { dot: 'brass', name: 'Load screw (brass)', text: 'Switched, dimmed hot to the lamp brass L screw.' },
+        { dot: 'green', name: 'Green screw', text: 'Ground for the metal strap.' }
+      ],
+      rules: [
+        'Wire a dimmer in the hot leg, never in the neutral.',
+        'Neutral bypasses the dimmer and goes straight to the lamp N screw.',
+        'Check the dimmer watt rating against the total lamp load.',
+        'Use dimmable lamps; a plain fan motor needs a fan speed control, not a light dimmer.'
+      ],
+      quiz: [
+        { q: 'A dimmer is wired...', o: ['In the neutral', 'In the hot leg like a switch', 'Across hot and neutral', 'To the ground bar'], a: 1, why: 'It replaces a switch, so it sits in the hot leg.' },
+        { q: 'At 25 percent the 100 W lamp uses about...', o: ['100 W', '25 W', '0 W', '200 W'], a: 1, why: 'Power scales with the setting; the board shows it live.' },
+        { q: 'The neutral to the lamp...', o: ['Goes through the dimmer', 'Goes straight to the lamp N screw', 'Is not needed', 'Goes to ground'], a: 1, why: 'Neutral is never switched or dimmed.' }
+      ]
+    },
+    {
+      id: 'c12', title: 'Ceiling fan + light (2-gang)', device: 'fan', mission: 'p-fanlight-J', whys: null,
+      goal: 'Run a fan and a light separately from a 2-gang switch.',
+      intro: 'Many rooms have a ceiling fan with its own light. Using a 2-gang switch, the line lands once on L / COM, gang 1 output feeds the fan motor and gang 2 output feeds the light. Both loads share the neutral. On the board the fan spins when its gang is ON.',
+      anatomy: [
+        { img: 'fan', name: 'Ceiling fan', text: 'Motor leads: black (L) for power, white (N) for neutral. Hang it from a fan-rated box.' },
+        { img: 'switch2', name: '2-gang switch', text: 'One line-in screw bridged to two outputs, one per rocker.' },
+        { dot: 'brass', name: 'L1 / L2 outputs', text: 'Gang 1 to the fan, gang 2 to the light: label them so the customer knows which is which.' },
+        { dot: 'silver', name: 'Shared neutral', text: 'Fan N and light N splice together with the neutral from the panel.' }
+      ],
+      rules: [
+        'One line hot on COM feeds both gangs through the internal bridge.',
+        'Each load gets its own switched leg.',
+        'Fans must hang from a box rated for fan support.',
+        'Neutrals of both loads splice to the circuit neutral, never to a switch.'
+      ],
+      quiz: [
+        { q: 'Gang 1 is ON, gang 2 OFF. What runs?', o: ['Only the fan', 'Only the light', 'Both', 'Neither'], a: 0, why: 'Gang 1 output feeds the fan.' },
+        { q: 'How many neutral conductors go to the switch?', o: ['One', 'Two', 'None', 'Three'], a: 2, why: 'Switches break the hot; neutrals splice in the box.' },
+        { q: 'A ceiling fan must hang from...', o: ['Any plastic box', 'A fan-rated box', 'The switch box', 'The panel'], a: 1, why: 'A fan is heavy and vibrates; the box must be rated for it.' }
+      ]
+    },
+    {
+      id: 'c13', title: 'Switch loop: two boxes', device: 'jbox', mission: 'p-switched-L', whys: null,
+      goal: 'Feed the ceiling box first, then drop a switch loop down to the switch box.',
+      intro: 'Not every job has one big junction box in the middle. Often the power cable arrives at the ceiling box, and a second cable, the switch loop, runs down the wall to the switch box. You only need a wire nut where three or more conductors meet; a straight run of two goes screw to screw. Both metal boxes must be bonded to ground.',
+      anatomy: [
+        { img: 'jbox', name: 'Ceiling box', text: 'Where the supply arrives and the lamp mounts. Grounds splice here.' },
+        { img: 'switch', name: 'Switch box', text: 'Holds the switch. The loop brings an always-hot and returns the switched leg.' },
+        { img: 'wirenut', name: 'Splice only where needed', text: 'A nut joins three or more conductors. Two-point runs need no splice.' },
+        { dot: 'wgreen', name: 'Ground in both boxes', text: 'Each box has its own ground nut and box screw, linked by the ground in the cable.' }
+      ],
+      rules: [
+        'Power comes into the ceiling box first; the switch loop drops to the switch.',
+        'The loop carries the always-hot down and the switched leg back up.',
+        'Splice only where three or more conductors meet.',
+        'Bond BOTH metal boxes to ground.'
+      ],
+      quiz: [
+        { q: 'In a switch loop, the cable to the switch carries...', o: ['Neutral and ground only', 'Always-hot down, switched leg back', 'Two neutrals', 'Nothing'], a: 1, why: 'A switch only needs the hot and the switched return.' },
+        { q: 'When is a wire nut needed?', o: ['Always', 'Where three or more conductors meet', 'Never', 'Only on neutrals'], a: 1, why: 'Two conductors can just run screw to screw.' },
+        { q: 'How many boxes must be bonded to ground?', o: ['Only the ceiling box', 'Only the switch box', 'Both', 'Neither'], a: 2, why: 'Every metal box gets a ground.' }
+      ]
+    },
+    {
+      id: 'c14', title: 'Surface conduit: feed-through outlets', device: 'outlet', mission: 'p-light2out-D', whys: null,
+      goal: 'Wire a light and two outlets with no junction box, feeding through the receptacle screw pairs.',
+      intro: 'In surface conduit (common in block-wall buildings) cables run device to device in pipe, with no central junction box. A duplex receptacle has two brass and two silver screws joined by a metal tab, so the supply lands on one pair and continues to the next device from the other pair. Grounds home-run to the ground bar.',
+      anatomy: [
+        { img: 'outlet', name: 'Duplex receptacle', text: 'Two screws per side, bridged by break-off tabs: feed in on one, out on the other.' },
+        { dot: 'brass', name: 'Brass pair', text: 'Hot in on the top screw, hot out to the next device on the bottom screw.' },
+        { dot: 'silver', name: 'Silver pair', text: 'Neutral in and neutral out, the same way.' },
+        { dot: 'green', name: 'Green screw', text: 'One ground per device, run back to the ground bar.' }
+      ],
+      rules: [
+        'One conductor per screw: use the second screw of the pair to continue.',
+        'Hot continues on brass, neutral on silver. Never mix them.',
+        'A lamp holder has one screw per side, so it is the end of a run.',
+        'Every device still needs a ground.'
+      ],
+      quiz: [
+        { q: 'How does power continue past a receptacle without a nut?', o: ['From the second screw of the same pair', 'From the green screw', 'Through the neutral', 'It cannot'], a: 0, why: 'The metal tab joins both screws on a side.' },
+        { q: 'Which device ends a run?', o: ['A duplex receptacle', 'A lamp holder', 'The panel', 'A wire nut'], a: 1, why: 'It has only one L and one N screw.' },
+        { q: 'If you break the brass tab of a receptacle...', o: ['Nothing changes', 'Top and bottom halves get separate hots', 'It becomes a GFCI', 'Neutral is lost'], a: 1, why: 'That is how a half-switched outlet is made.' }
+      ]
+    },
+    {
+      id: 'c15', title: '4-way: three switch locations', device: 'switch', mission: 'p-fourway-S', whys: null,
+      goal: 'Control one light from three places with two 3-way switches and a 4-way in the middle.',
+      intro: 'Add a 4-way switch between two 3-ways and the light can be controlled from any number of places. The 4-way has four traveler screws: an IN pair from the first 3-way and an OUT pair to the last 3-way. Flipping it swaps the travelers between straight and crossed.',
+      anatomy: [
+        { img: 'switch', name: '4-way switch', text: 'No ON or OFF marks: it only swaps two travelers.' },
+        { dot: 'dark', name: 'IN pair (I1, I2)', text: 'Travelers from the first 3-way switch.' },
+        { dot: 'brass', name: 'OUT pair (O1, O2)', text: 'Travelers on to the last 3-way switch.' },
+        { dot: 'dark', name: '3-way COMMON', text: 'Line hot on the first 3-way COMMON; the last 3-way COMMON feeds the lamp.' }
+      ],
+      rules: [
+        'Line to COMMON of the first 3-way; COMMON of the last 3-way to the lamp.',
+        'Travelers from the first 3-way land on the 4-way IN pair.',
+        'The 4-way OUT pair runs to the last 3-way travelers.',
+        'Never mix one IN and one OUT traveler from the same side.'
+      ],
+      quiz: [
+        { q: 'How many 3-way switches does a 4-way circuit need?', o: ['None', 'One', 'Two', 'Four'], a: 2, why: 'One at each end; 4-ways go in between.' },
+        { q: 'Flipping the 4-way...', o: ['Breaks the neutral', 'Swaps the travelers straight or crossed', 'Turns off the breaker', 'Feeds the ground'], a: 1, why: 'Swapping travelers always changes the light state.' },
+        { q: 'Where does the line hot land?', o: ['On the 4-way IN pair', 'On COMMON of the first 3-way', 'On the lamp N', 'On the 4-way OUT pair'], a: 1, why: 'Line to COMMON of the first 3-way.' }
+      ]
     }
   ];
 
