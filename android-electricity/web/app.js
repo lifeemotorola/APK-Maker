@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  var APP_VERSION = '2.6';
+  var APP_VERSION = '2.7';
   var APP_AUTHOR = 'Emmanuel Suah';
   var Engine = window.ElecEngine;
   var Tools = window.ElecTools;
@@ -174,7 +174,7 @@
     return {
       quiz: {}, done: {}, exam: null, name: '', theme: 'day', simView: 'real',
       sound: true, stars: {}, labs: {}, savedCircuits: [], activeTool: 'resistor',
-      days: {}, sandbox: null, workshop: {}, wstars: {}, wclass: {}, pwork: {}, pstars: {}, astudied: {}, astars: {}, bench: null, rate: 0.15, home: null, solar: null, estars: {}
+      days: {}, sandbox: null, workshop: {}, wstars: {}, wclass: {}, pwork: {}, pstars: {}, astudied: {}, astars: {}, bench: null, rate: 0.15, home: null, solar: null, estars: {}, gym: null
     };
   }
   var S = defaultState();
@@ -1373,6 +1373,11 @@
       case 'solar': renderSolar(); break;
       case 'echal': renderEnergyChallenges(); break;
       case 'ejob': renderEnergyJob(screen.id); break;
+      case 'gym': renderGym(); break;
+      case 'gymtopic': renderGymTopic(screen.id); break;
+      case 'gymrun': renderGymRun(screen); break;
+      case 'gymformulas': renderGymFormulas(); break;
+      case 'gymbadges': renderGymBadges(); break;
       case 'pjob': renderPracticeJob(screen.id); break;
       case 'guide': renderGuide(); break;
       case 'guideChapter': renderGuideChapter(screen.id); break;
@@ -1429,8 +1434,10 @@
           '<span class="chip">' + I('plug') + applStudied() + ' / ' + applTotal() + ' appliances</span>' +
           '<span class="chip">' + I('wrench') + solvedLabCount() + ' / ' + totalLabs + ' fault labs</span>' +
           '<span class="chip">' + I('flame') + streak() + ' day streak</span>' +
+          '<span class="chip">' + I('award') + 'Level ' + gymRank().level + ' ' + esc(gymRank().title) + '</span>' +
         '</div>' +
         '<button class="btn big amber" data-go="workshop" id="home-workshop">' + I('cable') + ' Hands-on wiring workshop</button>' +
+        '<button class="btn big ghost" id="home-gym">' + I('zap') + ' Exercise gym: ' + Gym.bookTotal() + ' exercises, daily workout, speed drill</button>' +
         '<button class="btn big ghost" id="home-wclass">' + I('book') + ' Wiring class: step-by-step lessons</button>' +
         '<button class="btn big ghost" id="home-practice">' + I('target') + ' Practice lab: ' + practiceTotal() + ' hands-on jobs</button>' +
         '<button class="btn big ghost" id="home-appl">' + I('plug') + ' Appliances: ' + applTotal() + ' guide, load bench, ' + aprList().length + ' challenges</button>' +
@@ -1460,6 +1467,7 @@
     var hpr = $('#home-practice', app); if (hpr) hpr.onclick = function () { go('practice'); };
     var hap = $('#home-appl', app); if (hap) hap.onclick = function () { go('appl'); };
     var hen = $('#home-energy', app); if (hen) hen.onclick = function () { go('energy'); };
+    var hgy = $('#home-gym', app); if (hgy) hgy.onclick = function () { go('gym'); };
     bindHardwareCards();
   }
   function card(icon, title, body) {
@@ -1484,6 +1492,12 @@
         '<div class="progressbar" style="margin-top:8px"><i style="width:' + (100 * applStudied() / Math.max(1, applTotal())) + '%"></i></div></div>' +
         I('chevR') +
       '</div>' +
+      '<div class="card level-card" id="learn-open-gym" style="margin-bottom:12px">' +
+        '<div class="lc-ico">' + I('zap') + '</div>' +
+        '<div style="flex:1"><h3>Exercise gym</h3><p>Practise what you learn: ' + Gym.TOPICS.length + ' skills, ' + Gym.bookTotal() + ' book exercises, a daily workout and a speed drill (' + gymS().correct + ' solved).</p>' +
+        '<div class="progressbar" style="margin-top:8px"><i style="width:' + (100 * gymBookDone() / Gym.bookTotal()) + '%"></i></div></div>' +
+        I('chevR') +
+      '</div>' +
       '<div id="learn-results"></div>' +
       '<div class="card-list" id="levels-list">' +
         COURSE.levels.map(function (lv) {
@@ -1502,6 +1516,7 @@
     var wkBtn = $('#learn-open-workshop', app); if (wkBtn) wkBtn.onclick = function () { goTab('workshop'); };
     var wcBtn = $('#learn-open-wclass', app); if (wcBtn) wcBtn.onclick = function () { go('wclass'); };
     var apBtn = $('#learn-open-appl', app); if (apBtn) apBtn.onclick = function () { go('appl'); };
+    var gyBtn = $('#learn-open-gym', app); if (gyBtn) gyBtn.onclick = function () { go('gym'); };
     var starOnly = false;
     var sInput = $('#learn-search', app), sRes = $('#learn-results', app), lvList = $('#levels-list', app), stBtn = $('#learn-star-filter', app);
     function updateFilter() {
@@ -2029,6 +2044,12 @@
         '<p>Diagnose and repair 6 realistic circuit faults (' + solvedLabCount() + ' / ' + totalLabs + ' solved).</p></div>' +
         I('chevR') +
       '</div>' +
+      '<div class="card level-card" id="tools-go-gym" style="margin-bottom:12px">' +
+        '<div class="lc-ico">' + I('zap') + '</div>' +
+        '<div style="flex:1"><h3>Exercise gym</h3>' +
+        '<p>' + Gym.bookTotal() + ' calculation and code exercises with worked solutions, a daily workout, a 60-second speed drill and mistake review.</p></div>' +
+        I('chevR') +
+      '</div>' +
       '<div class="card level-card" id="tools-go-energy" style="margin-bottom:12px">' +
         '<div class="lc-ico">' + I('sun') + '</div>' +
         '<div style="flex:1"><h3>Energy and Solar Designer</h3>' +
@@ -2057,6 +2078,7 @@
     $('#tools-go-workshop', app).onclick = function () { goTab('workshop'); };
     $('#tools-go-bench', app).onclick = function () { go('bench'); };
     $('#tools-go-energy', app).onclick = function () { go('energy'); };
+    $('#tools-go-gym', app).onclick = function () { go('gym'); };
     $all('[data-tool-tab]', app).forEach(function (b) {
       b.onclick = function () {
         S.activeTool = b.getAttribute('data-tool-tab');
@@ -3401,6 +3423,327 @@
     };
   }
 
+  /* ============================== EXERCISE GYM ============================ */
+  /* v2.7: 43 skills x 3 levels of generated exercises with worked solutions, */
+  /* daily workout, 60 s speed drill, mistake review, exercise book, XP ranks */
+  /* and badges. Engine: gym.js (window.ElecGym).                            */
+  var Gym = window.ElecGym;
+  var GY = { lv: {}, unit: 'all' };
+  var GLV = { 1: 'Easy', 2: 'Medium', 3: 'Hard' };
+  function gymS() {
+    var g = S.gym || (S.gym = {});
+    g.xp = g.xp || 0; g.hist = g.hist || {}; g.book = g.book || {}; g.daily = g.daily || {};
+    g.mistakes = g.mistakes || []; g.total = g.total || 0; g.correct = g.correct || 0;
+    g.speedBest = g.speedBest || 0; g.bestCombo = g.bestCombo || 0; g.fixed = g.fixed || 0;
+    return g;
+  }
+  function gymBookDone(topicId) {
+    var b = gymS().book;
+    return Object.keys(b).filter(function (k) { return !topicId || k.split(':')[0] === topicId; }).length;
+  }
+  function gymMastered(id) { var hh = gymS().hist[id]; return !!hh && hh.length >= 10 && Gym.mastery(hh) >= 0.9; }
+  function gymStats() {
+    var g = gymS(), dd = Object.keys(g.daily).filter(function (k) { return g.daily[k].done && !g.daily[k].replay; });
+    return {
+      correct: g.correct, total: g.total, dailyDone: dd.length,
+      perfectDaily: dd.filter(function (k) { return g.daily[k].score >= 10; }).length,
+      streak: streak(), speedBest: g.speedBest, bestCombo: g.bestCombo,
+      mastered: Gym.TOPICS.filter(function (t) { return gymMastered(t.id); }).length,
+      unitsMastered: Gym.UNITS.filter(function (u) { return Gym.topicsInUnit(u.id).every(function (t) { return gymMastered(t.id); }); }).length,
+      book: gymBookDone(), fixed: g.fixed,
+      workshop: workshopDoneCount(), practice: practiceDoneCount(), energy: enDone()
+    };
+  }
+  function gymBadges() { return Gym.badges(gymStats()); }
+  function gymBadgeCount() { return gymBadges().filter(function (b) { return b.got; }).length; }
+  function gymRank() { return Gym.rank(gymS().xp); }
+  function gymRankHTML() {
+    var rk = gymRank();
+    return '<div class="card gym-rank"><span class="gym-rank-ico">' + I('award') + '<b>' + rk.level + '</b></span>' +
+      '<div style="flex:1;min-width:0"><div class="row-between"><b>' + esc(rk.title) + '</b><span class="count">' + rk.xp + ' XP</span></div>' +
+      '<div class="gym-mbar"><i style="width:' + Math.round(100 * rk.pct) + '%"></i></div>' +
+      '<small class="muted">' + (rk.next ? (rk.next - rk.xp) + ' XP to ' + esc(rk.nextTitle) : 'Top rank reached') + '</small></div></div>';
+  }
+  function gymVisual(ex) {
+    if (!ex.visual) return '';
+    if (ex.visual.type === 'img') return '<div class="gym-visual"><img src="' + ex.visual.src + '" alt=""></div>';
+    return '<div class="gym-visual">' + ex.visual.svg + '</div>';
+  }
+  function gymSwatch(cols) {
+    if (!cols || !cols.length) return '';
+    return '<span class="gym-sw">' + cols.map(function (c) { return '<i style="background:' + c + '"></i>'; }).join('') + '</span>';
+  }
+  function gymMode(id, icon, title, desc, cls) {
+    return '<button type="button" class="card gym-mode' + (cls ? ' ' + cls : '') + '" id="' + id + '"><span class="gym-mode-ico">' + I(icon) + '</span>' +
+      '<span class="gym-mode-t"><b>' + esc(title) + '</b><small>' + esc(desc) + '</small></span>' + I('chevR') + '</button>';
+  }
+
+  function renderGym() {
+    var g = gymS(), today = dayStr(new Date()), dd = g.daily[today];
+    var acc = g.total ? Math.round(100 * g.correct / g.total) : 0;
+    var units = Gym.UNITS.filter(function (u) { return GY.unit === 'all' || u.id === GY.unit; });
+    h(topbar('Exercise Gym', true) +
+      '<div class="screen-title">Exercise gym</div>' +
+      '<div class="screen-sub">' + Gym.bookTotal() + ' numbered exercises plus endless practice across ' + Gym.TOPICS.length + ' skills. Every answer comes with a worked solution.</div>' +
+      gymRankHTML() +
+      '<div class="pl-stats" style="grid-template-columns:repeat(4,1fr)"><div><b>' + g.correct + '</b><span>correct</span></div><div><b>' + acc + '%</b><span>accuracy</span></div><div><b>' + streak() + '</b><span>day streak</span></div><div><b>' + g.speedBest + '</b><span>speed best</span></div></div>' +
+      '<div class="gym-modes">' +
+        gymMode('gym-daily', 'clock', 'Daily workout', dd && dd.done ? 'Done today: ' + dd.score + ' / 10. Tap to replay, a new set comes tomorrow.' : '10 mixed exercises, a new set every day' + (dd && dd.i ? ' (' + dd.i + ' / 10 answered)' : ''), dd && dd.done ? 'done' : 'amber') +
+        gymMode('gym-speed', 'gauge', '60-second speed drill', 'Answer as many as you can before time runs out. Best: ' + g.speedBest) +
+        gymMode('gym-review', 'refresh', 'Review mistakes', g.mistakes.length ? g.mistakes.length + ' waiting. Get one right to clear it.' : 'Nothing waiting. Exercises you miss land here.') +
+        '<div class="gym-2col">' +
+          gymMode('gym-formulas', 'book', 'Formula sheet', Gym.TOPICS.length + ' skills') +
+          gymMode('gym-badges', 'medal', 'Badges', gymBadgeCount() + ' of ' + Gym.BADGES.length) +
+        '</div>' +
+      '</div>' +
+      '<div class="group-label">Skills (' + Gym.TOPICS.filter(function (t) { return gymMastered(t.id); }).length + ' mastered, ' + gymBookDone() + ' / ' + Gym.bookTotal() + ' book exercises)</div>' +
+      '<div class="pl-chips">' + [['all', 'All']].concat(Gym.UNITS.map(function (u) { return [u.id, u.name]; })).map(function (x) {
+        return '<button type="button" class="pl-chip' + (GY.unit === x[0] ? ' on' : '') + '" data-gunit="' + x[0] + '">' + esc(x[1]) + '</button>';
+      }).join('') + '</div>' +
+      units.map(function (u) {
+        return '<div class="group-label">' + esc(u.name) + '</div><div class="card-list">' + Gym.topicsInUnit(u.id).map(function (t) {
+          var m = Math.round(100 * Gym.mastery(g.hist[t.id])), bd = gymBookDone(t.id);
+          return '<div class="card gym-topic' + (gymMastered(t.id) ? ' mastered' : '') + '" data-gtopic="' + t.id + '"><span class="gym-t-ico">' + I(gymMastered(t.id) ? 'medal' : u.icon) + '</span>' +
+            '<div style="flex:1;min-width:0"><h4>' + esc(t.name) + '</h4><div class="gym-mbar"><i style="width:' + m + '%"></i></div>' +
+            '<small class="muted">Mastery ' + m + '% . Book ' + bd + ' / ' + (3 * Gym.BOOK_PER) + '</small></div>' + I('chevR') + '</div>';
+        }).join('') + '</div>';
+      }).join('') +
+      navbar('levels'));
+    $('#gym-daily', app).onclick = function () { go('gymrun', { mode: 'daily' }); };
+    $('#gym-speed', app).onclick = function () { go('gymrun', { mode: 'speed' }); };
+    $('#gym-review', app).onclick = function () { if (!gymS().mistakes.length) { toast('No mistakes to review yet', 'check'); return; } go('gymrun', { mode: 'review' }); };
+    $('#gym-formulas', app).onclick = function () { go('gymformulas'); };
+    $('#gym-badges', app).onclick = function () { go('gymbadges'); };
+    $all('[data-gunit]', app).forEach(function (b) { b.onclick = function () { GY.unit = b.getAttribute('data-gunit'); renderGym(); }; });
+    $all('[data-gtopic]', app).forEach(function (b) { b.onclick = function () { go('gymtopic', { id: b.getAttribute('data-gtopic') }); }; });
+  }
+
+  function renderGymTopic(id) {
+    var t = Gym.topicById(id) || Gym.TOPICS[0], u = Gym.unitById(t.unit), g = gymS(), lv = GY.lv[t.id] || 1;
+    var m = Math.round(100 * Gym.mastery(g.hist[t.id])), book = Gym.bookList(t.id), hh = g.hist[t.id] || [];
+    h(topbar('Skill ' + t.n + ' / ' + Gym.TOPICS.length, true) +
+      '<div class="screen-title">' + esc(t.name) + '</div>' +
+      '<div class="screen-sub">' + esc(u.name) + '. ' + esc(u.desc) + '</div>' +
+      '<div class="card gym-formula"><small>Formula</small><div class="gym-f">' + esc(t.formula) + '</div><p>' + esc(t.tip) + '</p></div>' +
+      '<div class="card"><div class="row-between"><b>Mastery</b><b>' + m + '%' + (gymMastered(t.id) ? ' ' + I('medal') : '') + '</b></div>' +
+        '<div class="gym-mbar"><i style="width:' + m + '%"></i></div>' +
+        '<div class="gym-dots">' + hh.slice(-10).map(function (x) { return '<i class="' + (x ? 'ok' : 'no') + '"></i>'; }).join('') + '</div>' +
+        '<small class="muted">Based on your last 10 answers. Get 9 of 10 right to master the skill.</small></div>' +
+      '<div class="group-label">Endless practice</div>' +
+      '<div class="pl-chips">' + [1, 2, 3].map(function (L) { return '<button type="button" class="pl-chip' + (L === lv ? ' on' : '') + '" data-glv="' + L + '">' + GLV[L] + '</button>'; }).join('') + '</div>' +
+      '<button class="btn big amber" id="gym-practice">' + I('play') + ' Practise ' + GLV[lv].toLowerCase() + ' exercises</button>' +
+      '<div class="group-label">Exercise book (' + gymBookDone(t.id) + ' / ' + book.length + ')</div>' +
+      '<div class="gym-book">' + book.map(function (k, i) {
+        var L = +k.split(':')[1], done = !!g.book[k];
+        return '<button type="button" class="gym-bk lv' + L + (done ? ' done' : '') + '" data-gbook="' + i + '"><b>' + t.n + '.' + (i + 1) + '</b><small>' + GLV[L] + '</small>' + (done ? I('check') : '') + '</button>';
+      }).join('') + '</div>' +
+      navbar('levels'));
+    $all('[data-glv]', app).forEach(function (b) { b.onclick = function () { GY.lv[t.id] = +b.getAttribute('data-glv'); renderGymTopic(t.id); }; });
+    $('#gym-practice', app).onclick = function () { go('gymrun', { mode: 'topic', topic: t.id, level: lv }); };
+    $all('[data-gbook]', app).forEach(function (b) { b.onclick = function () { go('gymrun', { mode: 'book', topic: t.id, start: +b.getAttribute('data-gbook') }); }; });
+  }
+
+  function renderGymRun(p) {
+    var g = gymS(), mode = p.mode || 'topic', today = dayStr(new Date());
+    var R = { i: 0, n: 0, right: 0, xp: 0, combo: 0, list: null, done: false, replay: false, ticks: 0, left: 60, flash: '' };
+    R.before = gymBadges().filter(function (b) { return b.got; }).map(function (b) { return b.id; });
+    var dd = null, title = 'Practice';
+    if (mode === 'daily') {
+      R.list = Gym.daily(today); title = 'Daily workout';
+      dd = g.daily[today] || (g.daily[today] = { i: 0, score: 0, done: false });
+      if (dd.done) R.replay = true; else R.i = dd.i || 0;
+      if (R.i >= R.list.length) R.i = 0;
+    } else if (mode === 'book') {
+      R.list = Gym.bookList(p.topic); R.i = Math.max(0, Math.min(R.list.length - 1, p.start || 0)); title = 'Exercise book';
+    } else if (mode === 'review') {
+      R.list = g.mistakes.slice(0, 10).map(function (x) { return x.k; }); title = 'Review mistakes';
+    } else if (mode === 'speed') title = 'Speed drill';
+    else title = (Gym.topicById(p.topic) || {}).name || 'Practice';
+    h(topbar(title, true) + '<div id="gym-host"></div>' + navbar('levels'));
+    var host = $('#gym-host', app);
+
+    function keyNow() {
+      if (R.list) return R.list[R.i];
+      if (mode === 'topic') return Gym.randomKey(p.topic, p.level);
+      return Gym.randomKey(null, Math.random() < 0.35 ? 2 : 1);
+    }
+    function show() {
+      if (R.list && R.i >= R.list.length) { finish(); return; }
+      var ex = Gym.parseKey(keyNow()); R.ex = ex; R.hint = false; R.answered = false;
+      var asMcq = ex.kind === 'mcq' || mode === 'speed' || ex.level === 1;
+      var ch = asMcq ? Gym.choices(ex) : null; R.ch = ch;
+      var head;
+      if (mode === 'speed') {
+        head = '<div class="gym-timer"><i id="gym-tbar" style="width:' + (100 * R.left / 60) + '%"></i></div>' +
+          '<div class="row-between gym-hdr"><b id="gym-tleft">' + R.left + ' s</b><span class="gym-flash ' + (R.flash ? R.flash.cls : '') + '">' + (R.flash ? R.flash.html : '') + '</span><b>Score <span id="gym-score">' + R.right + '</span></b></div>';
+      } else if (R.list) {
+        head = '<div class="row-between gym-hdr"><span class="count">' + (R.i + 1) + ' / ' + R.list.length + (R.replay ? ' (replay)' : '') + '</span><span class="count">' + R.right + ' right . +' + R.xp + ' XP</span></div>' +
+          '<div class="progressbar" style="margin-bottom:10px"><i style="width:' + (100 * R.i / R.list.length) + '%"></i></div>';
+      } else {
+        head = '<div class="row-between gym-hdr"><span class="count">Exercise ' + (R.n + 1) + '</span><span class="count">' + R.right + ' right . +' + R.xp + ' XP</span></div>';
+      }
+      host.innerHTML = head +
+        '<div class="card gym-card" data-gkey="' + esc(ex.key) + '">' +
+          '<div class="lr-sub"><span class="tag">' + esc(ex.topicName) + '</span><span class="tag gym-lv' + ex.level + '">' + GLV[ex.level] + '</span>' +
+            (mode === 'book' ? '<span class="tag">No. ' + Gym.topicById(ex.topic).n + '.' + (R.i + 1) + '</span>' : '') +
+            (R.combo >= 3 ? '<span class="tag gym-combo">' + I('flame') + ' ' + R.combo + ' in a row</span>' : '') + '</div>' +
+          '<div class="gym-q">' + esc(ex.q) + '</div>' +
+          (ex.visual && !ex.hideVisualUntilAnswered ? gymVisual(ex) : '') +
+          (asMcq ? '<div class="gym-opts">' + ch.options.map(function (o, i) {
+              return '<button type="button" class="opt gym-opt" data-gi="' + i + '">' + gymSwatch(ch.optColors && ch.optColors[i]) + '<span>' + esc(o) + '</span><span class="opt-ico"></span></button>';
+            }).join('') + '</div>'
+            : '<div class="gym-input"><input id="gym-ans" type="text" inputmode="decimal" autocomplete="off" placeholder="Your answer"><span class="gym-unit">' + esc(ex.unit) + '</span></div>' +
+              '<div class="gym-2col"><button type="button" class="btn ghost" id="gym-hint">' + I('help') + ' Hint</button><button type="button" class="btn amber" id="gym-check">' + I('check') + ' Check</button></div>') +
+          '<div id="gym-fb"></div>' +
+        '</div>' +
+        '<div id="gym-next-row"></div>';
+      if (asMcq) {
+        $all('.gym-opt', host).forEach(function (b) {
+          b.onclick = function () {
+            if (R.answered) return;
+            var i = +b.getAttribute('data-gi'), ok = i === ch.correct;
+            $all('.gym-opt', host).forEach(function (x, k) { if (k === ch.correct) x.classList.add('correct'); else if (k === i) x.classList.add('wrong'); });
+            answered(ok);
+          };
+        });
+      } else {
+        var inp = $('#gym-ans', host);
+        $('#gym-check', host).onclick = function () {
+          if (R.answered) return;
+          var res = Gym.check(ex, inp.value);
+          if (res === null) { toast('Type a number first', 'info'); return; }
+          inp.disabled = true; inp.classList.add(res ? 'ok' : 'no');
+          answered(res);
+        };
+        inp.onkeydown = function (e) { if (e.key === 'Enter') $('#gym-check', host).onclick(); };
+        $('#gym-hint', host).onclick = function () {
+          if (R.answered || R.hint) return;
+          R.hint = true;
+          $('#gym-fb', host).innerHTML = '<div class="gym-hintbox"><b>' + I('help') + ' Formula</b><div class="gym-f">' + esc(ex.formula) + '</div><small>' + esc(ex.tip) + ' (A hint halves the XP for this one.)</small></div>';
+        };
+      }
+    }
+    function answered(ok) {
+      var ex = R.ex; R.answered = true; R.n++;
+      var gain = 0;
+      g.total++;
+      var hh = g.hist[ex.topic] || (g.hist[ex.topic] = []);
+      hh.push(ok ? 1 : 0); if (hh.length > 20) hh.splice(0, hh.length - 20);
+      if (ok) {
+        g.correct++; R.right++; R.combo++; if (R.combo > g.bestCombo) g.bestCombo = R.combo;
+        gain = mode === 'speed' ? 5 : Gym.xpFor(ex.level, R.hint);
+        if (mode === 'book') g.book[ex.key] = 1;
+        if (mode === 'review') {
+          var before = g.mistakes.length;
+          g.mistakes = g.mistakes.filter(function (x) { return x.k !== ex.key; });
+          if (g.mistakes.length < before) g.fixed++;
+        }
+      } else {
+        R.combo = 0;
+        if (mode !== 'review' && !g.mistakes.some(function (x) { return x.k === ex.key; })) {
+          g.mistakes.push({ k: ex.key, t: Date.now() });
+          if (g.mistakes.length > 60) g.mistakes.splice(0, g.mistakes.length - 60);
+        }
+      }
+      if (mode === 'daily' && !R.replay) {
+        dd.i = R.i + 1; if (ok) dd.score++;
+        if (dd.i >= R.list.length) { dd.done = true; gain += 50; R.bonus = 50; }
+      }
+      g.xp += gain; R.xp += gain;
+      recordDay(); kvSet('state', S);
+      sfx(ok ? 'win' : 'click');
+      if (mode === 'speed') {
+        R.flash = ok ? { cls: 'ok', html: I('check') + ' +5' } : { cls: 'no', html: I('x') + ' Answer: ' + esc(ex.display) };
+        show(); return;
+      }
+      var fb = $('#gym-fb', host);
+      fb.innerHTML = '<div class="quiz-feedback show ' + (ok ? 'ok' : 'no') + '">' +
+          (ok ? I('check') + ' <b>Correct!</b> +' + gain + ' XP' + (R.combo >= 3 ? ' . ' + R.combo + ' in a row' : '') : I('x') + ' <b>Not quite.</b> The answer is <b>' + esc(ex.display) + '</b>.' + (mode !== 'review' ? ' Saved to your review list.' : '')) +
+        '</div>' +
+        (ex.visual && ex.hideVisualUntilAnswered ? gymVisual(ex) : '') +
+        '<div class="gym-sol"><b>' + I('book') + ' Worked solution</b><ol>' + ex.steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol></div>';
+      var last = R.list && R.i >= R.list.length - 1;
+      $('#gym-next-row', host).innerHTML = '<div class="gym-2col">' +
+        (R.list ? '<button type="button" class="btn ghost" id="gym-quit">' + I('x') + ' Stop</button>' : '<button type="button" class="btn ghost" id="gym-quit">' + I('flag') + ' Finish session</button>') +
+        '<button type="button" class="btn amber" id="gym-next">' + (last ? I('trophy') + ' See results' : 'Next ' + I('chevR')) + '</button></div>';
+      $('#gym-next', host).onclick = function () { if (R.list) R.i++; show(); window.scrollTo(0, 0); };
+      $('#gym-quit', host).onclick = function () { finish(); };
+    }
+    function finish() {
+      if (R.done) return;
+      R.done = true;
+      var newBest = false;
+      if (mode === 'speed' && R.right > g.speedBest) { g.speedBest = R.right; newBest = true; }
+      kvSet('state', S);
+      var fresh = gymBadges().filter(function (b) { return b.got && R.before.indexOf(b.id) < 0; });
+      var big = mode === 'speed' ? R.right + ' correct' : R.right + ' / ' + R.n;
+      var msg = mode === 'speed' ? (newBest ? 'New personal best!' : 'Best: ' + g.speedBest)
+        : mode === 'daily' ? (R.replay ? 'Replay finished. Today\'s score stays ' + dd.score + ' / 10.' : dd.done ? 'Daily workout complete, +50 XP bonus. See you tomorrow.' : 'You can finish the rest later today.')
+        : mode === 'review' ? g.mistakes.length + ' mistakes still waiting.'
+        : mode === 'book' ? gymBookDone(p.topic) + ' / ' + (3 * Gym.BOOK_PER) + ' book exercises solved for this skill.'
+        : 'Mastery ' + Math.round(100 * Gym.mastery(g.hist[p.topic])) + '% on this skill.';
+      var ok = R.n && R.right / R.n >= 0.7;
+      host.innerHTML = '<div class="card center gym-result">' +
+          '<div class="gym-res-ico ' + (ok || mode === 'speed' ? 'ok' : '') + '">' + I(mode === 'speed' ? 'gauge' : ok ? 'trophy' : 'refresh') + '</div>' +
+          '<h2>' + big + '</h2><p class="muted">+' + R.xp + ' XP' + (R.bonus ? ' (includes the 50 XP daily bonus)' : '') + '</p><p><b>' + esc(msg) + '</b></p>' +
+        '</div>' +
+        gymRankHTML() +
+        (fresh.length ? '<div class="group-label">New badges</div><div class="gym-badges">' + fresh.map(function (b) { return '<div class="card gym-badge got"><span>' + I(b.icon) + '</span><b>' + esc(b.name) + '</b><small>' + esc(b.desc) + '</small></div>'; }).join('') + '</div>' : '') +
+        '<div class="gym-2col" style="margin-top:10px"><button type="button" class="btn ghost" id="gym-back">' + I('chevL') + ' Gym</button>' +
+        '<button type="button" class="btn amber" id="gym-again">' + I('refresh') + ' ' + (mode === 'book' ? 'Skill page' : 'Go again') + '</button></div>';
+      if (fresh.length || newBest) sfx('win');
+      $('#gym-back', host).onclick = function () { goTab('gym'); };
+      $('#gym-again', host).onclick = function () {
+        if (mode === 'book') { navStack.pop(); screen = navStack[navStack.length - 1]; render(); return; }
+        if (mode === 'review' && !gymS().mistakes.length) { goTab('gym'); return; }
+        navStack.pop(); go('gymrun', p);
+      };
+      window.scrollTo(0, 0);
+    }
+    if (mode === 'speed') {
+      var t0 = Date.now();
+      var timer = setInterval(function () {
+        if (R.done || !document.getElementById('gym-host')) { clearInterval(timer); return; }
+        R.ticks++;
+        R.left = Math.max(0, 60 - Math.max(R.ticks, Math.floor((Date.now() - t0) / 1000)));
+        var tl = document.getElementById('gym-tleft'), tb = document.getElementById('gym-tbar');
+        if (tl) tl.textContent = R.left + ' s';
+        if (tb) tb.style.width = (100 * R.left / 60) + '%';
+        if (R.left <= 0) { clearInterval(timer); finish(); }
+      }, 1000);
+    }
+    if (R.list && !R.list.length) { finish(); return; }
+    show();
+  }
+
+  function renderGymFormulas() {
+    h(topbar('Formula Sheet', true) +
+      '<div class="screen-title">Formula sheet</div>' +
+      '<div class="screen-sub">Every formula used in the exercise gym, with the tip that goes with it. Tap a skill to practise it.</div>' +
+      Gym.UNITS.map(function (u) {
+        return '<div class="group-label">' + esc(u.name) + '</div>' + Gym.topicsInUnit(u.id).map(function (t) {
+          return '<div class="card gym-formula gym-fs" data-gtopic="' + t.id + '"><small>' + t.n + '. ' + esc(t.name) + '</small><div class="gym-f">' + esc(t.formula) + '</div><p>' + esc(t.tip) + '</p></div>';
+        }).join('');
+      }).join('') +
+      navbar('levels'));
+    $all('[data-gtopic]', app).forEach(function (b) { b.onclick = function () { go('gymtopic', { id: b.getAttribute('data-gtopic') }); }; });
+  }
+
+  function renderGymBadges() {
+    var bs = gymBadges(), rk = gymRank();
+    h(topbar('Badges', true) +
+      '<div class="screen-title">Badges and ranks</div>' +
+      '<div class="screen-sub">' + bs.filter(function (b) { return b.got; }).length + ' of ' + bs.length + ' badges earned. Earn XP in the gym to climb the ranks.</div>' +
+      gymRankHTML() +
+      '<div class="gym-badges">' + bs.map(function (b) {
+        return '<div class="card gym-badge' + (b.got ? ' got' : '') + '"><span>' + I(b.got ? b.icon : 'lock') + '</span><b>' + esc(b.name) + '</b><small>' + esc(b.desc) + '</small></div>';
+      }).join('') + '</div>' +
+      '<div class="group-label">Ranks</div><div class="card gym-ranks">' + Gym.RANKS.map(function (x, i) {
+        return '<div class="row-between' + (i + 1 === rk.level ? ' on' : '') + '"><span>' + (i + 1) + '. ' + esc(x[1]) + '</span><span class="count">' + x[0] + ' XP</span></div>';
+      }).join('') + '</div>' +
+      navbar('levels'));
+  }
+
   /* ============================ PRACTICE LAB ============================ */
   var PF = { cat: 'all', lay: 'all', dev: 'all', limit: 30 };
   var PDEV = [['all', 'Any device'], ['lamp', 'Lamps'], ['switch', 'Switches'], ['switch3', '3 / 4-way'], ['outlet', 'Receptacles'], ['gfci', 'GFCI'], ['dimmer', 'Dimmer'], ['fan', 'Fan']];
@@ -3762,6 +4105,9 @@
         '<div class="row-between"><span class="count">Fault labs repaired</span><b>' + solvedLabCount() + ' / ' + totalLabs + '</b></div>' +
         '<div class="row-between"><span class="count">Bookmarked lessons</span><b>' + starCount() + '</b></div>' +
         '<div class="row-between"><span class="count">Saved circuits</span><b>' + ((S.savedCircuits || []).length) + '</b></div>' +
+        '<div class="row-between"><span class="count">Exercise gym</span><b>Level ' + gymRank().level + ' ' + esc(gymRank().title) + ' (' + gymS().xp + ' XP)</b></div>' +
+        '<div class="row-between"><span class="count">Gym exercises solved</span><b>' + gymS().correct + ' (' + gymBookDone() + ' / ' + Gym.bookTotal() + ' book)</b></div>' +
+        '<div class="row-between" id="prof-badges" style="cursor:pointer"><span class="count">Badges</span><b>' + gymBadgeCount() + ' / ' + Gym.BADGES.length + ' ' + I('chevR') + '</b></div>' +
         '<div class="row-between"><span class="count">Day streak</span><b>' + I('flame') + ' ' + streak() + '</b></div>' +
         '<div class="row-between"><span class="count">Exam</span><b>' + (examOk ? (S.exam.score + '% ' + I('medal')) : 'Not taken') + '</b></div>' +
       '</div>' +
@@ -3784,6 +4130,7 @@
     $all('[data-cert]', app).forEach(function (b) { b.onclick = function () { go('certificate'); }; });
     $all('[data-exam]', app).forEach(function (b) { b.onclick = function () { go('exam'); }; });
     $all('[data-set]', app).forEach(function (b) { b.onclick = function () { go('settings'); }; });
+    var pb = $('#prof-badges', app); if (pb) pb.onclick = function () { go('gymbadges'); };
   }
   function renderSettings() {
     var sndOn = S.sound !== false;
