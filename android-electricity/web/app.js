@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  var APP_VERSION = '2.5';
+  var APP_VERSION = '2.6';
   var APP_AUTHOR = 'Emmanuel Suah';
   var Engine = window.ElecEngine;
   var Tools = window.ElecTools;
@@ -174,7 +174,7 @@
     return {
       quiz: {}, done: {}, exam: null, name: '', theme: 'day', simView: 'real',
       sound: true, stars: {}, labs: {}, savedCircuits: [], activeTool: 'resistor',
-      days: {}, sandbox: null, workshop: {}, wstars: {}, wclass: {}, pwork: {}, pstars: {}, astudied: {}, astars: {}, bench: null, rate: 0.15
+      days: {}, sandbox: null, workshop: {}, wstars: {}, wclass: {}, pwork: {}, pstars: {}, astudied: {}, astars: {}, bench: null, rate: 0.15, home: null, solar: null, estars: {}
     };
   }
   var S = defaultState();
@@ -1368,6 +1368,11 @@
       case 'bench': renderBench(screen.appl); break;
       case 'apractice': renderApplPractice(); break;
       case 'ajob': renderApplJob(screen.id); break;
+      case 'energy': renderEnergyHub(); break;
+      case 'homeplan': renderHomePlan(); break;
+      case 'solar': renderSolar(); break;
+      case 'echal': renderEnergyChallenges(); break;
+      case 'ejob': renderEnergyJob(screen.id); break;
       case 'pjob': renderPracticeJob(screen.id); break;
       case 'guide': renderGuide(); break;
       case 'guideChapter': renderGuideChapter(screen.id); break;
@@ -1429,6 +1434,7 @@
         '<button class="btn big ghost" id="home-wclass">' + I('book') + ' Wiring class: step-by-step lessons</button>' +
         '<button class="btn big ghost" id="home-practice">' + I('target') + ' Practice lab: ' + practiceTotal() + ' hands-on jobs</button>' +
         '<button class="btn big ghost" id="home-appl">' + I('plug') + ' Appliances: ' + applTotal() + ' guide, load bench, ' + aprList().length + ' challenges</button>' +
+        '<button class="btn big ghost" id="home-energy">' + I('sun') + ' Energy and solar: home planner, solar designer, ' + enChal().length + ' challenges</button>' +
         '<button class="btn big ghost" data-go="levels">' + I('rocket') + ' Start learning</button>' +
         '<div class="two-col" style="margin-top:8px">' +
           '<button class="btn ghost" style="width:100%" data-go="sandbox">' + I('grid') + ' Open sandbox</button>' +
@@ -1453,6 +1459,7 @@
     var hwc = $('#home-wclass', app); if (hwc) hwc.onclick = function () { go('wclass'); };
     var hpr = $('#home-practice', app); if (hpr) hpr.onclick = function () { go('practice'); };
     var hap = $('#home-appl', app); if (hap) hap.onclick = function () { go('appl'); };
+    var hen = $('#home-energy', app); if (hen) hen.onclick = function () { go('energy'); };
     bindHardwareCards();
   }
   function card(icon, title, body) {
@@ -2022,6 +2029,12 @@
         '<p>Diagnose and repair 6 realistic circuit faults (' + solvedLabCount() + ' / ' + totalLabs + ' solved).</p></div>' +
         I('chevR') +
       '</div>' +
+      '<div class="card level-card" id="tools-go-energy" style="margin-bottom:12px">' +
+        '<div class="lc-ico">' + I('sun') + '</div>' +
+        '<div style="flex:1"><h3>Energy and Solar Designer</h3>' +
+        '<p>Plan a house load and panel schedule, size solar, batteries, inverter and generator, and simulate a day of power cuts.</p></div>' +
+        I('chevR') +
+      '</div>' +
       '<div class="card level-card" id="tools-go-bench" style="margin-bottom:12px">' +
         '<div class="lc-ico">' + I('plug') + '</div>' +
         '<div style="flex:1"><h3>Appliance Load Bench</h3>' +
@@ -2043,6 +2056,7 @@
     $('#tools-go-labs', app).onclick = function () { go('labs'); };
     $('#tools-go-workshop', app).onclick = function () { goTab('workshop'); };
     $('#tools-go-bench', app).onclick = function () { go('bench'); };
+    $('#tools-go-energy', app).onclick = function () { go('energy'); };
     $all('[data-tool-tab]', app).forEach(function (b) {
       b.onclick = function () {
         S.activeTool = b.getAttribute('data-tool-tab');
@@ -2452,6 +2466,12 @@
         '<p>' + practiceTotal() + ' hands-on jobs: junction box, square box, switch loop and surface conduit builds, plus troubleshooting service calls (' + practiceDoneCount() + ' passed).</p></div>' +
         I('chevR') +
       '</div>' +
+      '<div class="card level-card" id="ws-open-energy" style="margin-top:10px">' +
+        '<div class="lc-ico">' + I('sun') + '</div>' +
+        '<div style="flex:1"><h3>Energy design challenges</h3>' +
+        '<p>' + enChal().length + ' jobs: solar systems for Liberian homes and shops, service sizing, generators (' + enDone() + ' passed).</p></div>' +
+        I('chevR') +
+      '</div>' +
       '<div class="card level-card" id="ws-open-appl" style="margin-top:10px">' +
         '<div class="lc-ico">' + I('plug') + '</div>' +
         '<div style="flex:1"><h3>Appliance practice</h3>' +
@@ -2479,6 +2499,7 @@
     var oc = $('#ws-open-class', app); if (oc) oc.onclick = function () { go('wclass'); };
     var op = $('#ws-open-practice', app); if (op) op.onclick = function () { go('practice'); };
     var oa = $('#ws-open-appl', app); if (oa) oa.onclick = function () { go('apractice'); };
+    var oe = $('#ws-open-energy', app); if (oe) oe.onclick = function () { go('echal'); };
     $all('[data-wjob]', app).forEach(function (b) {
       b.onclick = function () {
         var m = Workshop.missionById(b.getAttribute('data-wjob'));
@@ -3031,6 +3052,355 @@
     }
   }
 
+  /* ======================= ENERGY & SOLAR DESIGNER ====================== */
+  var En = window.ElecEnergy;
+  function enChal() { return (En && En.CHALLENGES) || []; }
+  function enDone() { return enChal().filter(function (c) { return S.estars && S.estars[c.id] > 0; }).length; }
+  function enStars() { return enChal().reduce(function (s, c) { return s + ((S.estars && S.estars[c.id]) || 0); }, 0); }
+  function kw(w) { return w >= 1000 ? (w / 1000).toFixed(w >= 10000 ? 0 : 1) + ' kW' : Math.round(w) + ' W'; }
+  function kwh(wh) { return wh >= 1000 ? (wh / 1000).toFixed(wh >= 10000 ? 0 : 1) + ' kWh' : Math.round(wh) + ' Wh'; }
+  function enSave() { kvSet('state', S); }
+  function enHome() { if (!S.home || !S.home.rooms) S.home = En.defaultHome(); return S.home; }
+  function enSolar() {
+    if (!S.solar || !S.solar.items) S.solar = { preset: 'family', items: En.presetItems('family'), opts: { mode: 'backup', gridHours: 8, autonomy: 1, chem: 'lfp', psh: 4.8, generator: false } };
+    return S.solar;
+  }
+  function enPickerHTML(key, q) {
+    q = (q || '').toLowerCase();
+    var items = applList().filter(function (a) { return !q || a.name.toLowerCase().indexOf(q) >= 0 || Appl.catById(a.cat).name.toLowerCase().indexOf(q) >= 0; }).slice(0, 50);
+    return '<div class="bn-pick"><div class="search-row" style="margin:6px 0"><span class="s-ico">' + I('search') + '</span><input class="en-pq" data-enq="' + key + '" placeholder="Search 160 appliances" value="' + esc(q) + '"></div>' +
+      '<div class="bn-pick-list">' + items.map(function (a) {
+        return '<button type="button" class="bn-pick-it" data-enp="' + key + ':' + a.id + '"><img src="' + a.img + '" alt="" loading="lazy"><span><b>' + esc(a.name) + '</b><small>' + a.watts + ' W . ' + a.volts + ' V . ' + a.hours + ' h a day typical</small></span></button>';
+      }).join('') + '</div></div>';
+  }
+  // One editable appliance row: qty and hours steppers.
+  function enItemRow(it, key, k) {
+    var a = Appl.byId(it.id); if (!a) return '';
+    return '<div class="en-item"><img src="' + a.img + '" alt=""><div class="en-it-t"><b>' + esc(a.name) + '</b><span>' + a.watts + ' W . ' + kwh(a.watts * it.qty * it.hours) + ' a day</span></div>' +
+      '<div class="en-step"><button type="button" class="btn sm ghost" data-ens="' + key + ':' + k + ':qty:-1" aria-label="Fewer">' + I('chevL') + '</button><span><b>' + it.qty + '</b><small>qty</small></span><button type="button" class="btn sm ghost" data-ens="' + key + ':' + k + ':qty:1" aria-label="More">' + I('chevR') + '</button></div>' +
+      '<div class="en-step"><button type="button" class="btn sm ghost" data-ens="' + key + ':' + k + ':hours:-1" aria-label="Fewer hours">' + I('chevL') + '</button><span><b>' + (it.hours < 1 ? it.hours.toFixed(2).replace(/0$/, '') : it.hours) + '</b><small>h/day</small></span><button type="button" class="btn sm ghost" data-ens="' + key + ':' + k + ':hours:1" aria-label="More hours">' + I('chevR') + '</button></div>' +
+      '<button type="button" class="btn sm ghost" data-ens="' + key + ':' + k + ':del:0" aria-label="Remove">' + I('x') + '</button></div>';
+  }
+  function stepHours(h, d) {
+    var steps = [0.05, 0.1, 0.2, 0.25, 0.3, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24];
+    var i = 0; while (i < steps.length - 1 && steps[i] < h - 1e-9) i++;
+    if (steps[i] > h + 1e-9 && d < 0) return steps[Math.max(0, i - 1)];
+    return steps[Math.max(0, Math.min(steps.length - 1, i + d))];
+  }
+  function bindItemEditor(host, lists, onChange) {
+    $all('[data-ens]', host).forEach(function (b) {
+      b.onclick = function () {
+        var p = b.getAttribute('data-ens').split(':'), list = lists(p[0]), k = +p[1], it = list[k];
+        if (!it) return;
+        if (p[2] === 'del') list.splice(k, 1);
+        else if (p[2] === 'qty') it.qty = Math.max(1, Math.min(50, it.qty + +p[3]));
+        else it.hours = stepHours(it.hours, +p[3]);
+        sfx('click'); onChange();
+      };
+    });
+    $all('[data-enp]', host).forEach(function (b) {
+      b.onclick = function () {
+        var p = b.getAttribute('data-enp').split(':'), a = Appl.byId(p[1]);
+        lists(p[0]).push({ id: a.id, qty: 1, hours: a.hours });
+        sfx('click'); onChange('picked');
+      };
+    });
+  }
+
+  function renderEnergyHub() {
+    h(topbar('Energy and Solar', true) +
+      '<div class="screen-title">Energy and solar designer</div>' +
+      '<div class="screen-sub">Plan a whole house from real appliances, size its electrical service and panel, then design a solar and battery backup system and watch it run hour by hour through a day of power cuts.</div>' +
+      '<div class="en-hero"><img src="' + En.IMG.panel + '" alt=""><img src="' + En.IMG.mppt + '" alt=""><img src="' + En.IMG.battery + '" alt=""><img src="' + En.IMG.inverter + '" alt=""></div>' +
+      '<div class="card level-card" id="en-go-home"><div class="lc-ico">' + I('home') + '</div><div style="flex:1"><h3>Home load planner</h3><p>Rooms and appliances, NEC demand load, service size, panel schedule balanced across both legs, monthly kWh and bill.</p></div>' + I('chevR') + '</div>' +
+      '<div class="card level-card" id="en-go-solar"><div class="lc-ico">' + I('sun') + '</div><div style="flex:1"><h3>Solar and backup designer</h3><p>Inverter, battery bank, panels and charge controller, generator comparison and a live 24-hour simulation with grid outages.</p></div>' + I('chevR') + '</div>' +
+      '<div class="card level-card" id="en-go-chal"><div class="lc-ico">' + I('target') + '</div><div style="flex:1"><h3>Design challenges</h3><p>' + enChal().length + ' jobs: solar systems for Liberian homes and shops, service sizing and generator sizing (' + enDone() + ' passed, ' + enStars() + ' stars).</p></div>' + I('chevR') + '</div>' +
+      '<div class="tip"><b>Did you know?</b> Monrovia gets about 4.8 peak sun hours a day on average: a 400 W panel makes roughly 1.5 kWh a day after real-world losses.</div>' +
+      navbar('tools'));
+    $('#en-go-home', app).onclick = function () { go('homeplan'); };
+    $('#en-go-solar', app).onclick = function () { go('solar'); };
+    $('#en-go-chal', app).onclick = function () { go('echal'); };
+  }
+
+  /* ---------------------------- Home load planner ------------------------ */
+  var HP = { pick: '', pq: '', open: {} };
+  function renderHomePlan() {
+    var home = enHome();
+    h(topbar('Home Load Planner', true) +
+      '<div class="screen-title">Home load planner</div>' +
+      '<div class="screen-sub">Add rooms and the appliances in them. ElecSim works out the dwelling demand load (NEC 220.82 optional method), the main service, a full panel schedule and your monthly bill.</div>' +
+      '<div class="card"><div class="field" style="margin:0"><label>Floor area (square feet)</label><input id="hp-area" type="number" min="200" max="10000" step="50" value="' + home.area + '"></div></div>' +
+      '<div id="hp-rooms"></div>' +
+      '<div class="group-label">Add a room</div><div class="pl-chips">' + En.ROOM_TYPES.map(function (t) { return '<button type="button" class="pl-chip" data-hp-add="' + t.id + '">' + I('plus') + ' ' + esc(t.name) + '</button>'; }).join('') + '</div>' +
+      '<div id="hp-out"></div>' +
+      navbar('tools'));
+    function rooms() {
+      $('#hp-rooms', app).innerHTML = home.rooms.map(function (rm, ri) {
+        var wh = rm.items.reduce(function (s, it) { var a = Appl.byId(it.id); return s + (a ? a.watts * it.qty * it.hours : 0); }, 0);
+        var open = HP.open[rm.id];
+        return '<div class="card en-room"><div class="row-between en-room-h" data-hp-tog="' + rm.id + '"><div><b>' + esc(rm.name) + '</b><div class="muted" style="font-size:12.5px">' + rm.items.length + ' appliances . ' + kwh(wh) + ' a day</div></div>' +
+          '<div style="display:flex;gap:6px"><button type="button" class="btn sm ghost" data-hp-del="' + ri + '" aria-label="Remove room">' + I('trash') + '</button><span class="en-chev' + (open ? ' open' : '') + '">' + I('chevR') + '</span></div></div>' +
+          (open ? '<div class="en-items">' + rm.items.map(function (it, k) { return enItemRow(it, 'r' + ri, k); }).join('') + '</div>' +
+            (HP.pick === 'r' + ri ? enPickerHTML('r' + ri, HP.pq) : '<button type="button" class="btn sm ghost" data-hp-pick="r' + ri + '">' + I('plus') + ' Add an appliance</button>') : '') +
+          '</div>';
+      }).join('');
+      var host = $('#hp-rooms', app);
+      bindItemEditor(host, function (key) { return home.rooms[+key.slice(1)].items; }, function (why) { if (why === 'picked') HP.pick = ''; enSave(); rooms(); out(); });
+      $all('[data-hp-tog]', host).forEach(function (el) { el.onclick = function (e) { if (e && e.target && e.target.closest && e.target.closest('[data-hp-del]')) return; var id = el.getAttribute('data-hp-tog'); HP.open[id] = !HP.open[id]; rooms(); }; });
+      $all('[data-hp-del]', host).forEach(function (b) { b.onclick = function (e) { if (e && e.stopPropagation) e.stopPropagation(); home.rooms.splice(+b.getAttribute('data-hp-del'), 1); enSave(); rooms(); out(); }; });
+      $all('[data-hp-pick]', host).forEach(function (b) { b.onclick = function () { HP.pick = b.getAttribute('data-hp-pick'); HP.pq = ''; rooms(); }; });
+      var pq = $('.en-pq', host); if (pq) pq.oninput = function () { HP.pq = pq.value; var l = pq.closest ? pq.closest('.bn-pick') : null; var tmp = document.createElement('div'); tmp.innerHTML = enPickerHTML(HP.pick, HP.pq); if (l) { l.querySelector('.bn-pick-list').innerHTML = tmp.querySelector('.bn-pick-list').innerHTML; bindItemEditor(host, function (key) { return home.rooms[+key.slice(1)].items; }, function () { HP.pick = ''; enSave(); rooms(); out(); }); } };
+    }
+    function out() {
+      var L = En.homeLoad(home), P = L.panel, r = rate();
+      var top = L.profile.detail.slice().sort(function (a, b) { return b.wh - a.wh; }).slice(0, 6);
+      var maxWh = top.length ? top[0].wh : 1;
+      $('#hp-out', app).innerHTML =
+        '<div class="group-label">Service</div>' +
+        '<div class="card en-service"><img src="' + En.IMG.loadcenter + '" alt=""><div><div class="en-big">' + L.service + ' A</div><div class="muted">120/240 V single-phase service</div>' +
+          '<div class="lr-sub" style="margin-top:6px"><span class="tag">' + kw(L.demandVA).replace('W', 'VA') + ' demand</span><span class="tag">' + En.r1(L.amps) + ' A calculated</span><span class="tag">' + esc(L.serviceWire) + '</span><span class="tag">' + P.panelSpaces + '-space panel</span></div></div></div>' +
+        '<details class="card"><summary><b>Demand load calculation (NEC 220.82)</b></summary><div class="ap-specs" style="padding:4px 0">' +
+          L.lines.map(function (l) { return '<div class="ap-spec"><span>' + esc(l.name) + '</span><b>' + Math.round(l.va) + ' VA</b></div>'; }).join('') +
+          '<div class="ap-spec"><span>Subtotal general load</span><b>' + Math.round(L.subtotal) + ' VA</b></div>' +
+          '<div class="ap-spec"><span>First 10 000 VA at 100 percent</span><b>' + Math.round(L.first10k) + ' VA</b></div>' +
+          '<div class="ap-spec"><span>Remainder ' + Math.round(L.rest) + ' VA at 40 percent</span><b>' + Math.round(L.restAt40) + ' VA</b></div>' +
+          '<div class="ap-spec"><span>' + esc(L.hvac.name) + '</span><b>' + Math.round(L.hvac.va) + ' VA</b></div>' +
+          '<div class="ap-spec"><span><b>Demand load</b></span><b>' + Math.round(L.demandVA) + ' VA / 240 V = ' + En.r1(L.amps) + ' A</b></div>' +
+          '<p class="note">One-family dwellings need at least a 100 A service. The next standard size at or above the calculated current is chosen.</p></div></details>' +
+        '<div class="group-label">Panel schedule (' + P.circuits.length + ' circuits, ' + P.spaces + ' spaces)</div>' +
+        '<div class="card en-legs"><div class="row-between"><span>Leg A <b>' + En.r1(P.legAmps.A) + ' A</b></span><span>Leg B <b>' + En.r1(P.legAmps.B) + ' A</b></span></div>' +
+          '<div class="en-legbar"><i style="width:' + (100 * P.legs.A / Math.max(1, P.legs.A + P.legs.B)) + '%"></i></div>' +
+          '<div class="muted" style="font-size:12.5px">' + (P.imbalance <= 0.15 ? 'Well balanced: ' : 'Unbalanced: move 120 V circuits to the lighter leg. ') + Math.round(P.imbalance * 100) + ' percent difference. Unbalanced current returns on the neutral.</div></div>' +
+        '<div class="card en-sched">' + P.circuits.map(function (c) {
+          return '<div class="en-ckt' + (c.loadPct > 0.8 ? ' hot' : '') + '"><span class="en-slot">' + c.slot + (c.poles === 2 ? '-' + (c.slot + 1) : '') + '</span><span class="en-leg en-leg-' + c.leg + '">' + c.leg + '</span>' +
+            '<div class="en-ckt-t"><b>' + esc(c.name) + '</b><small>' + (c.items.length ? esc(c.items.map(function (x) { return x.name; }).join(', ')) : c.kind === 'light' ? 'Ceiling lights, 3 VA per sq ft' : 'Countertop receptacles') + '</small></div>' +
+            '<div class="en-ckt-r"><b>' + c.breaker + ' A ' + c.poles + 'P</b><small>' + c.awg + ' AWG' + (c.gfci ? ' . GFCI' : '') + '</small><small>' + Math.round(c.va) + ' VA</small></div></div>';
+        }).join('') + '</div>' +
+        '<div class="group-label">Energy and bill</div>' +
+        '<div class="card"><div class="pl-stats" style="grid-template-columns:repeat(3,1fr);margin:0"><div><b>' + kwh(L.dailyWh) + '</b><span>per day</span></div><div><b>' + Math.round(L.monthlyKWh) + ' kWh</b><span>per month</span></div><div><b>' + money(L.monthlyKWh * r) + '</b><span>per month</span></div></div>' +
+          '<div class="group-label" style="margin:10px 0 4px">Biggest energy users</div>' +
+          top.map(function (d) { return '<div class="en-bar"><span>' + esc((d.qty > 1 ? d.qty + ' x ' : '') + d.appl.name) + '</span><div><i style="width:' + (100 * d.wh / maxWh) + '%"></i></div><b>' + kwh(d.wh) + '</b></div>'; }).join('') +
+          '<p class="note">At ' + money(r) + ' per kWh (change it on any appliance page). Connected load ' + kw(L.connectedW) + '.</p></div>' +
+        '<button type="button" class="btn big amber" id="hp-solar">' + I('sun') + ' Design solar backup for this house</button>';
+      $('#hp-solar', app).onclick = function () {
+        var items = [];
+        home.rooms.forEach(function (rm) { rm.items.forEach(function (it) { var a = Appl.byId(it.id); if (!a || a.volts === 240 && a.watts > 4000) return; var ex = items.filter(function (x) { return x.id === it.id && x.hours === it.hours; })[0]; if (ex) ex.qty += it.qty; else items.push({ id: it.id, qty: it.qty, hours: it.hours }); }); });
+        var sol = enSolar(); sol.items = items; sol.preset = 'home'; enSave();
+        toast('Loaded ' + items.length + ' appliances (big 240 V heaters and ranges left on the grid).', 'sun');
+        go('solar');
+      };
+    }
+    $('#hp-area', app).onchange = function () { var v = parseInt($('#hp-area', app).value, 10); if (v >= 200) { home.area = Math.min(10000, v); enSave(); out(); } };
+    $all('[data-hp-add]', app).forEach(function (b) {
+      b.onclick = function () {
+        var n = home.rooms.length + 1, rm = En.roomFromType(b.getAttribute('data-hp-add'), n + '-' + Date.now() % 100000);
+        var same = home.rooms.filter(function (x) { return x.type === rm.type; }).length;
+        if (same) rm.name += ' ' + (same + 1);
+        home.rooms.push(rm); HP.open[rm.id] = true; enSave(); sfx('click'); rooms(); out();
+      };
+    });
+    rooms(); out();
+  }
+
+  /* --------------------------- Solar designer ---------------------------- */
+  var SD = { pick: false, pq: '', hour: 19, timer: null, weather: 1 };
+  function chartSVG(sim, hour, cap) {
+    var W = 340, H = 150, padL = 30, padR = 30, padT = 10, padB = 22, cw = (W - padL - padR) / 24;
+    var maxW = Math.max(100, Math.max.apply(null, sim.hours.map(function (x) { return Math.max(x.pv, x.load); })));
+    function y(v) { return padT + (H - padT - padB) * (1 - v / maxW); }
+    function ys(s) { return padT + (H - padT - padB) * (1 - s); }
+    var g = '';
+    sim.hours.forEach(function (x, i) { if (x.grid) g += '<rect x="' + (padL + i * cw) + '" y="' + padT + '" width="' + cw + '" height="' + (H - padT - padB) + '" class="ch-grid"/>'; });
+    var pv = 'M' + padL + ' ' + y(0) + sim.hours.map(function (x, i) { return ' L' + (padL + (i + 0.5) * cw).toFixed(1) + ' ' + y(x.pv).toFixed(1); }).join('') + ' L' + (W - padR) + ' ' + y(0) + ' Z';
+    var ld = sim.hours.map(function (x, i) { return (i ? 'L' : 'M') + (padL + (i + 0.5) * cw).toFixed(1) + ' ' + y(x.load).toFixed(1); }).join(' ');
+    var sc = sim.hours.map(function (x, i) { return (i ? 'L' : 'M') + (padL + (i + 0.5) * cw).toFixed(1) + ' ' + ys(x.soc).toFixed(1); }).join(' ');
+    var shed = sim.hours.map(function (x, i) { return x.shed > 0.5 ? '<rect x="' + (padL + i * cw + 1) + '" y="' + (H - padB - 5) + '" width="' + (cw - 2) + '" height="5" class="ch-shed"/>' : ''; }).join('');
+    var axis = '';
+    [0, 6, 12, 18, 24].forEach(function (t) { axis += '<text x="' + (padL + t * cw) + '" y="' + (H - 6) + '" class="ch-t" text-anchor="middle">' + (t < 10 ? '0' : '') + t + ':00</text>'; });
+    axis += '<text x="' + (padL - 4) + '" y="' + (y(maxW) + 8) + '" class="ch-t" text-anchor="end">' + kw(maxW) + '</text><text x="' + (W - padR + 4) + '" y="' + (padT + 8) + '" class="ch-t">100%</text><text x="' + (W - padR + 4) + '" y="' + ys(sim.floor) + '" class="ch-t">' + Math.round(sim.floor * 100) + '%</text>';
+    var cx = padL + (hour + 0.5) * cw;
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="en-chart" role="img" aria-label="24-hour simulation chart">' + g +
+      '<line x1="' + padL + '" x2="' + (W - padR) + '" y1="' + ys(sim.floor) + '" y2="' + ys(sim.floor) + '" class="ch-floor"/>' +
+      '<path d="' + pv + '" class="ch-pv"/><path d="' + ld + '" class="ch-load"/><path d="' + sc + '" class="ch-soc"/>' + shed +
+      '<line x1="' + cx + '" x2="' + cx + '" y1="' + padT + '" y2="' + (H - padB) + '" class="ch-now"/>' + axis + '</svg>';
+  }
+  function liveHTML(sim, d, hour) {
+    var x = sim.hours[hour];
+    var served = x.shed < 0.5, sunUp = x.pv > 1;
+    var src = x.grid ? 'Grid' : x.gen ? 'Generator' : x.discharge > 0 && x.pv < x.load ? 'Battery' : sunUp ? 'Solar' : 'Battery';
+    return '<div class="en-live">' +
+      '<div class="en-node' + (sunUp ? ' on' : '') + '"><img src="' + En.IMG.panel + '" alt=""><b>' + kw(x.pv) + '</b><small>' + (sunUp ? 'solar' : 'night') + '</small></div>' +
+      '<div class="en-flow' + (sunUp ? ' on' : '') + '"></div>' +
+      '<div class="en-node' + (x.charge > 1 || x.discharge > 1 ? ' on' : '') + '"><img src="' + En.IMG.battery + '" alt=""><div class="en-soc"><i style="width:' + Math.round(x.soc * 100) + '%" class="' + (x.soc <= sim.floor + 0.05 ? 'low' : '') + '"></i></div><b>' + Math.round(x.soc * 100) + '%</b><small>' + (x.charge > 1 ? 'charging' : x.discharge > 1 ? 'discharging' : 'idle') + '</small></div>' +
+      '<div class="en-flow' + (served && x.load > 0 ? ' on' : '') + '"></div>' +
+      '<div class="en-node' + (served ? ' on' : ' off') + '"><img src="' + (served ? '/img/parts/lamp_on.jpg' : '/img/parts/lamp.jpg') + '" alt=""><b>' + kw(x.load) + '</b><small>' + (served ? 'house on' : 'LOAD SHED') + '</small></div>' +
+      '</div>' +
+      '<div class="en-live-s"><span class="ws-chip ' + (x.grid ? 'on' : 'off') + '">' + I('power') + 'Grid ' + (x.grid ? 'ON' : 'OFF') + '</span><span class="ws-chip">' + I('bolt') + 'Supplied by ' + src + '</span>' +
+        (x.gen ? '<span class="ws-chip">' + I('flame') + 'Generator running</span>' : '') + (x.overload ? '<span class="ws-chip bad">' + I('alert') + 'Inverter overloaded</span>' : '') + '</div>';
+  }
+  function renderSolar() {
+    var sol = enSolar(), o = sol.opts;
+    if (SD.timer) { clearInterval(SD.timer); SD.timer = null; }
+    h(topbar('Solar Designer', true) +
+      '<div class="screen-title">Solar and backup designer</div>' +
+      '<div class="screen-sub">Choose the loads to keep running, the grid situation and the battery type. ElecSim sizes every part and simulates the day hour by hour.</div>' +
+      '<div class="group-label">Loads to back up</div>' +
+      '<div class="pl-chips">' + En.PRESETS.map(function (p) { return '<button type="button" class="pl-chip' + (sol.preset === p.id ? ' on' : '') + '" data-sd-pre="' + p.id + '">' + esc(p.name) + '</button>'; }).join('') +
+        '<button type="button" class="pl-chip' + (sol.preset === 'home' ? ' on' : '') + '" id="sd-from-home">' + I('home') + ' From my home plan</button></div>' +
+      '<div class="card" id="sd-items"></div>' +
+      '<div class="group-label">Site and battery</div>' +
+      '<div class="card bn-setup" style="grid-template-columns:1fr 1fr">' +
+        sdSel('mode', 'Grid', o.mode, [['offgrid', 'No grid (off-grid)'], ['backup', 'Grid with outages']]) +
+        (o.mode === 'backup' ? sdSel('gridHours', 'Grid hours a day', o.gridHours, [2, 4, 6, 8, 10, 12, 16, 20].map(function (x) { return [x, x + ' h']; })) : '') +
+        sdSel('chem', 'Battery', o.chem, [['lfp', 'Lithium (LiFePO4)'], ['lead', 'Lead-acid']]) +
+        sdSel('autonomy', 'Backup days', o.autonomy, [[0.5, 'Half a day'], [1, '1 day'], [2, '2 days'], [3, '3 days']]) +
+        sdSel('psh', 'Peak sun hours', o.psh, [[3.5, '3.5 (rainy season)'], [4.2, '4.2'], [4.8, '4.8 (Monrovia avg)'], [5.5, '5.5 (dry season)']]) +
+        sdSel('generator', 'Backup generator', o.generator ? 1 : 0, [[0, 'None'], [1, 'Auto-start generator']]) +
+      '</div>' +
+      '<div id="sd-out"></div>' +
+      navbar('tools'));
+    function sdSel(key, label, val, opts) { return '<label class="bn-sel"><span>' + esc(label) + '</span><select data-sd="' + key + '">' + opts.map(function (x) { return '<option value="' + x[0] + '"' + (String(x[0]) === String(val) ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select></label>'; }
+    function items() {
+      var host = $('#sd-items', app);
+      host.innerHTML = '<div class="en-items">' + sol.items.map(function (it, k) { return enItemRow(it, 's', k); }).join('') + '</div>' +
+        (SD.pick ? enPickerHTML('s', SD.pq) : '<button type="button" class="btn sm ghost" id="sd-add">' + I('plus') + ' Add an appliance</button>');
+      bindItemEditor(host, function () { return sol.items; }, function (why) { if (why === 'picked') SD.pick = false; sol.preset = 'custom'; enSave(); items(); out(); });
+      var ad = $('#sd-add', host); if (ad) ad.onclick = function () { SD.pick = true; SD.pq = ''; items(); };
+      var pq = $('.en-pq', host); if (pq) pq.oninput = function () { SD.pq = pq.value; var tmp = document.createElement('div'); tmp.innerHTML = enPickerHTML('s', SD.pq); host.querySelector('.bn-pick-list').innerHTML = tmp.querySelector('.bn-pick-list').innerHTML; bindItemEditor(host, function () { return sol.items; }, function () { SD.pick = false; sol.preset = 'custom'; enSave(); items(); out(); }); };
+    }
+    function out() {
+      var hostO = $('#sd-out', app);
+      if (!sol.items.length) { hostO.innerHTML = '<div class="card center"><p class="muted" style="margin:0">Add at least one appliance.</p></div>'; return; }
+      var d = En.design(sol.items, o);
+      var sys = Object.assign({}, o, { arrayW: d.arrayW, batteryWh: d.battery.wh, inverter: d.inverter, genset: d.genset });
+      var sim = En.simulate(sol.items, sys, SD.weather);
+      var b = d.battery;
+      hostO.innerHTML =
+        '<div class="pl-stats" style="grid-template-columns:repeat(3,1fr)"><div><b>' + kwh(d.dailyWh) + '</b><span>per day</span></div><div><b>' + kw(d.runningW) + '</b><span>max at once</span></div><div><b>' + kw(d.surgeW) + '</b><span>with motor start</span></div></div>' +
+        '<div class="group-label">Your system</div>' +
+        '<div class="en-parts">' +
+          '<div class="card en-part"><img src="' + En.IMG.panel + '" alt=""><b>' + d.panels + ' x ' + (o.panelW || En.DEFAULTS.panelW) + ' W panels</b><small>' + kw(d.arrayW) + ' array . needs ' + kw(d.arrayNeed) + ' for ' + kwh(o.mode === 'backup' ? d.offWh : d.dailyWh) + ' at ' + (o.psh || En.DEFAULTS.psh) + ' sun hours x ' + Math.round(100 * En.DEFAULTS.derate) + ' percent</small></div>' +
+          '<div class="card en-part"><img src="' + En.IMG.mppt + '" alt=""><b>' + (d.mpptUnits > 1 ? d.mpptUnits + ' x ' : '') + d.mppt + ' A MPPT</b><small>' + kw(d.arrayW) + ' / ' + d.volts + ' V x 1.25 = ' + Math.round(d.mpptAmps) + ' A</small></div>' +
+          '<div class="card en-part"><img src="' + En.IMG.battery + '" alt=""><b>' + (b.series * b.parallel) + ' x ' + b.unitV + ' V ' + b.unitAh + ' Ah</b><small>' + b.series + ' in series x ' + b.parallel + ' parallel = ' + d.volts + ' V ' + b.ah + ' Ah = ' + kwh(b.wh) + ' (' + Math.round(d.chem.dod * 100) + ' percent usable)</small></div>' +
+          '<div class="card en-part"><img src="' + En.IMG.inverter + '" alt=""><b>' + kw(d.inverter) + ' ' + d.volts + ' V inverter</b><small>' + (d.splitPhase ? '120/240 V split-phase . ' : '') + 'needs ' + kw(d.runningW) + ' x 1.25 and ' + kw(d.surgeW) + ' surge</small></div>' +
+        '</div>' +
+        '<div class="group-label">24-hour simulation (day 3, steady state)</div>' +
+        '<div class="card en-simcard">' +
+          '<div class="row-between"><div class="pl-chips" style="margin:0">' + [[1, 'Sunny'], [0.6, 'Cloudy'], [0.3, 'Heavy rain']].map(function (w) { return '<button type="button" class="pl-chip' + (SD.weather === w[0] ? ' on' : '') + '" data-sd-w="' + w[0] + '">' + w[1] + '</button>'; }).join('') + '</div></div>' +
+          '<div id="sd-chart">' + chartSVG(sim, SD.hour) + '</div>' +
+          '<div class="en-legend"><span class="lg-pv">Solar</span><span class="lg-load">Load</span><span class="lg-soc">Battery</span>' + (o.mode === 'backup' ? '<span class="lg-grid">Grid on</span>' : '') + '<span class="lg-shed">Load shed</span></div>' +
+          '<div class="en-time"><button type="button" class="btn sm amber" id="sd-play">' + I('play') + ' Play day</button><input type="range" min="0" max="23" step="1" value="' + SD.hour + '" id="sd-hour" aria-label="Hour of day"><b id="sd-hlabel">' + (SD.hour < 10 ? '0' : '') + SD.hour + ':00</b></div>' +
+          '<div id="sd-live">' + liveHTML(sim, d, SD.hour) + '</div>' +
+          '<div class="ap-specs" style="padding:4px 0">' +
+            '<div class="ap-spec"><span>Load served</span><b>' + kwh(sim.totals.served) + ' of ' + kwh(sim.totals.load) + '</b></div>' +
+            '<div class="ap-spec"><span>Load shed</span><b style="color:' + (sim.totals.shed > 1 ? 'var(--bad)' : 'var(--good)') + '">' + kwh(sim.totals.shed) + '</b></div>' +
+            '<div class="ap-spec"><span>Solar share of the day</span><b>' + Math.round(sim.totals.solarFraction * 100) + '%</b></div>' +
+            '<div class="ap-spec"><span>Battery lowest / end of day</span><b>' + Math.round(sim.totals.minSoc * 100) + '% / ' + Math.round(sim.totals.endSoc * 100) + '%</b></div>' +
+            (o.mode === 'backup' ? '<div class="ap-spec"><span>Energy from the grid</span><b>' + kwh(sim.totals.grid) + '</b></div>' : '') +
+            (o.generator ? '<div class="ap-spec"><span>Generator run time</span><b>' + sim.totals.genHours + ' h (' + kwh(sim.totals.gen) + ')</b></div>' : '') +
+          '</div>' +
+          (sim.totals.shed > 1 ? '<div class="bn-warn"><div>' + I('alert') + ' ' + (SD.weather < 1 ? 'Bad weather: the panels cannot refill the battery. Add panels, more battery days or a generator.' : 'Load is being shed. Add battery capacity or panels.') + '</div></div>' : '') +
+        '</div>' +
+        '<div class="group-label">Solar or generator?</div>' +
+        '<div class="card en-vs"><div class="en-vs-c"><img src="' + En.IMG.panel + '" alt=""><b>Solar system</b><span>' + money(d.cost.total) + ' once</span><small>Panels ' + money(d.cost.panels) + ', battery ' + money(d.cost.battery) + ', inverter ' + money(d.cost.inverter) + ', controller ' + money(d.cost.mppt) + ', cables and fuses ' + money(d.cost.bos) + '</small></div>' +
+          '<div class="en-vs-c"><img src="' + En.IMG.generator + '" alt=""><b>' + kw(d.genset) + ' generator</b><span>' + money(d.genMonthly) + ' a month</span><small>About ' + En.r1(d.fuelLday) + ' L of petrol a day at ' + money(o.fuelPrice || En.DEFAULTS.fuelPrice) + ' per litre, plus servicing</small></div></div>' +
+        '<div class="tip">The solar system pays for itself in about <b>' + Math.max(1, Math.round(d.paybackMonths)) + ' months</b> compared with running the generator every day, with no fumes or noise. Prices are rough estimates for planning.</div>';
+      var hr = $('#sd-hour', app), lab = $('#sd-hlabel', app);
+      function setHour(v) { SD.hour = v; hr.value = v; lab.textContent = (v < 10 ? '0' : '') + v + ':00'; $('#sd-chart', app).innerHTML = chartSVG(sim, v); $('#sd-live', app).innerHTML = liveHTML(sim, d, v); }
+      hr.oninput = function () { setHour(+hr.value); };
+      $('#sd-play', app).onclick = function () {
+        if (SD.timer) { clearInterval(SD.timer); SD.timer = null; $('#sd-play', app).innerHTML = I('play') + ' Play day'; return; }
+        var v = 0; setHour(0); $('#sd-play', app).innerHTML = I('x') + ' Stop';
+        SD.timer = setInterval(function () { if (!document.getElementById('sd-hour')) { clearInterval(SD.timer); SD.timer = null; return; } v++; if (v > 23) { clearInterval(SD.timer); SD.timer = null; var pb = document.getElementById('sd-play'); if (pb) pb.innerHTML = I('play') + ' Play day'; return; } setHour(v); }, 450);
+      };
+      $all('[data-sd-w]', app).forEach(function (bt) { bt.onclick = function () { SD.weather = +bt.getAttribute('data-sd-w'); out(); }; });
+    }
+    $all('[data-sd]', app).forEach(function (el) {
+      el.onchange = function () {
+        var k = el.getAttribute('data-sd'), v = el.value;
+        o[k] = k === 'mode' || k === 'chem' ? v : k === 'generator' ? v === '1' : +v;
+        enSave();
+        if (k === 'mode') renderSolar(); else out();
+      };
+    });
+    $all('[data-sd-pre]', app).forEach(function (b) { b.onclick = function () { sol.preset = b.getAttribute('data-sd-pre'); sol.items = En.presetItems(sol.preset); enSave(); renderSolar(); }; });
+    $('#sd-from-home', app).onclick = function () { go('homeplan'); };
+    items(); out();
+  }
+
+  /* ---------------------------- challenges ------------------------------- */
+  var ECF = { type: 'all' };
+  var ECT = { solar: ['Solar system', 'sun'], service: ['Service size', 'home'], gen: ['Generator', 'bolt'] };
+  function renderEnergyChallenges() {
+    var list = enChal().filter(function (c) { return ECF.type === 'all' || c.type === ECF.type; });
+    h(topbar('Design Challenges', true) +
+      '<div class="screen-title">Design challenges</div>' +
+      '<div class="screen-sub">' + enChal().length + ' real design jobs graded by the NEC calculation and the 24-hour simulation.</div>' +
+      '<div class="pl-stats" style="grid-template-columns:repeat(3,1fr)"><div><b>' + enDone() + '</b><span>passed</span></div><div><b>' + enStars() + '</b><span>stars</span></div><div><b>' + enChal().length + '</b><span>challenges</span></div></div>' +
+      '<div class="pl-chips">' + [['all', 'All']].concat(Object.keys(ECT).map(function (k) { return [k, ECT[k][0] + ' (' + enChal().filter(function (c) { return c.type === k; }).length + ')']; })).map(function (t) {
+        return '<button type="button" class="pl-chip' + (ECF.type === t[0] ? ' on' : '') + '" data-ect="' + t[0] + '">' + esc(t[1]) + '</button>';
+      }).join('') + '</div>' +
+      '<div class="card-list">' + list.map(function (c) {
+        var st = (S.estars && S.estars[c.id]) || 0, stars = '';
+        for (var i = 0; i < 3; i++) stars += '<span class="ws-mini-star' + (i < st ? ' on' : '') + '">' + I(i < st ? 'starFill' : 'star') + '</span>';
+        var img = c.type === 'solar' ? En.IMG.panel : c.type === 'service' ? En.IMG.loadcenter : En.IMG.generator;
+        return '<div class="card ap-row' + (st ? ' done' : '') + '" data-ejob="' + c.id + '"><img src="' + img + '" alt="" loading="lazy"><div style="flex:1;min-width:0"><h4>' + esc(c.title) + '</h4><div class="lr-sub"><span class="tag">' + esc(ECT[c.type][0]) + '</span><span class="tag">' + esc(c.level) + '</span><span class="ws-mini-stars">' + stars + '</span></div></div><span style="color:var(--muted)">' + I('chevR') + '</span></div>';
+      }).join('') + '</div>' +
+      navbar('workshop'));
+    $all('[data-ect]', app).forEach(function (b) { b.onclick = function () { ECF.type = b.getAttribute('data-ect'); renderEnergyChallenges(); }; });
+    $all('[data-ejob]', app).forEach(function (b) { b.onclick = function () { go('ejob', { id: b.getAttribute('data-ejob') }); }; });
+  }
+  function renderEnergyJob(id) {
+    var c = En.challengeById(id) || enChal()[0], all = enChal(), next = all[all.indexOf(c) + 1];
+    S.estars = S.estars || {};
+    function starsHTML(n) { var s = ''; for (var i = 0; i < 3; i++) s += '<span class="ws-star ' + (i < n ? 'on' : '') + '">' + I(i < n ? 'starFill' : 'star') + '</span>'; return '<div class="ws-stars">' + s + '</div>'; }
+    function sel(id2, label, opts, val) { return '<label class="bn-sel"><span>' + esc(label) + '</span><select id="' + id2 + '">' + opts.map(function (x) { return '<option value="' + x[0] + '"' + (String(x[0]) === String(val) ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select></label>'; }
+    var img = c.type === 'solar' ? En.IMG.panel : c.type === 'service' ? En.IMG.loadcenter : En.IMG.generator;
+    var loads = c.items ? c.items : [];
+    if (c.type === 'service') c.home.rooms.forEach(function (rm) { rm.items.forEach(function (it) { loads.push(it); }); });
+    var form = '';
+    if (c.type === 'solar') {
+      form = sel('ej-inv', 'Inverter', En.INVERTERS.map(function (w) { return [w, kw(w)]; }), 1000) +
+        sel('ej-bat', 'Battery bank', En.batteryOptions(c).map(function (o2) { return [o2.wh, o2.label]; }), En.batteryOptions(c)[0].wh) +
+        '<label class="bn-sel"><span>' + En.DEFAULTS.panelW + ' W panels</span><input id="ej-pan" type="number" min="1" max="60" value="1"></label>';
+    } else if (c.type === 'service') {
+      form = sel('ej-svc', 'Main service', En.SERVICES.map(function (a) { return [a, a + ' A']; }), 100);
+    } else {
+      form = sel('ej-gen', 'Generator (rated watts)', En.GENSETS.map(function (w) { return [w, kw(w)]; }), 1000);
+    }
+    h(topbar(ECT[c.type][0] + ' ' + c.n + ' / ' + all.length, true) +
+      '<div class="card ap-head"><img src="' + img + '" alt=""><div><div class="wl-title">' + esc(c.title) + '</div><div class="muted" style="font-size:13px">' + esc(c.level) + (S.estars[c.id] ? ' . best ' + S.estars[c.id] + ' / 3 stars' : '') + '</div></div></div>' +
+      '<div class="card"><p style="margin:0">' + esc(c.brief) + '</p></div>' +
+      (c.type === 'service' ? '<div class="card ap-specs"><div class="ap-spec"><span>Floor area</span><b>' + c.home.area + ' sq ft</b></div><div class="ap-spec"><span>Rooms</span><b>' + esc(c.home.rooms.map(function (r) { return r.name; }).join(', ')) + '</b></div></div>' : '') +
+      '<div class="group-label">Loads</div><div class="card en-items">' + (c.type === 'service' ? loads.filter(function (it) { var a = Appl.byId(it.id); return a && (a.volts === 240 || a.dedicated || a.watts >= 1000); }) : loads).map(function (it) {
+        var a = Appl.byId(it.id);
+        return '<div class="en-item"><img src="' + a.img + '" alt=""><div class="en-it-t"><b>' + (it.qty > 1 ? it.qty + ' x ' : '') + esc(a.name) + '</b><span>' + a.watts + ' W' + (a.volts === 240 ? ' at 240 V' : '') + ' . ' + it.hours + ' h a day' + (a.surge >= 3 ? ' . motor, starts at ' + Math.round(a.watts * Math.min(3, a.surge)) + ' W' : '') + '</span></div></div>';
+      }).join('') + (c.type === 'service' ? '<p class="note" style="margin:6px 0 0">Plus the lights and plug-in appliances in every room (shown in the calculation after you submit).</p>' : '') + '</div>' +
+      '<div class="group-label">Your design</div><div class="card bn-setup" style="grid-template-columns:1fr">' + form + '</div>' +
+      '<button type="button" class="btn big amber" id="ej-go">' + I('power') + ' ' + (c.type === 'solar' ? 'Run the 24-hour simulation' : 'Check my design') + '</button>' +
+      '<div id="ej-rep"></div><div id="ej-next"></div>' +
+      navbar('workshop'));
+    $('#ej-go', app).onclick = function () {
+      var g;
+      if (c.type === 'solar') g = En.gradeSolar(c, { inverter: +$('#ej-inv', app).value, batteryWh: +$('#ej-bat', app).value, panels: parseInt($('#ej-pan', app).value, 10) || 0 });
+      else if (c.type === 'service') g = En.gradeService(c, { service: +$('#ej-svc', app).value });
+      else g = En.gradeGen(c, { genset: +$('#ej-gen', app).value });
+      var extra = '';
+      if (c.type === 'solar') extra = '<div class="en-simmini">' + chartSVG(g.sim, 19) + '</div><div class="en-legend"><span class="lg-pv">Solar</span><span class="lg-load">Load</span><span class="lg-soc">Battery</span>' + (c.opts.mode === 'backup' ? '<span class="lg-grid">Grid on</span>' : '') + '<span class="lg-shed">Load shed</span></div>';
+      if (c.type === 'service') extra = '<div class="ap-specs">' + g.load.lines.map(function (l) { return '<div class="ap-spec"><span>' + esc(l.name) + '</span><b>' + Math.round(l.va) + ' VA</b></div>'; }).join('') + '<div class="ap-spec"><span>10 000 VA + 40 percent of ' + Math.round(g.load.rest) + ' VA</span><b>' + Math.round(g.load.generalDemand) + ' VA</b></div><div class="ap-spec"><span>' + esc(g.load.hvac.name) + '</span><b>' + Math.round(g.load.hvac.va) + ' VA</b></div><div class="ap-spec"><span><b>Demand</b></span><b>' + Math.round(g.load.demandVA) + ' VA = ' + En.r1(g.load.amps) + ' A</b></div></div>';
+      $('#ej-rep', app).innerHTML = '<div class="card ws-report ' + (g.pass ? 'pass' : 'fail') + '"><div class="row-between"><div class="ws-rep-title">' + (g.pass ? 'Design PASSED' : 'Design FAILED') + '</div>' + starsHTML(g.stars) + '</div>' +
+        '<ul class="ws-list">' + g.items.map(function (it) { return '<li class="' + (it.ok ? 'ok' : 'bad') + '"><span class="ws-ck">' + I(it.ok ? 'check' : 'x') + '</span><div><b>' + esc(it.title) + '</b>' + (it.detail ? '<small>' + esc(it.detail) + '</small>' : '') + '</div></li>'; }).join('') + '</ul>' + extra +
+        (g.pass && g.stars < 3 ? '<p class="muted" style="font-size:13px">It works, but a smaller design passes too: the smallest correct choice earns 3 stars.</p>' : '') + '</div>';
+      sfx(g.pass ? 'win' : 'trip');
+      if (g.pass) {
+        if (g.stars > (S.estars[c.id] || 0)) S.estars[c.id] = g.stars;
+        enSave();
+        toast('Design passed: ' + g.stars + ' / 3 stars', 'trophy');
+        if (next) { $('#ej-next', app).innerHTML = '<button type="button" class="btn big amber" id="ej-next-btn">' + I('arrowR') + ' Next challenge</button>'; $('#ej-next-btn', app).onclick = function () { go('ejob', { id: next.id }); }; }
+      }
+    };
+  }
+
   /* ============================ PRACTICE LAB ============================ */
   var PF = { cat: 'all', lay: 'all', dev: 'all', limit: 30 };
   var PDEV = [['all', 'Any device'], ['lamp', 'Lamps'], ['switch', 'Switches'], ['switch3', '3 / 4-way'], ['outlet', 'Receptacles'], ['gfci', 'GFCI'], ['dimmer', 'Dimmer'], ['fan', 'Fan']];
@@ -3387,6 +3757,7 @@
         '<div class="row-between"><span class="count">Wiring jobs passed</span><b>' + workshopDoneCount() + ' / ' + workshopTotal() + ' (' + workshopStarTotal() + ' stars)</b></div>' +
         '<div class="row-between"><span class="count">Practice lab</span><b>' + practiceDoneCount() + ' / ' + practiceTotal() + ' (' + practiceStarTotal() + ' stars)</b></div>' +
         '<div class="row-between"><span class="count">Appliances studied</span><b>' + applStudied() + ' / ' + applTotal() + '</b></div>' +
+        '<div class="row-between"><span class="count">Energy design challenges</span><b>' + enDone() + ' / ' + enChal().length + ' (' + enStars() + ' stars)</b></div>' +
         '<div class="row-between"><span class="count">Appliance challenges</span><b>' + aprDone() + ' / ' + aprList().length + ' (' + aprStars() + ' stars)</b></div>' +
         '<div class="row-between"><span class="count">Fault labs repaired</span><b>' + solvedLabCount() + ' / ' + totalLabs + '</b></div>' +
         '<div class="row-between"><span class="count">Bookmarked lessons</span><b>' + starCount() + '</b></div>' +
