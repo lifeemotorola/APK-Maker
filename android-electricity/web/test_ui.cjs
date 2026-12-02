@@ -356,6 +356,7 @@ async function runSuite() {
 
   vm.runInContext(fs.readFileSync(path.join(WEB, 'icons.js'), 'utf8'), ctx, { filename: 'icons.js' });
   vm.runInContext(fs.readFileSync(path.join(WEB, 'engine.js'), 'utf8'), ctx, { filename: 'engine.js' });
+  vm.runInContext(fs.readFileSync(path.join(WEB, 'appliances.js'), 'utf8'), ctx, { filename: 'appliances.js' });
   vm.runInContext(fs.readFileSync(path.join(WEB, 'tools.js'), 'utf8'), ctx, { filename: 'tools.js' });
   vm.runInContext(fs.readFileSync(path.join(WEB, 'workshop.js'), 'utf8'), ctx, { filename: 'workshop.js' });
   vm.runInContext(fs.readFileSync(path.join(WEB, 'practice.js'), 'utf8'), ctx, { filename: 'practice.js' });
@@ -717,6 +718,99 @@ async function runSuite() {
   app.querySelector('#ws-inspect').click();
   assert.ok(app.querySelector('#ws-report.pass'), 'Reversed-polarity service call fixed and signed off');
 
+  // ---- Appliances: guide + quiz, load bench, practice, workshop outlet plugs
+  const AP = ctx.ElecAppliances;
+  assert.ok(AP.LIST.length >= 100, '100+ appliances');
+  app.querySelector('.navbar [data-go="workshop"]').click();
+  assert.ok(app.querySelector('#ws-open-appl'), 'Workshop offers appliance practice');
+  app.querySelector('.navbar [data-go="levels"]').click();
+  app.querySelector('#learn-open-appl').click();
+  assert.ok(app.querySelector('.screen-title').textContent.includes('Appliance guide'), 'Appliance guide opens from Learn');
+  assert.strictEqual(app.querySelectorAll('[data-appl]').length, 40, 'Guide pages 40 appliances');
+  app.querySelector('#ap-more').click();
+  assert.strictEqual(app.querySelectorAll('[data-appl]').length, 80, 'Show more pages in 40 more');
+  app.querySelector('[data-acat="laundry"]').click();
+  assert.ok([...app.querySelectorAll('[data-appl]')].every(el => AP.byId(el.getAttribute('data-appl')).cat === 'laundry'), 'Category filter');
+  const si = app.querySelector('#ap-search'); si.value = 'kettle'; si.dispatchEvent({ type: 'input' });
+  app.querySelector('[data-acat="all"]').click();
+  assert.ok(app.querySelector('[data-appl="kettle"]'), 'Search finds the kettle');
+  app.querySelector('[data-appl="kettle"]').click();
+  assert.ok(app.querySelector('.ap-specs').textContent.includes('12.5 A'), 'Kettle detail shows 12.5 A');
+  assert.ok(app.querySelector('#ap-energy').textContent.includes('kWh'), 'Energy and cost shown');
+  const kq = AP.quizFor(AP.byId('kettle'));
+  kq.forEach((q, i) => app.querySelector(`[data-aq="${i}"][data-ao="${q.a}"]`).click());
+  assert.ok(app.querySelector('#ap-fin .wl-done'), 'Kettle quiz complete');
+  for (let i = 0; i < 8; i++) await Promise.resolve();
+  assert.ok(JSON.parse(localStorage.getItem('es_state')).astudied.kettle, 'Studied appliance saved');
+  // Bench: kettle preset, add a toaster, both on -> 20 A breaker trips
+  app.querySelector('#ap-try').click();
+  assert.ok(app.querySelector('.screen-title').textContent.includes('Load bench'), 'Load bench opens');
+  app.querySelector('[data-bl="0:0:t"]').click();
+  assert.ok(app.querySelector('.bn-meter').textContent.includes('12.'), 'Kettle runs on the bench');
+  assert.ok(app.querySelector('.bn-load.on'), 'Running appliance highlighted');
+  app.querySelector('[data-bn-add="0"]').click();
+  app.querySelector('[data-bp="0:toaster"]').click();
+  app.querySelector('[data-bl="0:1:t"]').click();
+  assert.ok(app.querySelector('.bn-circ.tripped'), 'Kettle + toaster trip the 20 A breaker');
+  app.querySelector('[data-bl="0:1:t"]').click();
+  app.querySelector('button[data-bn-reset="0"]').click();
+  assert.ok(!app.querySelector('.bn-circ.tripped') && app.querySelector('.bn-load.on'), 'Reset with one load off restores power');
+  const len = app.querySelector('[data-bn="0:Run"]'); len.value = '150'; len.dispatchEvent({ type: 'change' });
+  const awg = app.querySelector('[data-bn="0:Wire"]'); awg.value = '14'; awg.dispatchEvent({ type: 'change' });
+  assert.ok(app.querySelector('.bn-warn'), 'Undersized wire / long run warning');
+  // Practice: size, trip, split
+  app.querySelector('.navbar [data-go="workshop"]').click();
+  app.querySelector('#ws-open-appl').click();
+  assert.ok(AP.PRACTICE.length >= 100 && app.querySelectorAll('[data-apj]').length === 30, 'Appliance practice lists 30 of 100+');
+  app.querySelector('[data-apj="size-kettle"]').click();
+  const sp = AP.practiceById('size-kettle');
+  let sel = app.querySelector('[data-bn="0:Breaker"]'); sel.value = '15'; sel.dispatchEvent({ type: 'change' });
+  app.querySelector('#aj-test').click();
+  assert.ok(app.querySelector('.ws-report.fail'), '15 A kitchen circuit fails');
+  sel = app.querySelector('[data-bn="0:Breaker"]'); sel.value = String(sp.answer.breaker); sel.dispatchEvent({ type: 'change' });
+  sel = app.querySelector('[data-bn="0:Wire"]'); sel.value = sp.answer.awg; sel.dispatchEvent({ type: 'change' });
+  app.querySelector('#aj-test').click();
+  assert.ok(app.querySelector('.ws-report.pass'), 'Correct kettle circuit passes');
+  assert.ok(app.querySelector('.bn-load.on'), 'Kettle energised on pass');
+  for (let i = 0; i < 8; i++) await Promise.resolve();
+  assert.strictEqual(JSON.parse(localStorage.getItem('es_state')).astars['size-kettle'], 3, 'Size stars saved');
+  const tp = AP.PRACTICE.find(p => p.type === 'trip' && p.answer.trips);
+  app.querySelector('.navbar [data-go="workshop"]').click();
+  app.querySelector('#ws-open-appl').click();
+  app.querySelector('[data-apt="trip"]').click();
+  app.querySelector(`[data-apj="${tp.id}"]`).click();
+  app.querySelector('#aj-trip').click();
+  app.querySelector('#aj-allon').click();
+  assert.ok(app.querySelector('.bn-circ.tripped') && app.querySelector('.ws-report.pass'), 'Trip prediction confirmed live');
+  const spl = AP.PRACTICE.find(p => p.type === 'split');
+  app.querySelector('.navbar [data-go="workshop"]').click();
+  app.querySelector('#ws-open-appl').click();
+  app.querySelector('[data-apt="split"]').click();
+  app.querySelector(`[data-apj="${spl.id}"]`).click();
+  const bs = AP.bestSplit(spl.appl.map(AP.byId), 20);
+  spl.appl.forEach((id, i) => app.querySelector(`[data-as="${i}:${(bs.mask & (1 << i)) ? 0 : 1}"]`).click());
+  app.querySelector('#aj-run').click();
+  assert.ok(app.querySelector('#aj-res .ws-report.pass'), 'Best split holds on both circuits');
+  // Workshop outlet accepts a real appliance
+  app.querySelector('.navbar [data-go="workshop"]').click();
+  app.querySelector('[data-wjob="w2"]').click();
+  for (const [a, b, c] of WSAPI.missionById('w2').solution) {
+    app.querySelector(`[data-ws-color="${c}"]`).click();
+    app.querySelector(`[data-term="${a}"]`).click();
+    app.querySelector(`[data-term="${b}"]`).click();
+  }
+  app.querySelector('#ws-main').click();
+  const pl = app.querySelector('[data-ws-plug="out1"]');
+  assert.ok(pl, 'Outlet offers appliance plug-in');
+  pl.value = 'kettle'; pl.dispatchEvent({ type: 'change' });
+  assert.ok(app.querySelector('.ws-plug-st.on') && app.querySelector('.ws-plug-st.on').textContent.includes('A'), 'Kettle runs from the wired outlet');
+  const pl2 = app.querySelector('[data-ws-plug="out1"]'); pl2.value = ''; pl2.dispatchEvent({ type: 'change' });
+  app.querySelector('#ws-main').click();
+  app.querySelector('#ws-restart').click();
+  assert.strictEqual(app.querySelectorAll('[data-wire]').length, 0, 'Outlet job reset for the later workshop suite');
+  app.querySelector('.navbar [data-go="profile"]').click();
+  assert.ok(app.textContent.includes('Appliances studied'), 'Profile shows appliance progress');
+
   // Wiring class: new GFCI lesson uses generated step explanations
   app.querySelector('.navbar [data-go="workshop"]').click();
   app.querySelector('#ws-open-class').click();
@@ -918,7 +1012,7 @@ async function runSuite() {
   assert.ok(app.querySelector('.hero'), 'Reset returns cleanly to Home');
   assert.strictEqual(runtimeErrors.length, 0, 'Zero console/runtime errors across entire app');
 
-  console.log(`UI tests: PASS (Home, Sandbox + 7 presets + Probe meter + Undo/Redo + Saved slots, Toolkit 5 calculators, 6 Fault Labs, Wiring Class (15 lessons, guided wiring, quizzes, 2-gang), Practice Lab (100+ jobs, filters, surface-conduit GFCI build, TEST/RESET, service-call fix), Wiring Workshop (wire/power/test/inspect/shock/short/tester), all ${topicsJSON.topics.length} lessons + ${liveSimLessons} live sims + search/bookmarks, ${guideJSON.chapters.length} guide chapters, 34-q Final Exam + Certificate, Android bridge)`);
+  console.log(`UI tests: PASS (Home, Sandbox + 7 presets + Probe meter + Undo/Redo + Saved slots, Toolkit 5 calculators, 6 Fault Labs, Wiring Class (15 lessons, guided wiring, quizzes, 2-gang), Practice Lab (100+ jobs, filters, surface-conduit GFCI build, TEST/RESET, service-call fix), Appliances (160 guide + quiz, load bench trip/drop, size/trip/split practice, outlet plug-in), Wiring Workshop (wire/power/test/inspect/shock/short/tester), all ${topicsJSON.topics.length} lessons + ${liveSimLessons} live sims + search/bookmarks, ${guideJSON.chapters.length} guide chapters, 34-q Final Exam + Certificate, Android bridge)`);
 }
 
 runSuite().catch(err => {

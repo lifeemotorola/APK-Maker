@@ -181,6 +181,9 @@
     }
     return [];
   }
+  // Appliance library (appliances.js) - optional; lets learners plug real loads into outlets.
+  function applLib() { return (typeof window !== 'undefined' && window.ElecAppliances) || null; }
+  function applById(id) { var A = applLib(); return A && id ? A.byId(id) : null; }
   function isSwitchType(t) { return t === 'switch' || t === 'switch3' || t === 'switch2' || t === 'switch4' || t === 'dimmer'; }
   function isLoadType(t) { return t === 'lamp' || t === 'fan'; }
   function isRecepType(t) { return t === 'outlet' || t === 'gfci'; }
@@ -482,6 +485,14 @@
         parts.push(seg(dv.id + ':lkh', 'resistor', dv.id + ':fh', 'NBAR', { value: 1e7 }));
         parts.push(seg(dv.id + ':lkn', 'resistor', dv.id + ':fn', 'NBAR', { value: 1e7 }));
       }
+      var pa = isRecepType(dv.type) && state.plug ? applById(state.plug[dv.id]) : null;
+      if (pa && pa.volts === VOLTS) {
+        var pz = applLib().impedance(pa), rf = recepTerms(dv, true);
+        if (pz.X > 1e-6) {
+          parts.push(seg(dv.id + ':ap', 'resistor', rf.h, dv.id + ':apm', { value: pz.R }));
+          parts.push(seg(dv.id + ':apx', 'inductor', dv.id + ':apm', rf.n, { value: pz.L }));
+        } else parts.push(seg(dv.id + ':ap', 'resistor', rf.h, rf.n, { value: pz.R }));
+      }
       if (isRecepType(dv.type) && state.tester && state.tester[dv.id]) {
         var rt = recepTerms(dv, true);
         parts.push(seg(dv.id + ':hn', 'resistor', rt.h, rt.n, { value: 20000 }));
@@ -531,7 +542,7 @@
     }
     var res = pass.res, V = pass.V;
     var tripped = !!(res.tripped && res.tripped.brk);
-    var out = { res: res, V: V, tripped: tripped, faultAmps: tripped ? res.tripped.brk : 0, lamps: {}, testers: {}, gfci: gfInfo, wireAmps: [], totalAmps: 0 };
+    var out = { res: res, V: V, tripped: tripped, faultAmps: tripped ? res.tripped.brk : 0, lamps: {}, testers: {}, gfci: gfInfo, plugs: {}, wireAmps: [], totalAmps: 0 };
     mission.devices.forEach(function (dv) {
       if (isLoadType(dv.type)) {
         var ohms = dv.type === 'fan' ? FAN_OHMS : LAMP_OHMS, rated = VOLTS * VOLTS / ohms;
@@ -542,6 +553,11 @@
         var rt = recepTerms(dv, true);
         var vh = V(rt.h), vn = V(rt.n), vg = V(rt.g);
         out.testers[dv.id] = testerPattern(cDiffAbs(vh, vn), cDiffAbs(vh, vg), cDiffAbs(vn, vg));
+        var ap = state.plug ? applById(state.plug[dv.id]) : null;
+        if (ap) {
+          var Ia = cAbs(res.currents[dv.id + ':ap']), za = applLib().impedance(ap);
+          out.plugs[dv.id] = { appl: ap, amps: Ia, watts: Ia * Ia * za.R, running: Ia * Ia * za.R > ap.watts * 0.5 };
+        }
       }
     });
     state.wires.forEach(function (w, i) { out.wireAmps[i] = cAbs(res.currents['w' + i]); });
@@ -1002,7 +1018,7 @@
     var toast = opts.toast || function () {};
 
     var st = {
-      wires: [], power: false, tripped: false, sw: {}, tester: {}, strikes: 0
+      wires: [], power: false, tripped: false, sw: {}, tester: {}, plug: {}, strikes: 0
     };
     Object.assign(st.sw, allOn(mission));
     if (mission.start && !(opts.saved && opts.saved.wires)) {
@@ -1040,7 +1056,8 @@
       if (st.power && !st.tripped && sim.tripped) {
         st.tripped = true;
         sfx('trip');
-        toast('Branch breaker TRIPPED: ' + sim.faultAmps.toFixed(0) + ' A fault current. Lock out the MAIN and find the short.', 'alert');
+        var anyPlug = Object.keys(st.plug || {}).some(function (k) { return !!applById(st.plug[k]); });
+        toast('Branch breaker TRIPPED at ' + sim.faultAmps.toFixed(1) + ' A. ' + (anyPlug && sim.faultAmps < mission.breaker * 4 ? 'Overload: too many appliances on one ' + mission.breaker + ' A circuit. Unplug one, then tap the breaker to reset.' : 'Lock out the MAIN and find the short.'), 'alert');
         sim = simulate(mission, terms, st);
       } else if (announce) sfx('click');
     }
@@ -1221,10 +1238,29 @@
       return '<div class="ws-status' + cls + '" id="ws-status">' + msg + '</div>';
     }
 
+    function plugHTML(dv) {
+      var A = applLib();
+      if (!A) return '';
+      var cur = st.plug[dv.id] || '';
+      var pl = sim && live() ? sim.plugs[dv.id] : null;
+      var opts = '<option value="">Plug in an appliance...</option>' + A.CATS.map(function (c) {
+        var items = A.LIST.filter(function (a) { return a.cat === c.id && a.volts === VOLTS && !a.hardwired; });
+        if (!items.length) return '';
+        return '<optgroup label="' + esc(c.name) + '">' + items.map(function (a) {
+          return '<option value="' + a.id + '"' + (a.id === cur ? ' selected' : '') + '>' + esc(a.name) + ' (' + a.watts + ' W)</option>';
+        }).join('') + '</optgroup>';
+      }).join('');
+      var ap = applById(cur);
+      return '<div class="ws-plug">' + (ap ? '<img src="' + ap.img + '" alt="">' : '') +
+        '<select data-ws-plug="' + dv.id + '" aria-label="Plug an appliance into ' + esc(dv.label) + '">' + opts + '</select>' +
+        (ap ? '<span class="ws-plug-st' + (pl && pl.running ? ' on' : '') + '">' + (pl && pl.running ? pl.amps.toFixed(1) + ' A . ' + pl.watts.toFixed(0) + ' W' : 'not running') + '</span>' : '') + '</div>';
+    }
+
     function readoutsHTML() {
       var chips = [];
       chips.push('<span class="ws-chip ' + (st.power ? 'on' : 'off') + '">' + icon('power') + 'MAIN ' + (st.power ? 'ON' : 'OFF') + '</span>');
       chips.push('<span class="ws-chip ' + (st.tripped ? 'bad' : '') + '">' + icon('breaker') + mission.breaker + ' A ' + (st.tripped ? 'TRIPPED' : 'breaker') + '</span>');
+      if (sim && live() && sim.totalAmps > mission.breaker * 0.8) chips.push('<span class="ws-chip bad">' + icon('alert') + Math.round(100 * sim.totalAmps / mission.breaker) + '% of breaker</span>');
       if (sim && live()) chips.push('<span class="ws-chip">' + icon('current') + sim.totalAmps.toFixed(2) + ' A load</span>');
       var rows = '';
       mission.devices.forEach(function (dv) {
@@ -1244,7 +1280,7 @@
             (st.sw[dv.id + ':trip'] ? 'TRIPPED (press RESET)' : gi ? (gi.closed ? 'Armed . protecting LOAD' : 'Will not reset: no power on LINE') : 'no power') +
             (gp ? ' . Tester: ' + (live() && gtp ? esc(gtp.text) : 'no power') : '') + '</span></div>' +
             '<button type="button" class="btn sm ghost" data-ws-gfci="' + dv.id + ':test">Test</button><button type="button" class="btn sm ghost" data-ws-gfci="' + dv.id + ':reset">Reset</button>' +
-            '<button type="button" class="btn sm ghost" data-ws-tester="' + dv.id + '">' + (gp ? 'Unplug' : 'Tester') + '</button></div>';
+            '<button type="button" class="btn sm ghost" data-ws-tester="' + dv.id + '">' + (gp ? 'Unplug' : 'Tester') + '</button></div>' + plugHTML(dv);
         } else if (dv.type === 'lamp') {
           var lp = sim && live() ? sim.lamps[dv.id] : null;
           rows += '<div class="ws-ro"><img src="' + (lp && lp.on ? IMG.lampOn : IMG.lamp) + '" alt=""><div><b>' + esc(dv.label) + '</b><span>' + (lp && lp.on ? 'ON . ' + lp.watts.toFixed(0) + ' W . ' + lp.volts.toFixed(0) + ' V' : 'OFF') + '</span></div></div>';
@@ -1253,7 +1289,7 @@
           var tp = sim && plugged ? sim.testers[dv.id] : null;
           rows += '<div class="ws-ro"><img src="' + IMG.outlet + '" alt=""><div><b>' + esc(dv.label) + '</b><span>' +
             (plugged ? 'Tester: ' + (live() && tp ? esc(tp.text) : 'no power') : 'Tester unplugged') + '</span></div>' +
-            '<button type="button" class="btn sm ghost" data-ws-tester="' + dv.id + '">' + (plugged ? 'Unplug' : 'Plug in tester') + '</button></div>';
+            '<button type="button" class="btn sm ghost" data-ws-tester="' + dv.id + '">' + (plugged ? 'Unplug' : 'Plug in tester') + '</button></div>' + plugHTML(dv);
         } else if (dv.type === 'switch2') {
           var a1 = !!st.sw[dv.id], a2 = !!st.sw[dv.id + ':b'];
           rows += '<div class="ws-ro"><img src="' + IMG.switch2 + '" alt=""><div><b>' + esc(dv.label) + '</b><span>Gang 1 ' + (a1 ? 'ON' : 'OFF') + ' . Gang 2 ' + (a2 ? 'ON' : 'OFF') + '</span></div>' +
@@ -1391,6 +1427,17 @@
             toast('GFCI reset.', 'refresh');
           }
           if (st.power) resolve(false);
+          draw();
+        };
+      });
+      each('[data-ws-plug]', function (el) {
+        el.onchange = function () {
+          var id = el.getAttribute('data-ws-plug');
+          st.plug[id] = el.value || null;
+          var ap = applById(el.value);
+          sfx('click');
+          if (st.power) resolve(false);
+          if (ap) toast(ap.name + ' plugged in: ' + ap.watts + ' W, ' + ap.amps.toFixed(1) + ' A at 120 V' + (st.tripped ? '' : (st.power ? '' : '. Turn the MAIN ON to run it.')), 'plug');
           draw();
         };
       });

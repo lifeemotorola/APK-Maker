@@ -49,10 +49,11 @@ fi
 echo "==> [1/6] Testing MNA engine, generating + validating course, staging assets"
 node "$WEB/engine.test.cjs"
 node "$WEB/workshop.test.cjs"
+node "$WEB/appliances.test.cjs"
 
 rm -rf "$WWW"
 mkdir -p "$WWW/data"
-cp "$WEB/index.html" "$WEB/styles.css" "$WEB/icons.js" "$WEB/engine.js" "$WEB/tools.js" "$WEB/workshop.js" "$WEB/practice.js" "$WEB/wclass.js" "$WEB/app.js" "$WEB/favicon.svg" "$WWW/"
+cp "$WEB/index.html" "$WEB/styles.css" "$WEB/icons.js" "$WEB/engine.js" "$WEB/appliances.js" "$WEB/tools.js" "$WEB/workshop.js" "$WEB/practice.js" "$WEB/wclass.js" "$WEB/app.js" "$WEB/favicon.svg" "$WWW/"
 cp -R "$WEB/img" "$WWW/img"
 
 node "$WEB/gen_course.js" "$WWW/data"
@@ -91,7 +92,7 @@ rm -f "$BUILD/res.zip" "$BUILD/unsigned.apk" "$BUILD/aligned.apk" "$BUILD"/ElecS
     -I "$TOOLS/android.jar" \
     --manifest "$APP/src/main/AndroidManifest.xml" \
     --min-sdk-version 23 --target-sdk-version 34 \
-    --version-code 5 --version-name 2.3 \
+    --version-code 6 --version-name 2.4 \
     "$BUILD/res.zip" \
     -A "$APP/src/main/assets"
 

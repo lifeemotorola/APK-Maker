@@ -11,13 +11,14 @@
 (function () {
   'use strict';
 
-  var APP_VERSION = '2.3';
+  var APP_VERSION = '2.4';
   var APP_AUTHOR = 'Emmanuel Suah';
   var Engine = window.ElecEngine;
   var Tools = window.ElecTools;
   var Workshop = window.ElecWorkshop;
   var WClass = window.ElecWiringClass;
   var Practice = window.ElecPractice;
+  var Appl = window.ElecAppliances;
 
   /* ------------------------ audio, haptics & share ----------------------- */
   var audioCtx = null;
@@ -173,7 +174,7 @@
     return {
       quiz: {}, done: {}, exam: null, name: '', theme: 'day', simView: 'real',
       sound: true, stars: {}, labs: {}, savedCircuits: [], activeTool: 'resistor',
-      days: {}, sandbox: null, workshop: {}, wstars: {}, wclass: {}, pwork: {}, pstars: {}
+      days: {}, sandbox: null, workshop: {}, wstars: {}, wclass: {}, pwork: {}, pstars: {}, astudied: {}, astars: {}, bench: null, rate: 0.15
     };
   }
   var S = defaultState();
@@ -1362,6 +1363,11 @@
       case 'wlesson': renderWLesson(screen.id); break;
       case 'wjob': renderWorkshopJob(screen.id); break;
       case 'practice': renderPracticeLab(); break;
+      case 'appl': renderApplGuide(); break;
+      case 'appd': renderApplDetail(screen.id); break;
+      case 'bench': renderBench(screen.appl); break;
+      case 'apractice': renderApplPractice(); break;
+      case 'ajob': renderApplJob(screen.id); break;
       case 'pjob': renderPracticeJob(screen.id); break;
       case 'guide': renderGuide(); break;
       case 'guideChapter': renderGuideChapter(screen.id); break;
@@ -1415,12 +1421,14 @@
           '<span class="chip">' + I('layers') + doneCount() + ' / ' + (COURSE ? COURSE.topics.length : '?') + ' lessons</span>' +
           '<span class="chip">' + I('cable') + workshopDoneCount() + ' / ' + workshopTotal() + ' wiring jobs</span>' +
           '<span class="chip">' + I('target') + practiceDoneCount() + ' / ' + practiceTotal() + ' practices</span>' +
+          '<span class="chip">' + I('plug') + applStudied() + ' / ' + applTotal() + ' appliances</span>' +
           '<span class="chip">' + I('wrench') + solvedLabCount() + ' / ' + totalLabs + ' fault labs</span>' +
           '<span class="chip">' + I('flame') + streak() + ' day streak</span>' +
         '</div>' +
         '<button class="btn big amber" data-go="workshop" id="home-workshop">' + I('cable') + ' Hands-on wiring workshop</button>' +
         '<button class="btn big ghost" id="home-wclass">' + I('book') + ' Wiring class: step-by-step lessons</button>' +
         '<button class="btn big ghost" id="home-practice">' + I('target') + ' Practice lab: ' + practiceTotal() + ' hands-on jobs</button>' +
+        '<button class="btn big ghost" id="home-appl">' + I('plug') + ' Appliances: ' + applTotal() + ' guide, load bench, ' + aprList().length + ' challenges</button>' +
         '<button class="btn big ghost" data-go="levels">' + I('rocket') + ' Start learning</button>' +
         '<div class="two-col" style="margin-top:8px">' +
           '<button class="btn ghost" style="width:100%" data-go="sandbox">' + I('grid') + ' Open sandbox</button>' +
@@ -1444,6 +1452,7 @@
     var hl = $('#home-labs', app); if (hl) hl.onclick = function () { go('labs'); };
     var hwc = $('#home-wclass', app); if (hwc) hwc.onclick = function () { go('wclass'); };
     var hpr = $('#home-practice', app); if (hpr) hpr.onclick = function () { go('practice'); };
+    var hap = $('#home-appl', app); if (hap) hap.onclick = function () { go('appl'); };
     bindHardwareCards();
   }
   function card(icon, title, body) {
@@ -1462,6 +1471,12 @@
         '<button type="button" class="btn sm ghost" id="learn-open-workshop">' + I('cable') + ' Wiring workshop</button>' +
         '<button type="button" class="btn sm ghost" id="learn-open-wclass">' + I('book') + ' Wiring class (' + wclassDoneCount() + '/' + wclassTotal() + ')</button>' +
       '</div>' +
+      '<div class="card level-card" id="learn-open-appl" style="margin-bottom:12px">' +
+        '<div class="lc-ico">' + I('plug') + '</div>' +
+        '<div style="flex:1"><h3>Appliance guide</h3><p>' + applTotal() + ' household appliances: ratings, the circuit each needs, energy cost and safety, with a quiz for each (' + applStudied() + ' studied).</p>' +
+        '<div class="progressbar" style="margin-top:8px"><i style="width:' + (100 * applStudied() / Math.max(1, applTotal())) + '%"></i></div></div>' +
+        I('chevR') +
+      '</div>' +
       '<div id="learn-results"></div>' +
       '<div class="card-list" id="levels-list">' +
         COURSE.levels.map(function (lv) {
@@ -1479,6 +1494,7 @@
     var gdBtn = $('#learn-open-guide', app); if (gdBtn) gdBtn.onclick = function () { go('guide'); };
     var wkBtn = $('#learn-open-workshop', app); if (wkBtn) wkBtn.onclick = function () { goTab('workshop'); };
     var wcBtn = $('#learn-open-wclass', app); if (wcBtn) wcBtn.onclick = function () { go('wclass'); };
+    var apBtn = $('#learn-open-appl', app); if (apBtn) apBtn.onclick = function () { go('appl'); };
     var starOnly = false;
     var sInput = $('#learn-search', app), sRes = $('#learn-results', app), lvList = $('#levels-list', app), stBtn = $('#learn-star-filter', app);
     function updateFilter() {
@@ -2006,6 +2022,12 @@
         '<p>Diagnose and repair 6 realistic circuit faults (' + solvedLabCount() + ' / ' + totalLabs + ' solved).</p></div>' +
         I('chevR') +
       '</div>' +
+      '<div class="card level-card" id="tools-go-bench" style="margin-bottom:12px">' +
+        '<div class="lc-ico">' + I('plug') + '</div>' +
+        '<div style="flex:1"><h3>Appliance Load Bench</h3>' +
+        '<p>Plug any of ' + applTotal() + ' appliances into a live branch circuit: breaker trips, voltage drop, motor surge and running cost.</p></div>' +
+        I('chevR') +
+      '</div>' +
       '<div class="card level-card" id="tools-go-workshop" style="margin-bottom:12px">' +
         '<div class="lc-ico">' + I('cable') + '</div>' +
         '<div style="flex:1"><h3>Hands-on Wiring Workshop</h3>' +
@@ -2020,6 +2042,7 @@
 
     $('#tools-go-labs', app).onclick = function () { go('labs'); };
     $('#tools-go-workshop', app).onclick = function () { goTab('workshop'); };
+    $('#tools-go-bench', app).onclick = function () { go('bench'); };
     $all('[data-tool-tab]', app).forEach(function (b) {
       b.onclick = function () {
         S.activeTool = b.getAttribute('data-tool-tab');
@@ -2429,6 +2452,12 @@
         '<p>' + practiceTotal() + ' hands-on jobs: junction box, square box, switch loop and surface conduit builds, plus troubleshooting service calls (' + practiceDoneCount() + ' passed).</p></div>' +
         I('chevR') +
       '</div>' +
+      '<div class="card level-card" id="ws-open-appl" style="margin-top:10px">' +
+        '<div class="lc-ico">' + I('plug') + '</div>' +
+        '<div style="flex:1"><h3>Appliance practice</h3>' +
+        '<p>' + aprList().length + ' load challenges with ' + applTotal() + ' real appliances: size circuits, predict trips, split loads (' + aprDone() + ' passed). Tip: every outlet on a wiring board also accepts appliances.</p></div>' +
+        I('chevR') +
+      '</div>' +
       '<div class="progressbar" style="margin:12px 0"><i style="width:' + (workshopTotal() ? 100 * workshopDoneCount() / workshopTotal() : 0) + '%"></i></div>' +
       '<div class="card-list">' + ms.map(function (m) {
         var stars = (S.wstars && S.wstars[m.id]) || 0;
@@ -2449,6 +2478,7 @@
       navbar('workshop'));
     var oc = $('#ws-open-class', app); if (oc) oc.onclick = function () { go('wclass'); };
     var op = $('#ws-open-practice', app); if (op) op.onclick = function () { go('practice'); };
+    var oa = $('#ws-open-appl', app); if (oa) oa.onclick = function () { go('apractice'); };
     $all('[data-wjob]', app).forEach(function (b) {
       b.onclick = function () {
         var m = Workshop.missionById(b.getAttribute('data-wjob'));
@@ -2511,6 +2541,494 @@
       inst.act('autowire');
       toast('Finished job loaded. Study each conductor, then try it yourself with Fresh board.', 'eye');
     };
+  }
+
+  /* ========================== APPLIANCE LIBRARY ========================= */
+  // Course (guide + quiz), hands-on (Load Bench) and practice for 160 appliances.
+  function applList() { return (Appl && Appl.LIST) || []; }
+  function applTotal() { return applList().length; }
+  function applStudied() { return applList().filter(function (a) { return S.astudied && S.astudied[a.id]; }).length; }
+  function aprList() { return (Appl && Appl.PRACTICE) || []; }
+  function aprDone() { return aprList().filter(function (p) { return S.astars && S.astars[p.id] > 0; }).length; }
+  function aprStars() { return aprList().reduce(function (s, p) { return s + ((S.astars && S.astars[p.id]) || 0); }, 0); }
+  function rate() { var r = parseFloat(S.rate); return isFinite(r) && r > 0 ? r : 0.15; }
+  function money(x) { return '$' + (x < 10 ? x.toFixed(2) : x.toFixed(0)); }
+  var AF = { q: '', cat: 'all', limit: 40 };
+  function renderApplGuide() {
+    var A = Appl;
+    h(topbar('Appliance Guide', true) +
+      '<div class="screen-title">Appliance guide</div>' +
+      '<div class="screen-sub">' + applTotal() + ' real household appliances: how they work, the current they draw, the breaker, wire and outlet they need, what they cost to run and how to use them safely. Pass each quiz to mark it studied.</div>' +
+      '<div class="pl-stats" style="grid-template-columns:repeat(3,1fr)">' +
+        '<div><b>' + applStudied() + '</b><span>studied</span></div>' +
+        '<div><b>' + applTotal() + '</b><span>appliances</span></div>' +
+        '<div><b>' + aprDone() + '</b><span>practices passed</span></div>' +
+      '</div>' +
+      '<div class="progressbar" style="margin:10px 0 12px"><i style="width:' + (100 * applStudied() / Math.max(1, applTotal())) + '%"></i></div>' +
+      '<div class="two-col">' +
+        '<button type="button" class="btn amber" style="width:100%" id="ap-bench">' + I('plug') + ' Load bench</button>' +
+        '<button type="button" class="btn ghost" style="width:100%" id="ap-practice">' + I('target') + ' Practice (' + aprList().length + ')</button>' +
+      '</div>' +
+      '<details class="card ap-basics"><summary><b>Appliance basics: read this first</b></summary>' +
+        '<ul class="wl-rules">' + [
+          'Current: I = P / (V x pf). Power factor (pf) is 1 for heaters and about 0.8 for motors, which draw extra magnetising current.',
+          'Breakers protect the WIRE. 14 AWG = 15 A, 12 AWG = 20 A, 10 AWG = 30 A, 8 AWG = 50 A, 6 AWG = 65 A.',
+          'Continuous loads (3 hours or more) must not exceed 80 percent of the breaker, so size for 125 percent of their current.',
+          'Kitchen countertop outlets are on 20 A small-appliance circuits. Bathrooms, laundry, outdoors and anywhere near water need GFCI protection.',
+          'Big loads (range, dryer, water heater, AC, EV charger) run on 240 V: the same power at half the current.',
+          'Long, thin cables waste voltage. Keep voltage drop at or below 3 percent: pick a thicker wire for long runs.',
+          'Energy: kWh = watts x hours / 1000. Monthly cost = kWh per day x 30 x your price per kWh.'
+        ].map(function (r) { return '<li><span class="ws-ck">' + I('check') + '</span><span>' + esc(r) + '</span></li>'; }).join('') + '</ul>' +
+        '<div class="group-label" style="margin:10px 0 6px">Load types</div>' +
+        Object.keys(A.KINDS).map(function (k) { var kd = A.KINDS[k]; return '<div class="ap-kind"><b>' + esc(kd.name) + '</b> <span class="tag">pf ' + kd.pf + '</span> <span class="tag">surge x' + kd.surge + '</span><p class="muted">' + esc(kd.how) + '</p></div>'; }).join('') +
+      '</details>' +
+      '<div class="search-row"><span class="s-ico">' + I('search') + '</span><input id="ap-search" placeholder="Search appliances: kettle, AC, dryer, drill..." value="' + esc(AF.q) + '"></div>' +
+      '<div class="pl-chips" id="ap-cats">' + [['all', 'All']].concat(A.CATS.map(function (c) { return [c.id, c.name]; })).map(function (c) {
+        return '<button type="button" class="pl-chip' + (AF.cat === c[0] ? ' on' : '') + '" data-acat="' + c[0] + '">' + esc(c[1]) + '</button>';
+      }).join('') + '</div>' +
+      '<div id="ap-list"></div>' +
+      navbar('levels'));
+    function list() {
+      var q = AF.q.trim().toLowerCase();
+      var items = applList().filter(function (a) {
+        if (AF.cat !== 'all' && a.cat !== AF.cat) return false;
+        return !q || (a.name + ' ' + a.note + ' ' + A.catById(a.cat).name).toLowerCase().indexOf(q) >= 0;
+      });
+      var shown = items.slice(0, AF.limit);
+      $('#ap-list', app).innerHTML = '<div class="group-label">' + items.length + ' appliance' + (items.length === 1 ? '' : 's') + '</div>' +
+        '<div class="card-list">' + shown.map(function (a) {
+          var done = S.astudied && S.astudied[a.id];
+          return '<div class="card ap-row' + (done ? ' done' : '') + '" data-appl="' + a.id + '"><img src="' + a.img + '" alt="" loading="lazy">' +
+            '<div style="flex:1;min-width:0"><h4>' + esc(a.name) + (done ? ' <span class="ap-ok">' + I('check') + '</span>' : '') + '</h4>' +
+            '<div class="lr-sub"><span class="tag">' + a.watts + ' W</span><span class="tag">' + a.volts + ' V</span><span class="tag">' + Appl.r1(a.amps) + ' A</span><span class="tag">' + a.breaker + ' A breaker</span>' +
+            (a.gfci ? '<span class="tag pl-tag-fix">GFCI</span>' : '') + (a.dedicated ? '<span class="tag">Dedicated</span>' : '') + '</div></div>' +
+            '<span style="color:var(--muted)">' + I('chevR') + '</span></div>';
+        }).join('') + '</div>' +
+        (items.length > shown.length ? '<button type="button" class="btn big ghost" id="ap-more">' + I('plus') + ' Show more (' + (items.length - shown.length) + ' left)</button>' : '');
+      $all('[data-appl]', app).forEach(function (b) { b.onclick = function () { go('appd', { id: b.getAttribute('data-appl') }); }; });
+      var more = $('#ap-more', app); if (more) more.onclick = function () { AF.limit += 40; list(); };
+    }
+    list();
+    var si = $('#ap-search', app);
+    si.oninput = function () { AF.q = si.value; AF.limit = 40; list(); };
+    $all('[data-acat]', app).forEach(function (b) {
+      b.onclick = function () {
+        AF.cat = b.getAttribute('data-acat'); AF.limit = 40;
+        $all('[data-acat]', app).forEach(function (x) { x.classList.toggle('on', x === b); });
+        list();
+      };
+    });
+    $('#ap-bench', app).onclick = function () { go('bench'); };
+    $('#ap-practice', app).onclick = function () { go('apractice'); };
+  }
+
+  function renderApplDetail(id) {
+    var A = Appl, a = A.byId(id) || applList()[0];
+    var all = applList(), i = all.indexOf(a), prev = all[i - 1], next = all[i + 1];
+    var z = A.impedance(a), kd = A.KINDS[a.kind];
+    var answers = {};
+    var qs = A.quizFor(a);
+    S.astudied = S.astudied || {};
+    function row(k, v) { return '<div class="ap-spec"><span>' + esc(k) + '</span><b>' + v + '</b></div>'; }
+    var safety = [];
+    if (a.gfci) safety.push('Protect it with a GFCI: it is used near water, outdoors or in a wet location.');
+    if (a.dedicated) safety.push('Give it its own dedicated circuit so other loads never overload or trip it.');
+    if (a.continuous) safety.push('Continuous load: keep it at or below 80 percent of the breaker rating.');
+    if (a.kind === 'm' || a.kind === 'c') safety.push('Motor start-up surge is about ' + A.r1(a.surgeAmps) + ' A for a split second; thin extension cords make motors overheat.');
+    if (a.amps >= 10 && a.volts === 120 && !a.hardwired) safety.push('At ' + A.r1(a.amps) + ' A, plug it directly into a wall outlet. Never use a light-duty extension cord or a power strip.');
+    if (a.kind === 'r' || a.kind === 'h') safety.push('Heating appliance: keep clearance from curtains, paper and bedding, and unplug when not in use.');
+    if (a.hardwired) safety.push('Hardwired: lock out the breaker and test dead before opening the connection box.');
+    if (a.volts === 240) safety.push('240 V uses a double-pole breaker: both hot legs switch off together.');
+    if (!safety.length) safety.push('Low-power appliance: safe on any general-purpose outlet. Replace damaged cords and plugs.');
+    h(topbar(a.name, true) +
+      '<div class="card ap-head"><img src="' + a.img + '" alt=""><div><div class="wl-title">' + esc(a.name) + '</div>' +
+        '<div class="muted" style="font-size:13px">' + esc(A.catById(a.cat).name) + ' . ' + esc(kd.name) + '</div>' +
+        '<div class="lr-sub" style="margin-top:6px"><span class="tag">' + a.watts + ' W</span><span class="tag">' + a.volts + ' V</span><span class="tag">' + A.r1(a.amps) + ' A</span>' +
+        (S.astudied[a.id] ? '<span class="tag" style="color:var(--good)">' + I('check') + ' Studied</span>' : '') + '</div></div></div>' +
+      '<div class="group-label">How it works</div>' +
+      '<div class="card"><p style="margin:0 0 6px">' + esc(a.note) + '</p><p class="muted" style="margin:0">' + esc(kd.how) + '</p></div>' +
+      '<div class="group-label">Electrical ratings</div>' +
+      '<div class="card ap-specs">' +
+        row('Rated power', a.watts + ' W') + row('Supply voltage', a.volts + ' V AC, 60 Hz') +
+        row('Running current', A.r1(a.amps) + ' A') + row('Power factor', a.pf) +
+        row('Apparent power', Math.round(a.va) + ' VA') + row('Start-up surge', A.r1(a.surgeAmps) + ' A') +
+        row('Equivalent impedance', A.r1(z.z) + ' ohm (R ' + A.r1(z.R) + ', X ' + A.r1(z.X) + ')') +
+      '</div>' +
+      '<div class="group-label">The circuit it needs</div>' +
+      '<div class="card ap-specs">' +
+        row('Breaker', a.breaker + ' A ' + (a.volts === 240 ? 'double-pole' : 'single-pole')) +
+        row('Wire (copper)', a.wire + ' AWG' + (a.volts === 240 ? (a.neutral ? ', 4-wire' : ', 3-wire') : '')) +
+        row('Receptacle', esc(a.receptacle)) +
+        row('Design current', A.r1(a.designAmps) + ' A' + (a.continuous ? ' (125 percent, continuous)' : '')) +
+        row('Dedicated circuit', a.dedicated ? 'Yes' : 'No') + row('GFCI protection', a.gfci ? 'Required' : 'Not required') +
+      '</div>' +
+      '<div class="group-label">Energy and cost</div>' +
+      '<div class="card ap-specs" id="ap-energy"></div>' +
+      '<div class="group-label">Safety</div>' +
+      '<div class="card"><ul class="wl-rules">' + safety.map(function (t) { return '<li><span class="ws-ck">' + I('shield') + '</span><span>' + esc(t) + '</span></li>'; }).join('') + '</ul></div>' +
+      '<div class="two-col">' +
+        '<button type="button" class="btn amber" style="width:100%" id="ap-try">' + I('plug') + ' Try on the bench</button>' +
+        '<button type="button" class="btn ghost" style="width:100%" id="ap-size">' + I('target') + ' Size its circuit</button>' +
+      '</div>' +
+      '<div class="group-label">Quiz: ' + qs.length + ' questions</div>' +
+      '<div id="ap-quiz"></div><div id="ap-fin"></div>' +
+      '<div class="row-between" style="margin-top:10px">' +
+        (prev ? '<button type="button" class="btn sm ghost" id="ap-prev">' + I('chevL') + ' ' + esc(prev.name) + '</button>' : '<span></span>') +
+        (next ? '<button type="button" class="btn sm ghost" id="ap-next">' + esc(next.name) + ' ' + I('chevR') + '</button>' : '<span></span>') +
+      '</div>' +
+      navbar('levels'));
+    function energy() {
+      var r = rate();
+      $('#ap-energy', app).innerHTML = row('Typical use', a.hours + ' h per day') + row('Energy per day', A.r2(a.kwhDay) + ' kWh') +
+        row('Energy per month', A.r1(a.kwhDay * 30) + ' kWh') + row('Cost per hour of use', money(a.watts / 1000 * r)) +
+        row('Cost per month', money(A.monthlyCost(a, r))) +
+        '<div class="field" style="margin:8px 0 0"><label>Your electricity price per kWh ($)</label><input id="ap-rate" type="number" step="0.01" min="0.01" value="' + r + '"></div>';
+      var ri = $('#ap-rate', app);
+      ri.onchange = function () { var v = parseFloat(ri.value); if (v > 0) { S.rate = v; kvSet('state', S); energy(); } };
+    }
+    energy();
+    function quiz() {
+      var host = $('#ap-quiz', app);
+      host.innerHTML = qs.map(function (q, qi) {
+        var ans = answers[qi];
+        return '<div class="card wl-q"><div class="wl-qt">' + (qi + 1) + '. ' + esc(q.q) + '</div>' +
+          q.o.map(function (o, oi) {
+            var cls = ans === oi ? (oi === q.a ? ' right' : ' wrong') : '';
+            return '<button type="button" class="opt wl-opt' + cls + '" data-aq="' + qi + '" data-ao="' + oi + '">' + esc(o) + '</button>';
+          }).join('') +
+          (ans != null ? '<div class="wl-why ' + (ans === q.a ? 'ok' : 'bad') + '">' + (ans === q.a ? '<b>Correct.</b> ' : '<b>Not quite.</b> ') + esc(q.why) + '</div>' : '') + '</div>';
+      }).join('');
+      $all('[data-aq]', host).forEach(function (b) {
+        b.onclick = function () {
+          var qi = +b.getAttribute('data-aq'), oi = +b.getAttribute('data-ao');
+          answers[qi] = oi;
+          sfx(oi === qs[qi].a ? 'probe' : 'trip');
+          quiz();
+          var ok = qs.every(function (q, k) { return answers[k] === q.a; });
+          if (ok && !S.astudied[a.id]) { S.astudied[a.id] = true; kvSet('state', S); sfx('win'); toast('Studied: ' + a.name + ' (' + applStudied() + ' / ' + applTotal() + ')', 'trophy'); }
+          $('#ap-fin', app).innerHTML = ok ? '<div class="card wl-done"><div class="wl-title" style="color:var(--good)">' + I('trophy') + ' ' + esc(a.name) + ' studied</div>' +
+            (next ? '<button type="button" class="btn big amber" id="ap-fin-next">' + I('arrowR') + ' Next: ' + esc(next.name) + '</button>' : '') + '</div>' : '';
+          var fn = $('#ap-fin-next', app); if (fn) fn.onclick = function () { go('appd', { id: next.id }); };
+        };
+      });
+    }
+    quiz();
+    $('#ap-try', app).onclick = function () { go('bench', { appl: a.id }); };
+    $('#ap-size', app).onclick = function () { go('ajob', { id: 'size-' + a.id }); };
+    var pv = $('#ap-prev', app); if (pv) pv.onclick = function () { screen = { name: 'appd', id: prev.id }; navStack[navStack.length - 1] = screen; render(); };
+    var nx = $('#ap-next', app); if (nx) nx.onclick = function () { screen = { name: 'appd', id: next.id }; navStack[navStack.length - 1] = screen; render(); };
+  }
+
+  /* ----------------------------- Load bench ------------------------------ */
+  function defaultCircuit(v) { return { volts: v || 120, breaker: v === 240 ? 30 : 20, awg: v === 240 ? '10' : '12', length: 50, tripped: false, loads: [] }; }
+  function benchSelect(name, val, opts, ci) {
+    return '<label class="bn-sel"><span>' + esc(name) + '</span><select data-bn="' + ci + ':' + name + '">' + opts.map(function (o) {
+      return '<option value="' + o[0] + '"' + (String(o[0]) === String(val) ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
+    }).join('') + '</select></label>';
+  }
+  function benchSetupHTML(c, ci, lock) {
+    var A = Appl;
+    return '<div class="bn-setup">' +
+      (lock && lock.volts ? '' : benchSelect('Voltage', c.volts, [[120, '120 V'], [240, '240 V']], ci)) +
+      (lock && lock.breaker ? '' : benchSelect('Breaker', c.breaker, A.BREAKERS.map(function (b) { return [b, b + ' A']; }), ci)) +
+      (lock && lock.awg ? '' : benchSelect('Wire', c.awg, A.AWG.map(function (g) { return [g, g + ' AWG (' + A.AMPACITY[g] + ' A)']; }), ci)) +
+      (lock && lock.length ? '' : benchSelect('Run', c.length, A.LENGTHS.map(function (l) { return [l, l + ' ft']; }), ci)) +
+      '</div>';
+  }
+  function benchMeterHTML(c, r) {
+    var pct = Math.min(1.25, r.loadPct);
+    var cls = r.tripped ? 'bad' : r.loadPct > 1 ? 'bad' : r.loadPct > 0.8 ? 'warn' : 'ok';
+    var warn = [];
+    if (!r.wireOk) warn.push(c.awg + ' AWG is only rated ' + Appl.AMPACITY[c.awg] + ' A: a ' + c.breaker + ' A breaker lets it overheat. Use thicker wire or a smaller breaker.');
+    if (r.wireHot) warn.push('Wire carrying more than its rating: insulation is overheating.');
+    if (r.drop > Appl.MAX_DROP) warn.push('Voltage drop ' + (r.drop * 100).toFixed(1) + ' percent is above 3 percent: motors run hot and heaters lose power. Use thicker wire or a shorter run.');
+    if (!r.tripped && r.loadPct > 0.8 && r.loadPct <= 1) warn.push('Above 80 percent of the breaker: fine briefly, too much for continuous loads.');
+    return '<div class="bn-meter ' + cls + '"><div class="row-between"><b>' + (r.tripped ? 'TRIPPED' : r.amps.toFixed(1) + ' A of ' + c.breaker + ' A') + '</b><span>' + (r.tripped ? 'reset the breaker' : Math.round(r.loadPct * 100) + '%') + '</span></div>' +
+      '<div class="bn-bar"><i style="width:' + Math.min(100, pct / 1.25 * 100) + '%"></i><em style="left:' + (0.8 / 1.25 * 100) + '%"></em><em class="lim" style="left:' + (1 / 1.25 * 100) + '%"></em></div>' +
+      '<div class="bn-read"><span>' + (r.tripped ? 0 : r.watts.toFixed(0)) + ' W</span><span>' + r.vload.toFixed(1) + ' V at the load</span><span>drop ' + (r.drop * 100).toFixed(1) + '%</span></div>' +
+      (warn.length ? '<div class="bn-warn">' + warn.map(function (w) { return '<div>' + I('alert') + ' ' + esc(w) + '</div>'; }).join('') + '</div>' : '') + '</div>';
+  }
+  function benchLoadRow(ld, k, ci, lr, a, opts) {
+    var on = lr && lr.running;
+    return '<div class="bn-load' + (on ? ' on' : '') + (ld.burned ? ' burned' : '') + '">' +
+      '<img src="' + a.img + '" alt="">' +
+      '<div class="bn-ld-t"><b>' + esc(a.name) + '</b><span>' + a.watts + ' W . ' + a.volts + ' V' +
+        (ld.burned ? ' . BURNED OUT' : on ? ' . ' + lr.amps.toFixed(1) + ' A . ' + lr.watts.toFixed(0) + ' W' + (lr.ratio < 0.9 ? ' (' + Math.round(lr.ratio * 100) + '%)' : '') : ld.on ? ' . no power' : ' . off') + '</span></div>' +
+      (ld.burned ? '' : '<button type="button" class="btn sm ' + (ld.on ? 'amber' : 'ghost') + '" data-bl="' + ci + ':' + k + ':t">' + (ld.on ? 'ON' : 'OFF') + '</button>') +
+      (opts && opts.noRemove ? '' : '<button type="button" class="btn sm ghost" data-bl="' + ci + ':' + k + ':x" aria-label="Remove">' + I('x') + '</button>') + '</div>';
+  }
+  function applPickerHTML(ci, q) {
+    var A = Appl;
+    q = (q || '').toLowerCase();
+    var items = applList().filter(function (a) { return !q || a.name.toLowerCase().indexOf(q) >= 0 || A.catById(a.cat).name.toLowerCase().indexOf(q) >= 0; }).slice(0, 60);
+    return '<div class="bn-pick"><div class="search-row" style="margin:6px 0"><span class="s-ico">' + I('search') + '</span><input id="bn-pq" placeholder="Search 160 appliances" value="' + esc(q) + '"></div>' +
+      '<div class="bn-pick-list">' + items.map(function (a) {
+        return '<button type="button" class="bn-pick-it" data-bp="' + ci + ':' + a.id + '"><img src="' + a.img + '" alt="" loading="lazy"><span><b>' + esc(a.name) + '</b><small>' + a.watts + ' W . ' + a.volts + ' V . ' + A.r1(a.amps) + ' A</small></span></button>';
+      }).join('') + '</div></div>';
+  }
+  // Shared interactive bench used by the Load Bench and by practice challenges.
+  function mountBench(host, model, opts) {
+    opts = opts || {};
+    var ui = { pick: -1, pq: '' };
+    function toggleLoad(c, k) {
+      var ld = c.loads[k], a = Appl.byId(ld.id);
+      if (!ld.on && a.volts < c.volts) { ld.burned = true; ld.on = false; sfx('trip'); toast(a.name + ' is a ' + a.volts + ' V appliance: on ' + c.volts + ' V it got 4 times its power and BURNED OUT.', 'alert'); return; }
+      ld.on = !ld.on;
+      sfx('click');
+      if (ld.on && a.surge >= 3) toast('Start-up surge: about ' + Appl.r1(a.surgeAmps) + ' A for a split second while the motor gets going.', 'bolt');
+      if (ld.on && a.volts > c.volts) toast(a.name + ' needs ' + a.volts + ' V. On ' + c.volts + ' V it only gets a quarter of its power.', 'info');
+    }
+    function draw() {
+      var res = Appl.simulateBench(model.circuits);
+      res.circuits.forEach(function (r, ci) {
+        if (r.tripNow) { model.circuits[ci].tripped = true; sfx('trip'); toast('Circuit ' + 'AB'[ci] + ' breaker TRIPPED at ' + r.faultAmps.toFixed(1) + ' A (rated ' + model.circuits[ci].breaker + ' A). Switch something off, then reset.', 'alert'); }
+      });
+      if (res.circuits.some(function (r) { return r.tripNow; })) res = Appl.simulateBench(model.circuits);
+      var r0 = rate();
+      host.innerHTML = '<div class="bn-sum"><span class="ws-chip">' + I('bolt') + (res.totalWatts / 1000).toFixed(2) + ' kW</span><span class="ws-chip">' + I('current') + res.totalAmps.toFixed(1) + ' A</span><span class="ws-chip">' + I('clock') + money(res.totalWatts / 1000 * r0) + ' per hour</span></div>' +
+        model.circuits.map(function (c, ci) {
+          var r = res.circuits[ci];
+          return '<div class="card bn-circ' + (c.tripped ? ' tripped' : '') + '">' +
+            '<div class="bn-head"><img src="' + (c.tripped ? '/img/parts/breaker_off.jpg' : '/img/parts/breaker.jpg') + '" alt="" data-bn-reset="' + ci + '">' +
+            '<div style="flex:1"><b>' + (model.circuits.length > 1 ? 'Circuit ' + 'AB'[ci] : 'Branch circuit') + '</b><div class="muted" style="font-size:12.5px">' + c.volts + ' V . ' + c.breaker + ' A ' + (c.volts === 240 ? 'double-pole' : 'single-pole') + ' . ' + c.awg + ' AWG . ' + c.length + ' ft</div></div>' +
+            (c.tripped ? '<button type="button" class="btn sm amber" data-bn-reset="' + ci + '">' + I('refresh') + ' Reset</button>' : '') +
+            (!opts.fixed && model.circuits.length > 1 ? '<button type="button" class="btn sm ghost" data-bn-del="' + ci + '" aria-label="Remove circuit">' + I('x') + '</button>' : '') + '</div>' +
+            (opts.fixed ? '' : benchSetupHTML(c, ci, opts.lock)) +
+            benchMeterHTML(c, r) +
+            '<div class="bn-loads">' + (c.loads.length ? c.loads.map(function (ld, k) { return benchLoadRow(ld, k, ci, r.loads[k], Appl.byId(ld.id), opts); }).join('') : '<div class="muted" style="padding:6px 2px">No appliances plugged in.</div>') + '</div>' +
+            (opts.noAdd ? '' : (ui.pick === ci ? applPickerHTML(ci, ui.pq) : '<button type="button" class="btn sm ghost" data-bn-add="' + ci + '">' + I('plus') + ' Plug in an appliance</button>')) +
+            (opts.extra ? opts.extra(c, ci, r) : '') +
+            '</div>';
+        }).join('') +
+        (!opts.fixed && model.circuits.length < 2 ? '<button type="button" class="btn big ghost" id="bn-add-circ">' + I('plus') + ' Add a second circuit</button>' : '');
+      bind();
+      if (opts.onChange) opts.onChange(res);
+    }
+    function bind() {
+      $all('[data-bn]', host).forEach(function (el) {
+        el.onchange = function () {
+          var p = el.getAttribute('data-bn').split(':'), c = model.circuits[+p[0]];
+          var key = { Voltage: 'volts', Breaker: 'breaker', Wire: 'awg', Run: 'length' }[p[1]];
+          c[key] = key === 'awg' ? el.value : +el.value;
+          c.tripped = false; sfx('click'); save(); draw();
+        };
+      });
+      $all('[data-bl]', host).forEach(function (el) {
+        el.onclick = function () {
+          var p = el.getAttribute('data-bl').split(':'), c = model.circuits[+p[0]], k = +p[1];
+          if (p[2] === 'x') c.loads.splice(k, 1); else toggleLoad(c, k);
+          save(); draw();
+        };
+      });
+      $all('[data-bn-reset]', host).forEach(function (el) {
+        el.onclick = function () {
+          var c = model.circuits[+el.getAttribute('data-bn-reset')];
+          if (!c.tripped) { toast('Breaker is ON. It trips by itself on overload.', 'info'); return; }
+          c.tripped = false; sfx('click'); toast('Breaker reset.', 'refresh'); save(); draw();
+        };
+      });
+      $all('[data-bn-del]', host).forEach(function (el) { el.onclick = function () { model.circuits.splice(+el.getAttribute('data-bn-del'), 1); save(); draw(); }; });
+      $all('[data-bn-add]', host).forEach(function (el) { el.onclick = function () { ui.pick = +el.getAttribute('data-bn-add'); ui.pq = ''; draw(); }; });
+      $all('[data-bp]', host).forEach(function (el) {
+        el.onclick = function () {
+          var p = el.getAttribute('data-bp').split(':');
+          model.circuits[+p[0]].loads.push({ id: p[1], on: false });
+          ui.pick = -1; sfx('click'); save(); draw();
+        };
+      });
+      var pq = $('#bn-pq', host);
+      if (pq) { pq.oninput = function () { ui.pq = pq.value; var l = $('.bn-pick', host); var tmp = document.createElement('div'); tmp.innerHTML = applPickerHTML(ui.pick, ui.pq); l.querySelector('.bn-pick-list').innerHTML = tmp.querySelector('.bn-pick-list').innerHTML; bind(); }; }
+      var ac = $('#bn-add-circ', host); if (ac) ac.onclick = function () { model.circuits.push(defaultCircuit(120)); save(); draw(); };
+    }
+    function save() { if (opts.onSave) opts.onSave(model); }
+    draw();
+    return { redraw: draw, model: model };
+  }
+  function renderBench(preset) {
+    S.bench = S.bench && S.bench.circuits && S.bench.circuits.length ? S.bench : { circuits: [defaultCircuit(120)] };
+    if (preset) {
+      var a = Appl.byId(preset);
+      if (a) {
+        var c = defaultCircuit(a.volts); c.breaker = a.breaker; c.awg = Appl.recommendWire(a, 50); c.loads = [{ id: a.id, on: false }];
+        S.bench = { circuits: [c] };
+      }
+    }
+    h(topbar('Load Bench', true) +
+      '<div class="screen-title">Load bench</div>' +
+      '<div class="screen-sub">Plug real appliances into a branch circuit and switch them on. The MNA solver computes every amp: breakers trip on overload, long thin cables drop voltage, motors surge on start-up and 240 V appliances starve on 120 V.</div>' +
+      '<div id="bn-host"></div>' +
+      '<div class="tip"><b>Try:</b> a kettle, a toaster and a microwave on one 20 A kitchen circuit. Then split them across two circuits. Or run a 1500 W heater through 150 ft of 14 AWG and watch the voltage drop.</div>' +
+      '<div class="two-col" style="margin-top:8px"><button type="button" class="btn ghost" style="width:100%" id="bn-clear">' + I('trash') + ' Clear bench</button><button type="button" class="btn ghost" style="width:100%" id="bn-guide">' + I('book') + ' Appliance guide</button></div>' +
+      navbar('tools'));
+    mountBench($('#bn-host', app), S.bench, { onSave: function () { kvSet('state', S); } });
+    $('#bn-clear', app).onclick = function () { S.bench = { circuits: [defaultCircuit(120)] }; kvSet('state', S); renderBench(); };
+    $('#bn-guide', app).onclick = function () { go('appl'); };
+  }
+
+  /* ------------------------------ practice ------------------------------- */
+  var APF = { type: 'all', limit: 30 };
+  var APT = { size: ['Size the circuit', 'target'], trip: ['Will it trip?', 'alert'], split: ['Split the load', 'layers'] };
+  function renderApplPractice() {
+    var list = aprList().filter(function (p) { return APF.type === 'all' || p.type === APF.type; });
+    var shown = list.slice(0, APF.limit);
+    h(topbar('Appliance Practice', true) +
+      '<div class="screen-title">Appliance practice</div>' +
+      '<div class="screen-sub">' + aprList().length + ' hands-on challenges on the live load bench: size the circuit for every appliance, predict which combinations trip a breaker, and split loads across two circuits.</div>' +
+      '<div class="pl-stats" style="grid-template-columns:repeat(3,1fr)"><div><b>' + aprDone() + '</b><span>passed</span></div><div><b>' + aprStars() + '</b><span>stars</span></div><div><b>' + aprList().length + '</b><span>challenges</span></div></div>' +
+      '<div class="progressbar" style="margin:10px 0 12px"><i style="width:' + (100 * aprDone() / Math.max(1, aprList().length)) + '%"></i></div>' +
+      '<button type="button" class="btn big amber" id="apr-random">' + I('target') + ' Random unfinished challenge</button>' +
+      '<div class="pl-chips">' + [['all', 'All']].concat(Object.keys(APT).map(function (k) { return [k, APT[k][0] + ' (' + aprList().filter(function (p) { return p.type === k; }).length + ')']; })).map(function (t) {
+        return '<button type="button" class="pl-chip' + (APF.type === t[0] ? ' on' : '') + '" data-apt="' + t[0] + '">' + esc(t[1]) + '</button>';
+      }).join('') + '</div>' +
+      '<div class="group-label">' + list.length + ' challenges</div>' +
+      '<div class="card-list">' + shown.map(function (p) {
+        var st = (S.astars && S.astars[p.id]) || 0, a = Appl.byId(p.appl[0]), stars = '';
+        for (var i = 0; i < 3; i++) stars += '<span class="ws-mini-star' + (i < st ? ' on' : '') + '">' + I(i < st ? 'starFill' : 'star') + '</span>';
+        return '<div class="card ap-row' + (st ? ' done' : '') + '" data-apj="' + p.id + '"><img src="' + a.img + '" alt="" loading="lazy">' +
+          '<div style="flex:1;min-width:0"><h4>' + esc(p.title) + '</h4><div class="lr-sub"><span class="tag">' + esc(APT[p.type][0]) + '</span><span class="tag">' + esc(p.level) + '</span><span class="ws-mini-stars">' + stars + '</span></div></div>' +
+          '<span style="color:var(--muted)">' + I('chevR') + '</span></div>';
+      }).join('') + '</div>' +
+      (list.length > shown.length ? '<button type="button" class="btn big ghost" id="apr-more">' + I('plus') + ' Show more (' + (list.length - shown.length) + ' left)</button>' : '') +
+      navbar('workshop'));
+    $all('[data-apt]', app).forEach(function (b) { b.onclick = function () { APF.type = b.getAttribute('data-apt'); APF.limit = 30; renderApplPractice(); }; });
+    $all('[data-apj]', app).forEach(function (b) { b.onclick = function () { go('ajob', { id: b.getAttribute('data-apj') }); }; });
+    var m = $('#apr-more', app); if (m) m.onclick = function () { APF.limit += 30; renderApplPractice(); };
+    $('#apr-random', app).onclick = function () {
+      var pool = list.filter(function (p) { return !(S.astars && S.astars[p.id] > 0); });
+      if (!pool.length) pool = list;
+      go('ajob', { id: pool[Math.floor(Math.random() * pool.length)].id });
+    };
+  }
+  function renderApplJob(id) {
+    var p = Appl.practiceById(id) || aprList()[0];
+    var all = aprList(), next = all[all.indexOf(p) + 1];
+    S.astars = S.astars || {};
+    var best = S.astars[p.id] || 0;
+    var a0 = Appl.byId(p.appl[0]);
+    h(topbar(APT[p.type][0] + ' ' + p.n + ' / ' + all.length, true) +
+      '<div class="card ap-head"><img src="' + a0.img + '" alt=""><div><div class="wl-title">' + esc(p.title) + '</div><div class="muted" style="font-size:13px">' + esc(p.level) + (best ? ' . best ' + best + ' / 3 stars' : '') + '</div></div></div>' +
+      '<div class="card"><p style="margin:0">' + esc(p.brief) + '</p></div>' +
+      '<div id="aj-host"></div><div id="aj-report"></div><div id="aj-next"></div>' +
+      navbar('workshop'));
+    function award(stars, msg) {
+      if (stars > (S.astars[p.id] || 0)) S.astars[p.id] = stars;
+      kvSet('state', S);
+      if (stars) { sfx('win'); toast(msg + ' ' + stars + ' / 3 stars', 'trophy'); }
+      if (stars && next) {
+        $('#aj-next', app).innerHTML = '<button type="button" class="btn big amber" id="aj-next-btn">' + I('arrowR') + ' Next challenge</button>';
+        $('#aj-next-btn', app).onclick = function () { go('ajob', { id: next.id }); };
+      }
+    }
+    function starsHTML(n) { var s = ''; for (var i = 0; i < 3; i++) s += '<span class="ws-star ' + (i < n ? 'on' : '') + '">' + I(i < n ? 'starFill' : 'star') + '</span>'; return '<div class="ws-stars">' + s + '</div>'; }
+    var host = $('#aj-host', app);
+    if (p.type === 'size') {
+      var model = { circuits: [{ volts: 120, breaker: 15, awg: '14', length: p.length, tripped: false, loads: [{ id: a0.id, on: false }] }] };
+      var tries = 0;
+      var sb = mountBench(host, model, {
+        noAdd: true, noRemove: true, lock: { length: true },
+        extra: function () {
+          return '<div class="ap-specs" style="margin-top:8px">' +
+            '<div class="ap-spec"><span>Cable run</span><b>' + p.length + ' ft (fixed by the job)</b></div>' +
+            '<div class="ap-spec"><span>Appliance</span><b>' + a0.watts + ' W . ' + a0.volts + ' V . pf ' + a0.pf + (a0.continuous ? ' . continuous' : '') + '</b></div></div>' +
+            '<button type="button" class="btn big amber" id="aj-test">' + I('power') + ' Energise and inspect</button>' +
+            '<button type="button" class="btn sm ghost" id="aj-ans">' + I('eye') + ' Show the answer</button>';
+        },
+        onChange: function () {
+          $('#aj-test', app).onclick = function () {
+            tries++;
+            var c = model.circuits[0];
+            var g = Appl.gradeSize(p, { volts: c.volts, breaker: c.breaker, awg: c.awg });
+            c.tripped = false;
+            c.loads[0].burned = false;
+            c.loads[0].on = a0.volts >= c.volts;
+            $('#aj-report', app).innerHTML = '<div class="card ws-report ' + (g.pass ? 'pass' : 'fail') + '"><div class="row-between"><div class="ws-rep-title">' + (g.pass ? 'Circuit PASSED' : 'Circuit FAILED') + '</div>' + starsHTML(g.stars) + '</div>' +
+              '<div class="muted" style="font-size:13px">' + (g.pass ? (g.exact ? 'Exactly the right size: safe and economical.' : 'Safe, but bigger than needed: the smallest correct breaker and wire earn 3 stars.') : 'Fix the items marked below.') + '</div>' +
+              '<ul class="ws-list">' + g.items.map(function (it) { return '<li class="' + (it.ok ? 'ok' : 'bad') + '"><span class="ws-ck">' + I(it.ok ? 'check' : 'x') + '</span><div><b>' + esc(it.title) + '</b>' + (it.detail ? '<small>' + esc(it.detail) + '</small>' : '') + '</div></li>'; }).join('') + '</ul></div>';
+            sfx(g.pass ? 'probe' : 'trip');
+            if (g.pass) award(g.stars, 'Circuit passed:');
+            sb.redraw();
+          };
+          $('#aj-ans', app).onclick = function () {
+            toast('Answer: ' + p.answer.volts + ' V, ' + p.answer.breaker + ' A breaker, ' + p.answer.awg + ' AWG for ' + p.length + ' ft.', 'eye');
+          };
+        }
+      });
+    } else if (p.type === 'trip') {
+      var predicted = null, firstTry = true;
+      var mdl = { circuits: [{ volts: 120, breaker: p.breaker, awg: p.awg, length: p.length, tripped: false, loads: p.appl.map(function (i) { return { id: i, on: false }; }) }] };
+      var bench = null;
+      function predictUI() {
+        $('#aj-report', app).innerHTML = predicted == null ?
+          '<div class="card"><b>Your prediction</b><p class="muted" style="margin:4px 0 8px">Add up the currents and compare them with the breaker.</p><div class="two-col"><button type="button" class="btn ghost" style="width:100%" id="aj-hold">' + I('check') + ' It will HOLD</button><button type="button" class="btn ghost" style="width:100%" id="aj-trip">' + I('zap') + ' It will TRIP</button></div></div>' :
+          '<div class="card"><b>You predicted: ' + (predicted ? 'TRIP' : 'HOLD') + '</b><p class="muted" style="margin:4px 0 8px">Now switch every appliance ON (or use the button) and watch the breaker.</p><button type="button" class="btn big amber" id="aj-allon">' + I('power') + ' Switch everything on</button></div>';
+        var hb = $('#aj-hold', app), tb = $('#aj-trip', app), ab = $('#aj-allon', app);
+        if (hb) hb.onclick = function () { predicted = false; predictUI(); };
+        if (tb) tb.onclick = function () { predicted = true; predictUI(); };
+        if (ab) ab.onclick = function () { mdl.circuits[0].loads.forEach(function (l) { l.on = true; }); bench.redraw(); };
+      }
+      bench = mountBench(host, mdl, {
+        fixed: true, noAdd: true, noRemove: true,
+        onChange: function (res) {
+          var allOn = mdl.circuits[0].loads.every(function (l) { return l.on; });
+          if (predicted == null && mdl.circuits[0].loads.some(function (l) { return l.on; })) {
+            mdl.circuits[0].loads.forEach(function (l) { l.on = false; });
+            mdl.circuits[0].tripped = false;
+            toast('Make your prediction first: HOLD or TRIP.', 'info');
+            if (bench) bench.redraw();
+            return;
+          }
+          if (predicted != null && allOn) {
+            var c = res.circuits[0], tripped = mdl.circuits[0].tripped;
+            var ok = tripped === predicted;
+            var tot = mdl.circuits[0].loads.reduce(function (s, l) { return s + Appl.byId(l.id).amps; }, 0);
+            var stars = ok ? (firstTry ? 3 : 1) : 0;
+            $('#aj-report', app).innerHTML = '<div class="card ws-report ' + (ok ? 'pass' : 'fail') + '"><div class="row-between"><div class="ws-rep-title">' + (ok ? 'Correct prediction' : 'Wrong prediction') + '</div>' + starsHTML(stars) + '</div>' +
+              '<p class="muted" style="margin:6px 0">Total current ' + tot.toFixed(1) + ' A on a ' + p.breaker + ' A breaker: it ' + (tripped ? 'TRIPS' : 'HOLDS') + '. ' + mdl.circuits[0].loads.map(function (l) { var a = Appl.byId(l.id); return a.name + ' ' + Appl.r1(a.amps) + ' A'; }).join(' + ') + '.</p>' +
+              (ok ? '' : '<button type="button" class="btn sm ghost" id="aj-retry">' + I('refresh') + ' Try again</button>') + '</div>';
+            if (ok) award(stars, 'Correct:');
+            var rt = $('#aj-retry', app); if (rt) rt.onclick = function () { firstTry = false; predicted = null; mdl.circuits[0].tripped = false; mdl.circuits[0].loads.forEach(function (l) { l.on = false; }); bench.redraw(); predictUI(); };
+          }
+        }
+      });
+      predictUI();
+    } else {
+      var assign = p.appl.map(function () { return 0; });
+      var md = { circuits: [defaultCircuit(120), defaultCircuit(120)] };
+      md.circuits.forEach(function (c) { c.length = p.length; c.breaker = 20; c.awg = '12'; });
+      function rebuild() {
+        md.circuits.forEach(function (c) { c.loads = []; c.tripped = false; });
+        p.appl.forEach(function (id, i) { md.circuits[assign[i]].loads.push({ id: id, on: false }); });
+      }
+      rebuild();
+      var bn = mountBench(host, md, {
+        fixed: true, noAdd: true, noRemove: true,
+        onChange: function () {}
+      });
+      function planUI() {
+        $('#aj-report', app).innerHTML = '<div class="card"><b>Plan: tap A or B for each appliance</b>' +
+          p.appl.map(function (id, i) {
+            var a = Appl.byId(id);
+            return '<div class="aj-assign"><img src="' + a.img + '" alt=""><span><b>' + esc(a.name) + '</b><small>' + Appl.r1(a.amps) + ' A</small></span>' +
+              '<button type="button" class="btn sm ' + (assign[i] === 0 ? 'amber' : 'ghost') + '" data-as="' + i + ':0">A</button><button type="button" class="btn sm ' + (assign[i] === 1 ? 'amber' : 'ghost') + '" data-as="' + i + ':1">B</button></div>';
+          }).join('') +
+          '<button type="button" class="btn big amber" id="aj-run">' + I('power') + ' Run everything</button></div><div id="aj-res"></div>';
+        $all('[data-as]', app).forEach(function (b) { b.onclick = function () { var v = b.getAttribute('data-as').split(':'); assign[+v[0]] = +v[1]; rebuild(); bn.redraw(); planUI(); }; });
+        $('#aj-run', app).onclick = function () {
+          rebuild();
+          md.circuits.forEach(function (c) { c.loads.forEach(function (l) { l.on = true; }); });
+          bn.redraw();
+          var res = Appl.simulateBench(md.circuits);
+          var tripped = md.circuits.some(function (c) { return c.tripped; });
+          var tots = md.circuits.map(function (c) { return c.loads.reduce(function (s, l) { return s + Appl.byId(l.id).amps; }, 0); });
+          var mx = Math.max(tots[0], tots[1]);
+          var stars = tripped ? 0 : (mx <= Math.max(16, p.answer.maxAmps + 0.01) ? 3 : 2);
+          $('#aj-res', app).innerHTML = '<div class="card ws-report ' + (tripped ? 'fail' : 'pass') + '"><div class="row-between"><div class="ws-rep-title">' + (tripped ? 'A breaker TRIPPED' : 'Both circuits hold') + '</div>' + starsHTML(stars) + '</div>' +
+            '<p class="muted" style="margin:6px 0">Circuit A ' + tots[0].toFixed(1) + ' A, circuit B ' + tots[1].toFixed(1) + ' A (each 20 A). ' + (tripped ? 'Move a big load to the other circuit and try again.' : stars === 3 ? 'Well balanced.' : 'Works, but balance them better to keep both under 16 A.') + '</p></div>';
+          if (!tripped) award(stars, 'Load split:');
+        };
+      }
+      planUI();
+    }
   }
 
   /* ============================ PRACTICE LAB ============================ */
@@ -2868,6 +3386,8 @@
         '<div class="row-between"><span class="count">Wiring class lessons</span><b>' + wclassDoneCount() + ' / ' + wclassTotal() + '</b></div>' +
         '<div class="row-between"><span class="count">Wiring jobs passed</span><b>' + workshopDoneCount() + ' / ' + workshopTotal() + ' (' + workshopStarTotal() + ' stars)</b></div>' +
         '<div class="row-between"><span class="count">Practice lab</span><b>' + practiceDoneCount() + ' / ' + practiceTotal() + ' (' + practiceStarTotal() + ' stars)</b></div>' +
+        '<div class="row-between"><span class="count">Appliances studied</span><b>' + applStudied() + ' / ' + applTotal() + '</b></div>' +
+        '<div class="row-between"><span class="count">Appliance challenges</span><b>' + aprDone() + ' / ' + aprList().length + ' (' + aprStars() + ' stars)</b></div>' +
         '<div class="row-between"><span class="count">Fault labs repaired</span><b>' + solvedLabCount() + ' / ' + totalLabs + '</b></div>' +
         '<div class="row-between"><span class="count">Bookmarked lessons</span><b>' + starCount() + '</b></div>' +
         '<div class="row-between"><span class="count">Saved circuits</span><b>' + ((S.savedCircuits || []).length) + '</b></div>' +
