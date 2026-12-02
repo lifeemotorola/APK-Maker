@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  var APP_VERSION = '2.4';
+  var APP_VERSION = '2.5';
   var APP_AUTHOR = 'Emmanuel Suah';
   var Engine = window.ElecEngine;
   var Tools = window.ElecTools;
@@ -3396,11 +3396,13 @@
       '</div>' +
       (examOk ? '<button class="btn big amber" data-cert="1">' + I('certificate') + ' View certificate</button>'
               : '<button class="btn big" data-exam="1">' + I('target') + ' Take final exam</button>') +
+      '<div class="card upd-card" id="upd-card">' + Upd.cardInner() + '</div>' +
       '<div class="two-col" style="margin-top:8px">' +
         '<button class="btn ghost" style="width:100%" id="prof-share">' + I('share') + ' Share progress</button>' +
         '<button class="btn ghost" style="width:100%" data-set="1">' + I('settings') + ' Settings</button>' +
       '</div>' +
       navbar('profile'));
+    Upd.bindCard();
     var nm = $('#pname', app); if (nm) nm.oninput = function () { S.name = nm.value; kvSet('state', S); };
     var ps = $('#prof-share', app);
     if (ps) ps.onclick = function () {
@@ -3421,15 +3423,200 @@
         '<div class="divider"></div>' +
         '<div class="row-between"><span>Tactile sound &amp; haptics</span><button class="btn sm ghost" id="set-snd">' + I(sndOn ? 'volume' : 'mute') + ' ' + (sndOn ? 'Enabled' : 'Muted') + '</button></div>' +
         '<div class="divider"></div>' +
+        '<div class="row-between"><span>App updates</span><button class="btn sm ghost" id="set-upd">' + I('refresh') + ' Check for updates</button></div>' +
+        '<div class="divider"></div>' +
         '<div class="row-between"><span>Reset progress</span><button class="btn sm" style="border-color:var(--bad);color:var(--bad)" id="rst">' + I('trash') + ' Reset</button></div>' +
         '<p class="note" style="margin-top:8px">Resets lesson completions, quiz scores, fault labs and saved circuits. Cannot be undone.</p>' +
       '</div>' +
       '<button class="btn big ghost" data-h="1">Back</button>' + navbar('profile'));
     $('#th', app).onclick = function () { toggleTheme(); };
     $('#set-snd', app).onclick = function () { toggleSound(); };
+    $('#set-upd', app).onclick = function () { Upd.sheet = true; Upd.check(true); };
     $('#rst', app).onclick = function () { S = defaultState(); S.theme = document.documentElement.dataset.theme; kvSet('state', S); toast('Progress reset', 'check'); goTab('home'); };
     $all('[data-h]', app).forEach(function (b) { b.onclick = function () { goTab('profile'); }; });
   }
+
+  /* ============================ APP UPDATES ============================= */
+  // Real-time update prompts. In the Android app the native ElecUpdater bridge
+  // checks the public GitHub release on launch, on resume, every 10 minutes
+  // while open and every 30 minutes in the background (notification). When a
+  // newer build exists we show a banner + sheet: download (with progress,
+  // SHA-256 + signature verified natively) and install via the system
+  // installer. In a plain browser we query the same release directly.
+  var UPD_REPO = 'lifeemotorola/APK-Maker';
+  var UPD_API = 'https://api.github.com/repos/' + UPD_REPO + '/releases/tags/apk-downloads';
+  var Upd = {
+    phase: 'idle', result: null, info: null, pct: 0, done: 0, total: 0, msg: '', sheet: false,
+    native: function () { return window.ElecUpdater && typeof window.ElecUpdater.check === 'function' ? window.ElecUpdater : null; },
+    root: function () { return document.getElementById('upd-root'); },
+    readInfo: function () {
+      var n = Upd.native();
+      if (n) { try { Upd.info = JSON.parse(n.info()); } catch (e) { Upd.info = null; } }
+      if (Upd.info && Upd.info.last && !Upd.result) Upd.result = Upd.info.last;
+      return Upd.info;
+    },
+    init: function () {
+      var n = Upd.native();
+      if (n) {
+        Upd.readInfo();
+        if (Upd.info && Upd.info.busy) Upd.phase = 'downloading';
+        if (Upd.info && Upd.info.ready) Upd.phase = 'ready';
+        if (Upd.info && Upd.info.openUpdate) Upd.sheet = true;
+        Upd.paint();
+        if (!Upd.info || Upd.info.auto !== false) n.check(false);
+      } else {
+        fetch('/build.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (b) {
+          Upd.info = { code: b ? b.code : 0, name: b ? b.name : APP_VERSION, commit: b ? b.commit : '', builtAt: b ? b.time : '', auto: true, bridge: false };
+        }).catch(function () { Upd.info = { code: 0, name: APP_VERSION, commit: '', bridge: false }; });
+      }
+    },
+    check: function (force) {
+      var n = Upd.native();
+      Upd.phase = 'checking'; Upd.msg = ''; Upd.paint();
+      if (n) { n.check(!!force); return; }
+      // Browser preview: read the same public release.
+      fetch(UPD_API, { headers: { Accept: 'application/vnd.github+json' } }).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      }).then(function (rel) {
+        var a = (rel.assets || []).filter(function (x) { return x.name === 'ElecSim.apk'; })[0];
+        var latest = null;
+        if (a) {
+          latest = { url: a.browser_download_url, size: a.size, date: a.updated_at };
+          String(a.label || '').split(';').forEach(function (p) { var i = p.indexOf('='); if (i > 0) latest[p.slice(0, i)] = p.slice(i + 1); });
+          latest.code = parseInt(latest.code, 10) || 0;
+        }
+        var cur = (Upd.info && Upd.info.code) || 0;
+        Upd.onEvent('result', JSON.stringify({ ok: true, available: !!latest && latest.code > cur && cur > 0, latest: latest, currentCode: cur, checkedAt: Date.now(), browser: true }));
+      }).catch(function (e) {
+        Upd.onEvent('error', JSON.stringify({ message: 'Could not reach the update server (' + e.message + ').' }));
+      });
+    },
+    start: function () {
+      var n = Upd.native();
+      if (!n) { if (Upd.result && Upd.result.latest) { try { window.open(Upd.result.latest.url, '_blank'); } catch (e) {} } return; }
+      if (Upd.phase === 'ready') { n.install(); return; }
+      Upd.phase = 'downloading'; Upd.pct = 0; Upd.msg = ''; Upd.paint();
+      n.download();
+    },
+    setAuto: function (on) {
+      var n = Upd.native();
+      if (n) n.setAuto(!!on);
+      if (Upd.info) Upd.info.auto = !!on;
+      if (on) Upd.check(false);
+    },
+    snooze: function () {
+      var l = Upd.result && Upd.result.latest;
+      S.updSnooze = { code: l ? l.code : 0, until: Date.now() + 6 * 3600 * 1000 };
+      kvSet('state', S);
+      Upd.sheet = false; Upd.paint();
+    },
+    snoozed: function () {
+      var l = Upd.result && Upd.result.latest, z = S.updSnooze;
+      return !!(l && z && z.code === l.code && Date.now() < z.until);
+    },
+    onEvent: function (type, json) {
+      var d = {};
+      try { d = typeof json === 'string' ? JSON.parse(json || '{}') : (json || {}); } catch (e) { d = {}; }
+      if (type === 'result') {
+        var wasAvail = Upd.result && Upd.result.available && Upd.result.latest && Upd.result.latest.code;
+        Upd.result = d;
+        if (Upd.phase !== 'downloading' && Upd.phase !== 'installing' && Upd.phase !== 'ready') { Upd.phase = d.available ? 'available' : 'current'; Upd.msg = ''; }
+        if (d.available && wasAvail !== d.latest.code && !Upd.snoozed()) { sfx('win'); }
+      } else if (type === 'progress') {
+        Upd.phase = 'downloading'; Upd.done = d.done || 0; Upd.total = d.total || 0;
+        Upd.pct = Upd.total ? Math.min(100, Math.round(100 * Upd.done / Upd.total)) : 0;
+      } else if (type === 'ready') {
+        Upd.phase = 'ready'; Upd.pct = 100;
+      } else if (type === 'permission') {
+        Upd.phase = 'ready'; Upd.msg = 'Allow "Install unknown apps" for ElecSim, then come back: installation continues automatically.';
+      } else if (type === 'installing') {
+        Upd.phase = 'installing'; Upd.msg = 'Confirm the update in the Android installer. Your progress is kept.';
+      } else if (type === 'installed') {
+        Upd.phase = 'current'; Upd.msg = 'Update installed.';
+      } else if (type === 'error') {
+        Upd.phase = 'error'; Upd.msg = d.message || 'Update failed.';
+        Upd.sheet = true;
+      } else if (type === 'offline') {
+        if (Upd.phase === 'checking') Upd.phase = 'idle';
+      } else if (type === 'open') {
+        Upd.sheet = true;
+        if (!Upd.result || !Upd.result.available) Upd.check(false);
+      }
+      Upd.paint();
+    },
+    fmtSize: function (b) { return b > 0 ? (b / 1048576).toFixed(1) + ' MB' : ''; },
+    latest: function () { return Upd.result && Upd.result.latest; },
+    paint: function () {
+      var root = Upd.root();
+      if (root) {
+        var l = Upd.latest();
+        var avail = Upd.result && Upd.result.available;
+        var showBanner = avail && !Upd.sheet && !Upd.snoozed() && Upd.phase !== 'current';
+        var busy = Upd.phase === 'downloading' || Upd.phase === 'installing';
+        var html = '';
+        if (showBanner || (busy && !Upd.sheet)) {
+          html += '<div class="upd-banner" id="upd-banner"><span class="upd-ico">' + I('refresh') + '</span>' +
+            '<div class="upd-bt"><b>' + (busy ? (Upd.phase === 'installing' ? 'Installing update' : 'Downloading update ' + Upd.pct + '%') : 'Update available') + '</b>' +
+            '<span>ElecSim ' + esc(l ? l.version || '' : '') + ' (build ' + (l ? l.code : '') + ')</span></div>' +
+            '<button type="button" class="btn sm amber" id="upd-open">' + (busy ? 'View' : 'Update') + '</button>' +
+            (busy ? '' : '<button type="button" class="btn sm ghost" id="upd-later" aria-label="Later">' + I('x') + '</button>') + '</div>';
+        }
+        if (Upd.sheet) {
+          var notes = (l && l.notes) || [];
+          var cur = Upd.info || {};
+          var primary = Upd.phase === 'ready' ? 'Install now' : Upd.phase === 'error' ? 'Try again' : Upd.phase === 'downloading' ? 'Downloading...' : Upd.phase === 'installing' ? 'Waiting for installer...' : Upd.native() ? 'Download and install' : 'Download APK';
+          html += '<div class="upd-shade" id="upd-shade"><div class="upd-sheet" role="dialog" aria-label="App update">' +
+            '<div class="row-between"><div class="wl-title">' + I('refresh') + ' ' + (avail ? 'Update available' : Upd.phase === 'checking' ? 'Checking for updates' : 'App updates') + '</div>' +
+            '<button type="button" class="btn sm ghost" id="upd-close" aria-label="Close">' + I('x') + '</button></div>' +
+            (l && avail ? '<div class="upd-vers"><div><span>Installed</span><b>' + esc(cur.name || APP_VERSION) + '</b><small>build ' + (cur.code || '-') + '</small></div>' +
+              '<span class="upd-arrow">' + I('chevR') + '</span>' +
+              '<div><span>New</span><b>' + esc(l.version || '') + '</b><small>build ' + l.code + (l.size ? ' . ' + Upd.fmtSize(l.size) : '') + '</small></div></div>' +
+              (notes.length ? '<div class="group-label" style="margin:10px 0 4px">What is new</div><ul class="upd-notes">' + notes.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' : '') +
+              (l.date ? '<p class="muted" style="font-size:12px;margin:6px 0 0">Published ' + esc(String(l.date).replace('T', ' ').replace('Z', ' UTC')) + (l.commit ? ' from commit ' + esc(String(l.commit).slice(0, 7)) : '') + '</p>' : '')
+              : '<p class="muted">' + (Upd.phase === 'checking' ? 'Contacting the update server...' : Upd.phase === 'error' ? '' : 'You have the latest version.') + '</p>') +
+            (Upd.phase === 'downloading' || Upd.phase === 'ready' ? '<div class="progressbar upd-prog"><i style="width:' + Upd.pct + '%"></i></div><div class="muted" style="font-size:12px">' + (Upd.total ? Upd.fmtSize(Upd.done) + ' of ' + Upd.fmtSize(Upd.total) : '') + (Upd.phase === 'ready' ? ' Verified (SHA-256 and signature).' : '') + '</div>' : '') +
+            (Upd.msg ? '<div class="upd-msg ' + (Upd.phase === 'error' ? 'bad' : '') + '">' + esc(Upd.msg) + '</div>' : '') +
+            (avail || Upd.phase === 'error' ? '<button type="button" class="btn big amber" id="upd-go"' + (busy ? ' disabled' : '') + '>' + I('arrowR') + ' ' + primary + '</button>' : '<button type="button" class="btn big ghost" id="upd-recheck">' + I('refresh') + ' Check again</button>') +
+            (avail && !busy ? '<button type="button" class="btn big ghost" id="upd-snooze">Remind me later</button>' : '') +
+            '<p class="note" style="margin-top:8px">Updates come from the official ElecSim build on GitHub. Your lessons, stars and saved circuits stay on the phone and are kept after updating.</p>' +
+            '</div></div>';
+        }
+        root.innerHTML = html;
+        var q = function (id) { return document.getElementById(id); };
+        if (q('upd-open')) q('upd-open').onclick = function () { Upd.sheet = true; Upd.paint(); };
+        if (q('upd-later')) q('upd-later').onclick = function () { Upd.snooze(); };
+        if (q('upd-close')) q('upd-close').onclick = function () { Upd.sheet = false; Upd.paint(); };
+        if (q('upd-snooze')) q('upd-snooze').onclick = function () { Upd.snooze(); toast('We will remind you in 6 hours.', 'clock'); };
+        if (q('upd-recheck')) q('upd-recheck').onclick = function () { Upd.check(true); };
+        if (q('upd-go')) q('upd-go').onclick = function () {
+          if (Upd.phase === 'error' && !(Upd.result && Upd.result.available)) { Upd.check(true); return; }
+          Upd.start();
+        };
+      }
+      var card = document.getElementById('upd-card');
+      if (card) { card.innerHTML = Upd.cardInner(); Upd.bindCard(); }
+    },
+    cardInner: function () {
+      var i = Upd.info || { name: APP_VERSION }, r = Upd.result, l = r && r.latest;
+      var when = r && r.checkedAt ? new Date(r.checkedAt) : (i.lastCheck ? new Date(i.lastCheck) : null);
+      var status = Upd.phase === 'checking' ? 'Checking...' : r && r.available ? 'Update available: ' + (l.version || '') + ' (build ' + l.code + ')' : Upd.phase === 'error' ? 'Check failed' : r ? 'Up to date' : 'Not checked yet';
+      return '<div class="row-between"><b>' + I('refresh') + ' App updates</b><span class="tag' + (r && r.available ? ' upd-tag-new' : '') + '">' + esc(status) + '</span></div>' +
+        '<div class="ap-spec"><span>Installed version</span><b>' + esc(i.name || APP_VERSION) + (i.code ? ' (build ' + i.code + ')' : '') + '</b></div>' +
+        (i.commit ? '<div class="ap-spec"><span>Source commit</span><b>' + esc(String(i.commit).slice(0, 7)) + '</b></div>' : '') +
+        '<div class="ap-spec"><span>Last checked</span><b>' + (when ? esc(when.toLocaleString()) : 'Never') + '</b></div>' +
+        (i.bridge ? '<div class="row-between" style="margin-top:6px"><span>Check automatically</span><button type="button" class="btn sm ' + (i.auto !== false ? 'amber' : 'ghost') + '" id="upd-auto">' + (i.auto !== false ? 'On' : 'Off') + '</button></div>' +
+          '<p class="note" style="margin:4px 0 0">On: checks when you open the app, every 10 minutes while it is open and every 30 minutes in the background, with a notification.</p>' : '<p class="note" style="margin:6px 0 0">Automatic updates run in the installed Android app.</p>') +
+        '<div class="two-col" style="margin-top:8px"><button type="button" class="btn ghost" style="width:100%" id="upd-check">' + I('refresh') + ' Check now</button>' +
+        (r && r.available ? '<button type="button" class="btn amber" style="width:100%" id="upd-card-go">' + I('arrowR') + ' Update</button>' : '<span></span>') + '</div>';
+    },
+    bindCard: function () {
+      var c = document.getElementById('upd-check'); if (c) c.onclick = function () { Upd.check(true); };
+      var a = document.getElementById('upd-auto'); if (a) a.onclick = function () { Upd.setAuto(!(Upd.info && Upd.info.auto !== false)); Upd.paint(); };
+      var g = document.getElementById('upd-card-go'); if (g) g.onclick = function () { Upd.sheet = true; Upd.paint(); };
+    }
+  };
+  window.ElecUpdate = Upd;
 
   /* ============================== BOOT ================================== */
   function boot() {
@@ -3439,6 +3626,7 @@
       document.documentElement.dataset.theme = S.theme;
       render();
       recordDay();
+      try { Upd.init(); } catch (e) { console.error(e); }
     }).catch(function (e) {
       console.error(e);
       h('<div class="card center" style="margin-top:30px"><h2>Could not load course</h2><p class="muted">' + esc(String(e)) + '</p></div>');

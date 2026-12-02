@@ -353,6 +353,15 @@ async function runSuite() {
     copyText() { bridgeCalls.copies++; },
     shareText() { bridgeCalls.shares++; }
   };
+  const updCalls = [];
+  let updAuto = true;
+  ctx.ElecUpdater = {
+    info() { return JSON.stringify({ bridge: true, code: 1600000, name: '2.5', commit: 'abcdef1234567', auto: updAuto, lastCheck: 0, canInstall: true }); },
+    check(force) { updCalls.push('check:' + force); },
+    download() { updCalls.push('download'); },
+    install() { updCalls.push('install'); },
+    setAuto(on) { updAuto = on; updCalls.push('auto:' + on); }
+  };
 
   vm.runInContext(fs.readFileSync(path.join(WEB, 'icons.js'), 'utf8'), ctx, { filename: 'icons.js' });
   vm.runInContext(fs.readFileSync(path.join(WEB, 'engine.js'), 'utf8'), ctx, { filename: 'engine.js' });
@@ -811,6 +820,47 @@ async function runSuite() {
   app.querySelector('.navbar [data-go="profile"]').click();
   assert.ok(app.textContent.includes('Appliances studied'), 'Profile shows appliance progress');
 
+  // ---- In-app updates: native bridge check, banner, sheet, download, install
+  const U = ctx.ElecUpdate;
+  assert.ok(updCalls.includes('check:false'), 'Automatic update check on launch');
+  const card = app.querySelector('#upd-card');
+  assert.ok(card && card.textContent.includes('App updates') && card.textContent.includes('build 1600000'), 'Profile shows installed version + build');
+  card.querySelector('#upd-check').click();
+  assert.ok(updCalls.includes('check:true'), 'Check now forces a check');
+  assert.ok(app.querySelector('#upd-card').textContent.includes('Checking'), 'Card shows checking state');
+  U.onEvent('result', JSON.stringify({ ok: true, available: false, currentCode: 1600000, checkedAt: Date.now() }));
+  assert.ok(app.querySelector('#upd-card').textContent.includes('Up to date'), 'Up to date state');
+  assert.strictEqual(doc.getElementById('upd-banner'), null, 'No banner when current');
+  U.onEvent('result', JSON.stringify({ ok: true, available: true, currentCode: 1600000, checkedAt: Date.now(),
+    latest: { code: 1600900, version: '2.6', commit: 'f'.repeat(40), size: 600000, url: 'https://github.com/x/ElecSim.apk', notes: ['Add 40 new appliances', 'Fix bench trip toast'] } }));
+  const banner = doc.getElementById('upd-banner');
+  assert.ok(banner && banner.textContent.includes('Update available') && banner.textContent.includes('1600900'), 'Real-time update banner appears');
+  assert.ok(app.querySelector('#upd-card').textContent.includes('Update available'), 'Profile card shows the new build');
+  doc.getElementById('upd-open').click();
+  const sheet = doc.getElementById('upd-root');
+  assert.ok(sheet.textContent.includes('What is new') && sheet.textContent.includes('Add 40 new appliances'), 'Update sheet lists changes');
+  assert.ok(sheet.textContent.includes('Download and install'), 'Download and install offered');
+  doc.getElementById('upd-go').click();
+  assert.ok(updCalls.includes('download'), 'Download requested from native updater');
+  U.onEvent('progress', JSON.stringify({ done: 300000, total: 600000 }));
+  assert.ok(doc.getElementById('upd-root').querySelector('.upd-prog'), 'Download progress bar shown');
+  assert.ok(doc.getElementById('upd-go').disabled, 'Button disabled while downloading');
+  U.onEvent('ready', '{}');
+  assert.ok(doc.getElementById('upd-root').textContent.includes('Install now'), 'Install now after verified download');
+  doc.getElementById('upd-go').click();
+  assert.ok(updCalls.includes('install'), 'Install handed to the system installer');
+  U.onEvent('error', JSON.stringify({ message: 'Installation cancelled. Tap Install to try again.' }));
+  assert.ok(doc.getElementById('upd-root').querySelector('.upd-msg.bad'), 'Installer errors shown');
+  doc.getElementById('upd-close').click();
+  assert.strictEqual(doc.getElementById('upd-root').querySelector('.upd-sheet'), null, 'Sheet closes');
+  U.onEvent('ready', '{}');
+  U.onEvent('result', JSON.stringify({ ok: true, available: true, latest: { code: 1600900, version: '2.6' } }));
+  doc.getElementById('upd-later').click();
+  assert.strictEqual(doc.getElementById('upd-banner'), null, 'Later snoozes the banner');
+  app.querySelector('#upd-auto').click();
+  assert.ok(updCalls.includes('auto:false'), 'Automatic checks can be turned off');
+  app.querySelector('#upd-auto').click();
+
   // Wiring class: new GFCI lesson uses generated step explanations
   app.querySelector('.navbar [data-go="workshop"]').click();
   app.querySelector('#ws-open-class').click();
@@ -1012,7 +1062,7 @@ async function runSuite() {
   assert.ok(app.querySelector('.hero'), 'Reset returns cleanly to Home');
   assert.strictEqual(runtimeErrors.length, 0, 'Zero console/runtime errors across entire app');
 
-  console.log(`UI tests: PASS (Home, Sandbox + 7 presets + Probe meter + Undo/Redo + Saved slots, Toolkit 5 calculators, 6 Fault Labs, Wiring Class (15 lessons, guided wiring, quizzes, 2-gang), Practice Lab (100+ jobs, filters, surface-conduit GFCI build, TEST/RESET, service-call fix), Appliances (160 guide + quiz, load bench trip/drop, size/trip/split practice, outlet plug-in), Wiring Workshop (wire/power/test/inspect/shock/short/tester), all ${topicsJSON.topics.length} lessons + ${liveSimLessons} live sims + search/bookmarks, ${guideJSON.chapters.length} guide chapters, 34-q Final Exam + Certificate, Android bridge)`);
+  console.log(`UI tests: PASS (Home, Sandbox + 7 presets + Probe meter + Undo/Redo + Saved slots, Toolkit 5 calculators, 6 Fault Labs, Wiring Class (15 lessons, guided wiring, quizzes, 2-gang), Practice Lab (100+ jobs, filters, surface-conduit GFCI build, TEST/RESET, service-call fix), Appliances (160 guide + quiz, load bench trip/drop, size/trip/split practice, outlet plug-in), In-app updates (check, banner, sheet, download, install, snooze), Wiring Workshop (wire/power/test/inspect/shock/short/tester), all ${topicsJSON.topics.length} lessons + ${liveSimLessons} live sims + search/bookmarks, ${guideJSON.chapters.length} guide chapters, 34-q Final Exam + Certificate, Android bridge)`);
 }
 
 runSuite().catch(err => {
