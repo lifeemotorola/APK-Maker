@@ -366,6 +366,7 @@ async function runSuite() {
   vm.runInContext(fs.readFileSync(path.join(WEB, 'icons.js'), 'utf8'), ctx, { filename: 'icons.js' });
   vm.runInContext(fs.readFileSync(path.join(WEB, 'engine.js'), 'utf8'), ctx, { filename: 'engine.js' });
   vm.runInContext(fs.readFileSync(path.join(WEB, 'appliances.js'), 'utf8'), ctx, { filename: 'appliances.js' });
+  vm.runInContext(fs.readFileSync(path.join(WEB, 'energy.js'), 'utf8'), ctx, { filename: 'energy.js' });
   vm.runInContext(fs.readFileSync(path.join(WEB, 'tools.js'), 'utf8'), ctx, { filename: 'tools.js' });
   vm.runInContext(fs.readFileSync(path.join(WEB, 'workshop.js'), 'utf8'), ctx, { filename: 'workshop.js' });
   vm.runInContext(fs.readFileSync(path.join(WEB, 'practice.js'), 'utf8'), ctx, { filename: 'practice.js' });
@@ -861,6 +862,68 @@ async function runSuite() {
   assert.ok(updCalls.includes('auto:false'), 'Automatic checks can be turned off');
   app.querySelector('#upd-auto').click();
 
+  // ---- Energy and solar designer: home planner, solar designer + 24 h sim, challenges
+  const EN = ctx.ElecEnergy;
+  app.querySelector('.navbar [data-go="tools"]').click();
+  app.querySelector('#tools-go-energy').click();
+  assert.ok(app.querySelector('.screen-title').textContent.includes('Energy and solar'), 'Energy hub opens from Tools');
+  app.querySelector('#en-go-home').click();
+  assert.ok(app.querySelector('.en-service .en-big').textContent.includes('100 A'), 'Default house gets a 100 A service');
+  assert.ok(app.querySelectorAll('.en-ckt').length >= 8, 'Panel schedule lists the circuits');
+  assert.ok(app.querySelector('#hp-out').textContent.includes('NEC 220.82'), 'Demand calculation shown');
+  const nRooms = app.querySelectorAll('.en-room').length;
+  app.querySelector('[data-hp-add="cooling"]').click();
+  assert.strictEqual(app.querySelectorAll('.en-room').length, nRooms + 1, 'Room added');
+  assert.ok(app.querySelector('#hp-out').textContent.includes('Air conditioning'), 'AC appears in the schedule');
+  app.querySelector('[data-hp-tog]').click();
+  app.querySelector('[data-hp-pick="r0"]').click();
+  app.querySelector('[data-enp="r0:kettle"]').click();
+  for (let i = 0; i < 8; i++) await Promise.resolve();
+  const st0 = JSON.parse(localStorage.getItem('es_state')).home;
+  assert.ok(st0.rooms.length === nRooms + 1 && st0.rooms[0].items.some(x => x.id === 'kettle'), 'House plan saved with the new appliance');
+  const q0 = st0.rooms[0].items[0].qty;
+  app.querySelector('[data-ens="r0:0:qty:1"]').click();
+  for (let i = 0; i < 8; i++) await Promise.resolve();
+  assert.strictEqual(JSON.parse(localStorage.getItem('es_state')).home.rooms[0].items[0].qty, q0 + 1, 'Quantity stepper');
+  app.querySelector('#hp-solar').click();
+  assert.ok(app.querySelector('.screen-title').textContent.includes('Solar and backup'), 'Solar designer opens from the house plan');
+  assert.strictEqual(app.querySelectorAll('.en-part').length, 4, 'Panels, controller, battery and inverter sized');
+  assert.ok(app.querySelector('.en-chart'), '24-hour chart rendered');
+  const hr = app.querySelector('#sd-hour'); hr.value = '13'; hr.dispatchEvent({ type: 'input' });
+  assert.ok(app.querySelector('#sd-hlabel').textContent === '13:00' && app.querySelector('#sd-live .en-node.on'), 'Hour slider drives the live diagram');
+  app.querySelector('[data-sd-pre="essentials"]').click();
+  const md = app.querySelector('[data-sd="mode"]'); md.value = 'offgrid'; md.dispatchEvent({ type: 'change' });
+  assert.ok(!app.querySelector('[data-sd="gridHours"]'), 'Off-grid hides grid hours');
+  assert.ok(app.querySelector('#sd-out').textContent.includes('Load shed'), 'Simulation totals shown');
+  app.querySelector('[data-sd-w="0.3"]').click();
+  assert.ok(app.querySelector('[data-sd-w="0.3"]').classList.contains('on'), 'Weather switch');
+  assert.ok(app.querySelector('.en-vs'), 'Solar versus generator comparison');
+  // Challenges
+  app.querySelector('.navbar [data-go="workshop"]').click();
+  app.querySelector('#ws-open-energy').click();
+  assert.ok(EN.CHALLENGES.length >= 40 && app.querySelectorAll('[data-ejob]').length === EN.CHALLENGES.length, '40+ design challenges listed');
+  app.querySelector('[data-ejob="solar-1"]').click();
+  app.querySelector('#ej-go').click();
+  assert.ok(app.querySelector('.ws-report.fail'), 'Tiny solar design fails the simulation');
+  const s1 = EN.challengeById('solar-1');
+  app.querySelector('#ej-inv').value = String(s1.answer.inverter);
+  app.querySelector('#ej-bat').value = String(EN.batteryOptions(s1).find(o => Math.abs(o.wh - s1.answer.batteryWh) < 1).wh);
+  app.querySelector('#ej-pan').value = String(s1.answer.panels);
+  app.querySelector('#ej-go').click();
+  assert.ok(app.querySelector('.ws-report.pass') && app.querySelector('.en-simmini .en-chart'), 'Correct solar design passes with its simulation chart');
+  for (let i = 0; i < 8; i++) await Promise.resolve();
+  assert.strictEqual(JSON.parse(localStorage.getItem('es_state')).estars['solar-1'], 3, 'Energy stars saved');
+  app.querySelector('#ej-next-btn').click();
+  for (const id of ['service-8', 'gen-3']) {
+    const c = EN.challengeById(id);
+    app.querySelector('.navbar [data-go="workshop"]').click();
+    app.querySelector('#ws-open-energy').click();
+    app.querySelector(`[data-ejob="${id}"]`).click();
+    if (c.type === 'service') app.querySelector('#ej-svc').value = String(c.answer.service); else app.querySelector('#ej-gen').value = String(c.answer.genset);
+    app.querySelector('#ej-go').click();
+    assert.ok(app.querySelector('.ws-report.pass') && app.querySelectorAll('.ws-report .ws-star.on').length === 3, id + ' answer earns 3 stars');
+  }
+
   // Wiring class: new GFCI lesson uses generated step explanations
   app.querySelector('.navbar [data-go="workshop"]').click();
   app.querySelector('#ws-open-class').click();
@@ -1062,7 +1125,7 @@ async function runSuite() {
   assert.ok(app.querySelector('.hero'), 'Reset returns cleanly to Home');
   assert.strictEqual(runtimeErrors.length, 0, 'Zero console/runtime errors across entire app');
 
-  console.log(`UI tests: PASS (Home, Sandbox + 7 presets + Probe meter + Undo/Redo + Saved slots, Toolkit 5 calculators, 6 Fault Labs, Wiring Class (15 lessons, guided wiring, quizzes, 2-gang), Practice Lab (100+ jobs, filters, surface-conduit GFCI build, TEST/RESET, service-call fix), Appliances (160 guide + quiz, load bench trip/drop, size/trip/split practice, outlet plug-in), In-app updates (check, banner, sheet, download, install, snooze), Wiring Workshop (wire/power/test/inspect/shock/short/tester), all ${topicsJSON.topics.length} lessons + ${liveSimLessons} live sims + search/bookmarks, ${guideJSON.chapters.length} guide chapters, 34-q Final Exam + Certificate, Android bridge)`);
+  console.log(`UI tests: PASS (Home, Sandbox + 7 presets + Probe meter + Undo/Redo + Saved slots, Toolkit 5 calculators, 6 Fault Labs, Wiring Class (15 lessons, guided wiring, quizzes, 2-gang), Practice Lab (100+ jobs, filters, surface-conduit GFCI build, TEST/RESET, service-call fix), Appliances (160 guide + quiz, load bench trip/drop, size/trip/split practice, outlet plug-in), In-app updates (check, banner, sheet, download, install, snooze), Energy (home planner + NEC service + panel schedule, solar designer + 24 h sim, 46 design challenges), Wiring Workshop (wire/power/test/inspect/shock/short/tester), all ${topicsJSON.topics.length} lessons + ${liveSimLessons} live sims + search/bookmarks, ${guideJSON.chapters.length} guide chapters, 34-q Final Exam + Certificate, Android bridge)`);
 }
 
 runSuite().catch(err => {
