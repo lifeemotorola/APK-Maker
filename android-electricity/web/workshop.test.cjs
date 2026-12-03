@@ -9,7 +9,7 @@ const path = require('path');
 const vm = require('vm');
 const ctx = vm.createContext({ Math, JSON, Object, Array, String, Number, Boolean, isFinite, parseInt, parseFloat });
 ctx.window = ctx;
-for (const f of ['engine.js', 'workshop.js', 'practice.js', 'wclass.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, f), 'utf8'), ctx, { filename: f });
+for (const f of ['engine.js', 'appliances.js', 'workshop.js', 'practice.js', 'wclass.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, f), 'utf8'), ctx, { filename: f });
 const WS = ctx.ElecWorkshop;
 
 let failures = 0;
@@ -83,14 +83,65 @@ check('next-wire hint follows job sheet', h && h.index === 3);
 
 // Wiring class: every guided lesson explains each job-sheet step exactly once.
 const WC = ctx.ElecWiringClass;
-check('wiring class has 15 lessons', WC.LESSONS.length === 15);
+check('wiring class has 15 device lessons + 100 appliance lessons', WC.LESSONS.length === 115 && WC.applianceLessons().length === 100, WC.LESSONS.length + ' lessons');
 for (const L of WC.LESSONS) {
   if (L.mission) {
     const m = WS.missionById(L.mission);
     const wy = L.whys || m.whys || [];
     check(L.id + ' guided steps match ' + m.id + ' (' + m.solution.length + ')', m.id === L.mission && wy.length === m.solution.length, wy.length + ' whys');
   }
-  check(L.id + ' quiz answers valid', L.quiz.length >= 3 && L.quiz.every(q => q.a >= 0 && q.a < q.o.length && q.why));
+  check(L.id + ' quiz answers valid', L.quiz.length >= 3 && L.quiz.every(q => q.a >= 0 && q.a < q.o.length && q.o.length >= 3 && new Set(q.o).size === q.o.length && q.why));
+}
+// ---- Appliance wiring class: 80 hands-on 120 V circuits + 20 sized 240 V circuits
+{
+  const AP = ctx.ElecAppliances;
+  const AL = WC.applianceLessons();
+  const ids = new Set(WC.LESSONS.map(l => l.id));
+  check('lesson ids unique', ids.size === WC.LESSONS.length);
+  const hands = AL.filter(l => l.mission), high = AL.filter(l => l.size);
+  check('80 hands-on 120 V appliance lessons', hands.length === 80, hands.length);
+  check('20 lessons for every 240 V appliance', high.length === 20 && AP.LIST.filter(a => a.volts === 240).every(a => high.some(l => l.appl === a.id)), high.length);
+  check('appliance lessons cover all 13 categories', new Set(AL.map(l => l.cat)).size === AP.CATS.length);
+  const keys = new Set(WC.APPL_MISSIONS.map(m => m.id.replace(/^a-/, '')));
+  check('appliance missions unique per appliance', keys.size === WC.APPL_MISSIONS.length && WC.APPL_MISSIONS.length === 80);
+  const imgOk = src => !src || src.charAt(0) !== '/' || fs.existsSync(path.join(__dirname, src));
+  let bad = [], plugBad = [], deadBad = [], imgBad = [], layouts = {};
+  for (const L of AL) {
+    const a = AP.byId(L.appl);
+    if (!a || !imgOk(L.device) || !L.anatomy.every(x => imgOk(x.img))) imgBad.push(L.id);
+    if (L.size && !AP.practiceById(L.size)) bad.push(L.id + ' size job missing');
+    if (!L.mission) continue;
+    const m = WS.missionById(L.mission);
+    if (m.id !== L.mission || m.appl !== a.id) { bad.push(L.id + ' mission'); continue; }
+    layouts[m.layout] = (layouts[m.layout] || 0) + 1;
+    if ((m.whys || []).length !== m.solution.length) bad.push(L.id + ' whys');
+    const r = WS.inspect(m.id, { wires: W(m.solution) });
+    if (!r.pass || r.stars !== 3) bad.push(L.id + ': ' + r.functional.filter(f => !f.ok).map(f => f.title + ' ' + f.detail).join('; '));
+    if (m.plug) {
+      const out = Object.keys(m.plug)[0];
+      if (!m.checks.some(c => c.expect[out] === 'run')) plugBad.push(L.id);
+      // Real appliance load solved on the MNA board: draws its rated current.
+      const s2 = WS.simulate(m.id, { wires: W(m.solution), power: true, tripped: false, sw: Object.assign({}, m.checks.find(c => c.expect[out] === 'run').set), tester: {}, plug: m.plug });
+      const pl = s2.plugs[out];
+      if (!pl || !pl.running || Math.abs(pl.amps - a.amps) / a.amps > 0.05 || s2.tripped) plugBad.push(L.id + ' ' + (pl ? pl.amps.toFixed(2) + '/' + a.amps.toFixed(2) : 'none'));
+      // Lift the hot conductor feeding the appliance receptacle: the run check must fail.
+      const hotT = /^gf/.test(out) ? [out + '.lh'] : [out + '.h1', out + '.h2'];
+      const cut = m.solution.filter(w => !hotT.includes(w[0]) && !hotT.includes(w[1]));
+      const r2 = WS.inspect(m.id, { wires: W(cut) });
+      if (r2.pass || !r2.functional.some(f => !f.ok && /did not run/.test(f.detail))) deadBad.push(L.id);
+    }
+  }
+  check('every appliance job sheet passes inspection with 3 stars', !bad.length, bad.slice(0, 4).join(' | '));
+  check('every plugged appliance runs at its rated current on the MNA board', !plugBad.length, plugBad.slice(0, 4).join(' | '));
+  check('inspection catches a dead appliance receptacle', !deadBad.length, deadBad.slice(0, 4).join(' | '));
+  check('appliance lesson images bundled', !imgBad.length, imgBad.join(','));
+  check('appliance jobs use all 4 enclosures', ['J', 'S', 'L', 'D'].every(k => layouts[k] > 0), JSON.stringify(layouts));
+  check('appliance lessons have 5+ quiz questions', AL.every(l => l.quiz.length >= 5));
+  const gfK = WS.missionById('a-kettle');
+  const st = WS.simulate('a-kettle', { wires: W(gfK.solution), power: true, tripped: false, sw: { 'gf1:trip': true }, tester: {}, plug: gfK.plug });
+  check('GFCI TEST cuts the kettle on the protected countertop outlet', !st.plugs.out2.running);
+  check('switched outlet: switch OFF stops the desk lamp', WS.inspect('a-desklamp', { wires: W(WS.missionById('a-desklamp').solution) }).functional.some(f => /stops/.test(f.title) && f.ok));
+  check('groups: devices + 13 appliance categories', WC.groups().length === 14 && WC.groups().reduce((n, g) => n + g.count, 0) === 115);
 }
 // 2-gang switch: each gang controls its own lamp.
 const m8 = W(WS.missionById('w8').solution);

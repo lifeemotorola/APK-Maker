@@ -50,7 +50,7 @@ fi
 # versionCode = minutes since 2023-11-14 of the source commit, so each change
 # merged to main is published with a larger code than any installed build and
 # the in-app updater (Updater.java) offers it automatically.
-VERSION_NAME="${ELECSIM_VERSION_NAME:-2.6}"
+VERSION_NAME="${ELECSIM_VERSION_NAME:-2.8}"
 BUILD_COMMIT="${GITHUB_SHA:-$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)}"
 COMMIT_TIME="$(git -C "$ROOT" log -1 --format=%ct 2>/dev/null || date +%s)"
 VERSION_CODE="${ELECSIM_VERSION_CODE:-$(( (COMMIT_TIME - 1700000000) / 60 ))}"
@@ -61,10 +61,11 @@ node "$WEB/engine.test.cjs"
 node "$WEB/workshop.test.cjs"
 node "$WEB/appliances.test.cjs"
 node "$WEB/energy.test.cjs"
+node "$WEB/gym.test.cjs"
 
 rm -rf "$WWW"
 mkdir -p "$WWW/data"
-cp "$WEB/index.html" "$WEB/styles.css" "$WEB/icons.js" "$WEB/engine.js" "$WEB/appliances.js" "$WEB/energy.js" "$WEB/tools.js" "$WEB/workshop.js" "$WEB/practice.js" "$WEB/wclass.js" "$WEB/app.js" "$WEB/favicon.svg" "$WWW/"
+cp "$WEB/index.html" "$WEB/styles.css" "$WEB/icons.js" "$WEB/engine.js" "$WEB/appliances.js" "$WEB/energy.js" "$WEB/gym.js" "$WEB/tools.js" "$WEB/workshop.js" "$WEB/practice.js" "$WEB/wclass.js" "$WEB/app.js" "$WEB/favicon.svg" "$WWW/"
 cp -R "$WEB/img" "$WWW/img"
 printf '{"code":%s,"name":"%s","commit":"%s","time":"%s"}\n' "$VERSION_CODE" "$VERSION_NAME" "$BUILD_COMMIT" \
     "$(date -u -d "@$COMMIT_TIME" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u +%Y-%m-%dT%H:%M:%SZ)" > "$WWW/build.json"

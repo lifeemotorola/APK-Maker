@@ -1,7 +1,10 @@
 /* ============================================================================
  * ElecSim — Wiring Class: guided, step-by-step lessons that teach how to
  * connect a lamp holder, a single-pole switch, a receptacle, pigtailed
- * receptacles, a 2-gang switch, multi-lamp circuits and 3-way switches.
+ * receptacles, a 2-gang switch, multi-lamp circuits and 3-way switches,
+ * plus 100 appliance lessons: 80 hands-on 120 V circuits (dedicated, shared,
+ * GFCI, switched, room, fixture and fan circuits with the real appliance
+ * plugged in and running) and 20 240 V appliances sized on a live bench.
  *
  * Each lesson = know the device (terminal anatomy) + key rules + "wire it
  * with me" on the live Wiring Workshop board (one explained conductor per
@@ -10,10 +13,10 @@
  * No emoji or glyph symbols anywhere (build check).
  * ==========================================================================*/
 (function (root, factory) {
-  var api = factory();
+  var api = factory(root || {});
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.ElecWiringClass = api;
-})(this, function () {
+})(this, function (root) {
   'use strict';
 
   var LESSONS = [
@@ -436,6 +439,212 @@
     }
   ];
 
+  /* =================== APPLIANCE WIRING CLASS (100 lessons) =================== */
+  // 80 hands-on 120 V lessons: each one wires the real branch circuit an appliance
+  // needs (dedicated, shared, GFCI, switched, room, fixture, fan ...) on the live
+  // MNA board with the appliance already plugged in, and the inspection proves it
+  // runs. 20 lessons for 240 V appliances: anatomy + rules + a live sizing bench
+  // (voltage, 2-pole breaker, wire gauge, voltage drop) solved on the MNA engine.
+  var A = root.ElecAppliances || null, P = root.ElecPractice || null, WS = root.ElecWorkshop || null;
+  if (!A && typeof require === 'function') { try { A = require('./appliances.js'); } catch (e) { A = null; } }
+
+  // Circuit templates: practice circuit key + which receptacle the appliance plugs into.
+  var TPL = {
+    dedicated: { key: 'outlet', plug: 'out1', name: 'Dedicated receptacle', kind: 'recep' },
+    shared: { key: 'out2', plug: 'out2', name: 'Shared receptacle circuit', kind: 'recep' },
+    run3: { key: 'out3', plug: 'out3', name: 'Three-receptacle run', kind: 'recep' },
+    gfci: { key: 'gfci', plug: 'gf1', name: 'GFCI receptacle', kind: 'gfci' },
+    gfdown: { key: 'gfci1', plug: 'out1', name: 'GFCI-protected outlet', kind: 'gfdown' },
+    counter: { key: 'gfci2', plug: 'out2', name: 'GFCI countertop run', kind: 'gfdown' },
+    switched: { key: 'swout', plug: 'out1', name: 'Switched receptacle', kind: 'swout' },
+    room: { key: 'lightout', plug: 'out1', name: 'Room circuit (light + receptacle)', kind: 'room' },
+    bedroom: { key: 'light2out', plug: 'out2', name: 'Bedroom circuit (light + 2 receptacles)', kind: 'room' },
+    dimroom: { key: 'dimout', plug: 'out1', name: 'Dimmer + receptacle', kind: 'room' },
+    living: { key: 'twolampsout', plug: 'out1', name: 'Living room (2 lights + receptacle)', kind: 'room' },
+    stair: { key: 'threewayout', plug: 'out1', name: '3-way light + receptacle', kind: 'room' },
+    fixOn: { key: 'lamp', name: 'Always-on fixture', kind: 'fix' },
+    fixSw: { key: 'switched', name: 'Switched fixture', kind: 'fix' },
+    fixDim: { key: 'dimmer', name: 'Dimmed fixture', kind: 'fix' },
+    fixTwo: { key: 'twolamps', name: 'Two fixtures, one switch', kind: 'fix' },
+    fix2sw: { key: 'twosw', name: 'Two fixtures, two switches', kind: 'fix' },
+    fixGang: { key: 'gang2', name: 'Two fixtures on a 2-gang switch', kind: 'fix' },
+    fix3way: { key: 'threeway', name: '3-way switched fixture', kind: 'fix' },
+    fix4way: { key: 'fourway', name: '3-way + 4-way switched fixture', kind: 'fix' },
+    fanSw: { key: 'fan', name: 'Switched fan motor', kind: 'fan' },
+    fanLight: { key: 'fanlight', name: 'Fan + light on a 2-gang switch', kind: 'fan' },
+    fan2sw: { key: 'fan2sw', name: 'Fan + light, two switches', kind: 'fan' }
+  };
+  // [appliance id, template] in category order; 240 V appliances are added automatically.
+  var PICKS = [
+    ['kettle', 'counter'], ['toaster', 'counter'], ['microwave', 'dedicated'], ['coffee', 'counter'], ['airfryer', 'counter'],
+    ['blender', 'gfci'], ['ricecooker', 'gfci'], ['inductionplate', 'dedicated'], ['icemaker', 'gfdown'],
+    ['dishwasher', 'gfci'], ['disposal', 'gfci'], ['rangehood', 'fanLight'], ['warmingdrawer', 'dedicated'],
+    ['fridge', 'dedicated'], ['minifridge', 'shared'], ['freezer', 'dedicated'], ['winecooler', 'room'], ['beveragecooler', 'dedicated'],
+    ['washer', 'gfci'], ['gasdryer', 'dedicated'], ['iron', 'shared'], ['steamer', 'room'], ['sewing', 'bedroom'],
+    ['windowac', 'room'], ['windowac2', 'dedicated'], ['portableac', 'dedicated'], ['ceilingfan', 'fanLight'], ['boxfan', 'switched'],
+    ['standfan', 'bedroom'], ['towerfan', 'living'], ['evapcooler', 'gfdown'], ['exhaustfan', 'fan2sw'], ['atticfan', 'fanSw'],
+    ['spaceheater', 'dedicated'], ['oilheater', 'room'], ['furnacefan', 'dedicated'], ['blanket', 'bedroom'], ['heatlamp', 'fixSw'], ['towelwarmer', 'gfci'],
+    ['tv55', 'living'], ['tv75', 'room'], ['soundbar', 'shared'], ['console', 'stair'], ['projector', 'dimroom'],
+    ['laptop', 'bedroom'], ['desktop', 'room'], ['gamingpc', 'dedicated'], ['router', 'run3'],
+    ['led', 'fixSw'], ['incandescent', 'fixDim'], ['halogen', 'fix3way'], ['fluorescent', 'fix2sw'], ['ledtube', 'fix4way'],
+    ['ledflood', 'fixOn'], ['desklamp', 'switched'], ['holidayled', 'gfdown'], ['aquarium', 'gfci'],
+    ['hairdryer', 'gfci'], ['flatiron', 'gfdown'], ['shaver', 'gfci'], ['cpap', 'bedroom'], ['oxygen', 'dedicated'],
+    ['vacuum', 'shared'], ['airpurifier', 'bedroom'], ['humidifier', 'dimroom'], 
+    ['drill', 'gfdown'], ['circsaw', 'gfci'], ['mitersaw', 'counter'], ['tablesaw', 'dedicated'], ['compressor', 'dedicated'],
+    ['shopvac', 'gfci'], ['batterycharger', 'stair'],
+    ['pressurewash', 'gfdown'], ['garageopener', 'gfci'], ['sumppump', 'dedicated'], ['mower', 'gfdown'], ['leafblower', 'gfci'],
+    ['ev1', 'dedicated'], ['fountain', 'gfci'], ['borehole', 'gfci']
+  ];
+  var LAYS = ['J', 'S', 'L', 'D'];
+  var LAY_NAME = { J: 'junction box', S: '4-inch square box', L: 'switch loop (2 boxes)', D: 'surface conduit' };
+  var ROOM = { kitchen: 'kitchen', cooking: 'kitchen', cold: 'kitchen', laundry: 'laundry room', cool: 'room', heat: 'room', media: 'living room', office: 'office', light: 'room', care: 'bathroom', clean: 'home', tools: 'garage workshop', outdoor: 'outdoor / garage' };
+  var APPL_MISSIONS = [];
+
+  function nf(x) { return x < 1 ? String(Math.round(x * 100) / 100) : String(Math.round(x * 10) / 10); }
+  function art(w) { return (/^[aeiou]/i.test(w) ? 'an ' : 'a ') + w; }
+  function hashStr(str) { var h = 7; for (var i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) % 1000003; return h; }
+  // Put the correct option at a deterministic position so answers are spread over a-d.
+  function mcq(q, correct, wrong, seed, why) {
+    var w = wrong.filter(function (x, i, arr) { return x !== correct && arr.indexOf(x) === i; }).slice(0, 3);
+    var o = w.slice(), pos = seed % (w.length + 1);
+    o.splice(pos, 0, correct);
+    return { q: q, o: o, a: pos, why: why };
+  }
+  function lc(str) { return /^[A-Z][a-z]/.test(str) ? str.charAt(0).toLowerCase() + str.slice(1) : str; }
+  function lower(a) { return lc(a.name); }
+
+  function ruleList(a, t) {
+    var r = [];
+    if (t.kind === 'fix' || t.kind === 'fan') {
+      r.push('The switch breaks the HOT leg (black in, red switched leg out); white neutral goes straight to the fixture.');
+      r.push(t.kind === 'fan' ? 'Black motor lead to the switched hot, white motor lead to neutral; the fan must hang from a fan-rated box.' : 'Switched hot lands on the brass L (centre contact); neutral on the silver N (screw shell), so the shell is never live.');
+    } else {
+      r.push('Hot (black) on the brass screw, neutral (white) on the silver screw, ground (green) on the green screw.');
+      if (t.kind === 'gfci' || t.kind === 'gfdown') r.push('The supply always lands on the GFCI LINE terminals; LOAD only feeds the outlets it protects downstream.');
+      if (t.kind === 'swout') r.push('The wall switch sits in the hot leg ahead of the receptacle, so OFF really disconnects the ' + lower(a) + '.');
+      if (t.kind === 'room') r.push('The receptacle that feeds the ' + lower(a) + ' is on the always-hot line, not on the switched leg of the light.');
+    }
+    if (a.dedicated) r.push('Dedicated circuit: nothing else shares this ' + a.breaker + ' A breaker, so another load can never trip the ' + lower(a) + '.');
+    if (a.smallAppliance) r.push('Kitchen countertop receptacles are on 20 A small-appliance circuits on 12 AWG copper, GFCI protected.');
+    if (a.gfci) r.push('Water, damp floors or outdoors: GFCI protection is required for the ' + lower(a) + '.');
+    if (a.continuous) r.push('Continuous load (3 hours or more): size the breaker for 125 percent, ' + nf(a.amps) + ' A x 1.25 = ' + nf(a.designAmps) + ' A.');
+    if (a.surge >= 3) r.push('Motor start-up surge is about ' + a.surge + ' times running current (' + nf(a.surgeAmps) + ' A): a thermal-magnetic breaker rides through it.');
+    if (a.watts >= 1000 && a.volts === 120) r.push('Plug it straight into the wall: never into a power strip or a light extension cord.');
+    r.push('Breaker ' + a.breaker + ' A on ' + a.wire + ' AWG copper. Lock out the MAIN and prove it dead before you touch a conductor.');
+    return r.slice(0, 6);
+  }
+  function kindQ(a, seed) {
+    var K = A.KINDS, names = Object.keys(K).map(function (k) { return K[k].name; });
+    return mcq('What kind of electrical load is ' + art(lower(a)) + '?', K[a.kind].name, names.filter(function (n) { return n !== K[a.kind].name; }).sort(function (x, y) { return hashStr(x + a.id) - hashStr(y + a.id); }), seed, K[a.kind].how);
+  }
+  function circuitQ(a, t, seed) {
+    var n = lower(a);
+    switch (t.kind) {
+      case 'gfci': return mcq('Where does the cable from the panel land on the GFCI that feeds the ' + n + '?', 'On the LINE terminals', ['On the LOAD terminals', 'On the ground screw only', 'Either pair, it does not matter'], seed, 'The supply lands on LINE. Fed on LOAD, a modern GFCI will not reset and the face stays dead.');
+      case 'gfdown': return mcq('The ' + n + ' is plugged into the downstream outlet. What happens when you press TEST on the GFCI?', 'The outlet dies, so the ' + n + ' is protected', ['Nothing, only the GFCI face goes dead', 'The main breaker trips', 'The ' + n + ' runs faster'], seed, 'The downstream outlet is fed from the GFCI LOAD terminals, so it is protected: TEST kills both.');
+      case 'swout': return mcq('With the wall switch OFF, what does the ' + n + ' do?', 'It stops: the switch opens the hot leg', ['It keeps running on the neutral', 'It runs at half power', 'The breaker trips'], seed, 'A switched receptacle gets its hot through the switch. OFF opens the hot, so the receptacle is dead.');
+      case 'room': return mcq('The ' + n + ' must keep running when the light is switched off. Which conductor feeds its receptacle?', 'The always-hot line (black)', ['The switched leg (red)', 'The neutral (white)', 'The ground (green)'], seed, 'The receptacle is tapped from the line before the switch, so the light switch never cuts the ' + n + '.');
+      case 'fan': return mcq('Where does the black motor lead of the ' + n + ' connect?', 'To the switched hot from the switch', ['To the neutral bar', 'To the ground screw', 'Straight to the breaker, bypassing the switch'], seed, 'The switch controls the motor by breaking the hot; white motor lead to neutral.');
+      case 'fix': return mcq('In the ' + n + ' fixture, where does the switched hot land?', 'On the brass L terminal (centre contact)', ['On the silver N terminal (screw shell)', 'On the ground screw', 'On the box'], seed, 'Hot to the centre contact keeps the screw shell at neutral, so nobody touches a live shell when changing a lamp.');
+      default: return mcq('Why does the ' + n + ' circuit need a ground conductor on the green screw?', 'A fault to metal trips the breaker instead of shocking someone', ['It carries the normal return current', 'It makes the ' + n + ' use less power', 'It is only needed on 240 V'], seed, 'The equipment ground bonds every metal part to the ground bar, so a hot-to-case fault draws a big current and trips the breaker.');
+    }
+  }
+
+  function addApplianceLessons() {
+    if (!A || !P || !WS || !A.LIST) return;
+    var picks = PICKS.filter(function (p) { var a = A.byId(p[0]); return a && a.volts === 120 && TPL[p[1]]; });
+    var high = A.LIST.filter(function (a) { return a.volts === 240; });
+    var order = A.CATS.map(function (c) { return c.id; });
+    var items = picks.map(function (p) { return { a: A.byId(p[0]), t: TPL[p[1]], tk: p[1] }; })
+      .concat(high.map(function (a) { return { a: a, t: null }; }));
+    items.sort(function (x, y) { return (order.indexOf(x.a.cat) - order.indexOf(y.a.cat)) || ((x.t ? 0 : 1) - (y.t ? 0 : 1)); });
+    var li = 0;
+    items.forEach(function (it) {
+      var a = it.a, t = it.t, seed = hashStr(a.id), n = lower(a);
+      var cat = A.catById(a.cat).name;
+      var L;
+      if (t) {
+        // Hands-on: clone the practice job for this template into an appliance mission.
+        var base = null, lay = null;
+        for (var k = 0; k < 4 && !base; k++) { lay = LAYS[(li + k) % 4]; base = P.byId('p-' + t.key + '-' + lay); }
+        if (!base) return;
+        li++;
+        var m = {
+          id: 'a-' + a.id, appl: a.id, title: a.name + ': ' + lc(t.name), level: base.level,
+          breaker: t.plug ? a.breaker : base.breaker, devices: base.devices, boxes: base.boxes, route: base.route, layout: base.layout,
+          solution: base.solution, whys: base.whys, n: 0,
+          brief: 'Wire the ' + lc(t.name) + ' for ' + art(n) + ' (' + a.watts + ' W, ' + nf(a.amps) + ' A at 120 V) using a ' + LAY_NAME[base.layout] + '. ' + base.brief
+        };
+        var checks = (base.checks || []).slice();
+        if (t.plug) {
+          var on = Object.assign({}, (base.checks && base.checks[0] && base.checks[0].set) || {});
+          if (t.kind === 'gfci' || t.kind === 'gfdown') on['gf1:trip'] = false;
+          var pl = {}; pl[t.plug] = a.id;
+          var ex = {}; ex[t.plug] = 'run';
+          checks.push({ label: a.name + ' plugged in runs at full power (' + a.watts + ' W)', set: on, plug: pl, expect: ex });
+          if (t.kind === 'swout') { var ex2 = {}; ex2[t.plug] = 'stop'; checks.push({ label: 'Switch OFF: the ' + n + ' stops', set: { sw1: false }, plug: pl, expect: ex2 }); }
+          if (t.kind === 'gfdown' || t.kind === 'gfci') { var ex3 = {}; ex3[t.plug] = 'stop'; checks.push({ label: 'GFCI TEST: the ' + n + ' is cut off', set: { 'gf1:trip': true }, plug: pl, expect: ex3 }); }
+          m.plug = pl;
+        }
+        m.checks = checks;
+        APPL_MISSIONS.push(m);
+        var devName = t.kind === 'gfci' ? 'GFCI receptacle' : t.kind === 'gfdown' ? 'GFCI-protected receptacle' : t.kind === 'fix' ? 'Fixture (lamp holder)' : t.kind === 'fan' ? 'Fan motor' : 'Receptacle';
+        var devImg = t.kind === 'gfci' || t.kind === 'gfdown' ? 'gfci' : t.kind === 'fix' ? 'lamp' : t.kind === 'fan' ? 'fan' : t.kind === 'swout' ? 'switch' : 'outlet';
+        L = {
+          id: 'ap-' + a.id, cat: a.cat, appl: a.id, title: a.name, sub: t.name, device: a.img, mission: m.id,
+          goal: 'Wire the ' + lc(t.name) + ' that powers ' + art(n) + ' in the ' + ROOM[a.cat] + ', then prove it ' + (t.plug ? 'runs' : 'works') + ' live.',
+          intro: a.note + ' ' + A.KINDS[a.kind].how + ' At ' + a.watts + ' W it draws ' + nf(a.amps) + ' A at 120 V' + (t.plug ? ', so it goes on ' + art(lc(t.name)) + ' fed by a ' + a.breaker + ' A breaker.' : '. On the board the fixture is modelled as a 100 W lamp load so you can see it light.'),
+          anatomy: [
+            { img: a.img, name: a.name, text: a.watts + ' W at 120 V, ' + nf(a.amps) + ' A running' + (a.surge > 1.2 ? ', about ' + nf(a.surgeAmps) + ' A for a moment at start-up' : '') + '. ' + A.KINDS[a.kind].name + '.' },
+            { img: devImg, name: devName, text: t.plug ? (a.receptacle + '. ' + (t.kind === 'swout' ? 'A wall switch controls this receptacle.' : t.kind === 'gfci' ? 'Trips at 5 mA of leakage to protect people.' : t.kind === 'gfdown' ? 'Fed from the GFCI LOAD terminals, so it is protected too.' : 'Brass = hot, silver = neutral, green = ground.')) : 'Hardwired: no plug. Brass L = switched hot, silver N = neutral.' },
+            { img: 'panel', name: a.breaker + ' A breaker, ' + a.wire + ' AWG', text: (a.continuous ? 'Continuous load: ' + nf(a.amps) + ' A x 1.25 = ' + nf(a.designAmps) + ' A. ' : '') + (a.codeRule ? a.codeRule + ' ' : '') + 'The wire must be rated for the breaker: ' + a.wire + ' AWG carries ' + A.AMPACITY[a.wire] + ' A.' },
+            { dot: 'black', name: t.kind === 'fix' || t.kind === 'fan' || t.kind === 'swout' ? 'Black hot, red switched leg' : 'Black = HOT', text: 'Carries 120 V from the breaker LOAD screw.' },
+            { dot: 'white', name: 'White = NEUTRAL', text: 'Returns the ' + nf(a.amps) + ' A to the neutral bar. Never switched.' },
+            { dot: 'wgreen', name: 'Green = GROUND', text: 'Bonds boxes and yokes so a fault trips the breaker.' }
+          ],
+          rules: ruleList(a, t),
+          quiz: []
+        };
+      } else {
+        // 240 V: study + live sizing bench (appliances.js PRACTICE size-<id>).
+        var sz = A.practiceById('size-' + a.id);
+        if (!sz) return;
+        var rules = [
+          '240 V needs TWO hot conductors (L1 black, L2 red) on a 2-pole breaker: both legs open together.',
+          a.neutral ? 'It also needs a neutral (white) for its 120 V clock, lights and controls: a 4-wire 120/240 V circuit.' : 'Pure 240 V load: no neutral is needed (2 hots + ground). Re-mark a white conductor used as a hot with black or red tape.',
+          'Breaker ' + a.breaker + ' A on ' + a.wire + ' AWG copper' + (a.continuous ? ', sized at 125 percent of ' + nf(a.amps) + ' A for a continuous load' : '') + '.',
+          a.hardwired ? 'Hardwired with a disconnect within sight of the appliance so it can be locked off for service.' : 'Cord-and-plug connected: ' + a.receptacle + ' receptacle.',
+          'Keep voltage drop at or below 3 percent over the cable run: longer runs need a heavier gauge.'
+        ];
+        if (a.gfci) rules.push('Water nearby: GFCI protection (a 2-pole GFCI breaker) is required.');
+        L = {
+          id: 'ap-' + a.id, cat: a.cat, appl: a.id, title: a.name, sub: '240 V circuit design', device: a.img, mission: null, size: sz.id, high: true,
+          goal: 'Learn the 240 V circuit ' + art(n) + ' needs, then size it live: voltage, 2-pole breaker and wire gauge.',
+          intro: a.note + ' ' + A.KINDS[a.kind].how + ' At ' + a.watts + ' W and 240 V it draws ' + nf(a.amps) + ' A, half of what the same power would need at 120 V.',
+          anatomy: [
+            { img: a.img, name: a.name, text: a.watts + ' W at 240 V, ' + nf(a.amps) + ' A. ' + A.KINDS[a.kind].name + '.' },
+            { img: 'panel', name: '2-pole ' + a.breaker + ' A breaker', text: 'Clips onto both hot bus bars: 120 V each to neutral, 240 V between them. ' + a.wire + ' AWG copper.' },
+            { img: a.hardwired ? 'jbox' : 'outlet', name: a.hardwired ? 'Hardwired + disconnect' : a.receptacle, text: a.hardwired ? 'Cable terminates in the appliance junction box; a disconnect switch sits within sight.' : 'The plug blades only fit a matching 240 V receptacle, so it cannot go on a 120 V outlet.' },
+            { dot: 'black', name: 'Black = L1 (hot)', text: '120 V to ground, 240 V to L2.' },
+            { dot: 'red', name: 'Red = L2 (hot)', text: 'The second leg from the other bus bar.' }
+          ].concat(a.neutral ? [{ dot: 'white', name: 'White = NEUTRAL', text: 'Only for the 120 V parts (clock, light, controls, motor).' }] : [])
+            .concat([{ dot: 'wgreen', name: 'Green = GROUND', text: 'Bonds the frame. Never use the neutral as the ground.' }]),
+          rules: rules,
+          quiz: []
+        };
+      }
+      // Quiz: current, breaker, energy (appliances.js), load kind, circuit-specific.
+      var base3 = A.quizFor(a).slice(0, 3);
+      L.quiz = base3.concat([kindQ(a, seed >> 2), t ? circuitQ(a, t, seed >> 4) :
+        mcq('How many hot conductors does the ' + n + ' circuit need?', 'Two (L1 and L2) on a 2-pole breaker', ['One hot and a neutral', 'Three hots', 'One hot on a single-pole breaker'], seed >> 4, '240 V is measured between the two hot legs of the panel, so both are needed and a 2-pole breaker opens them together.')]);
+      if (!t) L.quiz.push(mcq('Which connection does the ' + n + ' use?', a.receptacle, ['NEMA 5-15 (standard 15 A)', 'NEMA 14-' + a.breaker + ' (4-wire 120/240 V)', 'NEMA 6-' + a.breaker + ' (240 V)', 'Hardwired (no plug)', 'NEMA 5-20 (20 A, T-slot)'], seed >> 6, a.hardwired ? 'It is a hardwired appliance: the circuit connects directly in its junction box with a disconnect nearby.' : a.neutral ? 'It needs 120/240 V, so the receptacle has 2 hots, a neutral and a ground: NEMA 14.' : 'Pure 240 V: 2 hots and a ground, so a NEMA 6 receptacle.'));
+      LESSONS.push(L);
+    });
+    APPL_MISSIONS.forEach(function (m, i) { m.n = i + 1; });
+    WS.addMissions(APPL_MISSIONS);
+  }
+  addApplianceLessons();
+
   function lessonById(id) {
     for (var i = 0; i < LESSONS.length; i++) if (LESSONS[i].id === id) return LESSONS[i];
     return LESSONS[0];
@@ -445,5 +654,20 @@
     return null;
   }
 
-  return { LESSONS: LESSONS, lessonById: lessonById, lessonForMission: lessonForMission };
+  // Lesson groups for the class filter: the 15 device lessons, then each appliance category.
+  function groups() {
+    var out = [{ id: 'devices', name: 'Devices and basics', count: LESSONS.filter(function (l) { return !l.appl; }).length }];
+    if (A) A.CATS.forEach(function (c) {
+      var n = LESSONS.filter(function (l) { return l.cat === c.id; }).length;
+      if (n) out.push({ id: c.id, name: c.name, count: n, img: A.IMG[c.img] });
+    });
+    return out;
+  }
+  function inGroup(l, g) { return !g || g === 'all' || (g === 'devices' ? !l.appl : l.cat === g); }
+  function applianceLessons() { return LESSONS.filter(function (l) { return !!l.appl; }); }
+
+  return {
+    LESSONS: LESSONS, lessonById: lessonById, lessonForMission: lessonForMission,
+    APPL_MISSIONS: APPL_MISSIONS, groups: groups, inGroup: inGroup, applianceLessons: applianceLessons
+  };
 });

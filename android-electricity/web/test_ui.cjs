@@ -325,6 +325,9 @@ async function runSuite() {
     cancelAnimationFrame() {},
     setTimeout(fn) { return 1; },
     clearTimeout() {},
+    _intervals: [],
+    setInterval(fn) { win._intervals.push(fn); return win._intervals.length; },
+    clearInterval(id) { win._intervals[id - 1] = null; },
     addEventListener(type, fn) { (win._listeners[type] = win._listeners[type] || []).push(fn); },
     _listeners: Object.create(null),
     fetch(url) {
@@ -367,6 +370,7 @@ async function runSuite() {
   vm.runInContext(fs.readFileSync(path.join(WEB, 'engine.js'), 'utf8'), ctx, { filename: 'engine.js' });
   vm.runInContext(fs.readFileSync(path.join(WEB, 'appliances.js'), 'utf8'), ctx, { filename: 'appliances.js' });
   vm.runInContext(fs.readFileSync(path.join(WEB, 'energy.js'), 'utf8'), ctx, { filename: 'energy.js' });
+  vm.runInContext(fs.readFileSync(path.join(WEB, 'gym.js'), 'utf8'), ctx, { filename: 'gym.js' });
   vm.runInContext(fs.readFileSync(path.join(WEB, 'tools.js'), 'utf8'), ctx, { filename: 'tools.js' });
   vm.runInContext(fs.readFileSync(path.join(WEB, 'workshop.js'), 'utf8'), ctx, { filename: 'workshop.js' });
   vm.runInContext(fs.readFileSync(path.join(WEB, 'practice.js'), 'utf8'), ctx, { filename: 'practice.js' });
@@ -924,12 +928,155 @@ async function runSuite() {
     assert.ok(app.querySelector('.ws-report.pass') && app.querySelectorAll('.ws-report .ws-star.on').length === 3, id + ' answer earns 3 stars');
   }
 
+  // ---- Exercise gym: skills, typed answers + worked solutions, hints, review, book, daily workout, speed drill, badges
+  const GYM = ctx.ElecGym;
+  const goTabFromNav = (t) => app.querySelector('.navbar [data-go="' + t + '"]').click();
+  const flush = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
+  const gymState = () => JSON.parse(localStorage.getItem('es_state')).gym;
+  const curEx = () => GYM.parseKey(app.querySelector('.gym-card').getAttribute('data-gkey'));
+  function answerCurrent(right) {
+    const ex = curEx();
+    if (app.querySelector('.gym-opt')) {
+      const c = GYM.choices(ex), idx = right ? c.correct : (c.correct + 1) % 4;
+      app.querySelectorAll('.gym-opt')[idx].click();
+    } else {
+      app.querySelector('#gym-ans').value = right ? String(ex.answer) : String(ex.answer * 3 + 7);
+      app.querySelector('#gym-check').click();
+    }
+    return ex;
+  }
+  app.querySelector('.navbar [data-go="levels"]').click();
+  app.querySelector('#learn-open-gym').click();
+  assert.ok(app.querySelector('.screen-title').textContent.includes('Exercise gym'), 'Gym opens from Learn');
+  assert.strictEqual(app.querySelectorAll('[data-gtopic]').length, 43, '43 skills listed');
+  app.querySelector('[data-gunit="ac"]').click();
+  assert.strictEqual(app.querySelectorAll('[data-gtopic]').length, 6, 'Unit filter');
+  app.querySelector('[data-gunit="all"]').click();
+  app.querySelector('[data-gtopic="ohm_i"]').click();
+  assert.ok(app.querySelector('.gym-formula .gym-f').textContent.includes('I = V / R'), 'Skill page shows the formula');
+  assert.strictEqual(app.querySelectorAll('[data-gbook]').length, 12, '12 book exercises per skill');
+  app.querySelector('[data-glv="2"]').click();
+  app.querySelector('#gym-practice').click();
+  assert.ok(app.querySelector('#gym-ans'), 'Medium exercises take a typed answer');
+  app.querySelector('#gym-ans').value = '';
+  app.querySelector('#gym-check').click();
+  assert.ok(!app.querySelector('.quiz-feedback'), 'Empty answer is not graded');
+  let ex1 = curEx();
+  assert.strictEqual(ex1.topic, 'ohm_i');
+  app.querySelector('#gym-ans').value = ex1.display.split(' ')[0];
+  app.querySelector('#gym-check').click();
+  assert.ok(app.querySelector('.quiz-feedback.ok') && app.querySelectorAll('.gym-sol li').length >= 2, 'Rounded answer accepted with a worked solution');
+  await flush();
+  assert.ok(gymState().xp === 20 && gymState().correct === 1, 'XP awarded (medium = 20)');
+  app.querySelector('#gym-next').click();
+  app.querySelector('#gym-hint').click();
+  assert.ok(app.querySelector('.gym-hintbox'), 'Hint shows the formula');
+  const missed = answerCurrent(false);
+  assert.ok(app.querySelector('.quiz-feedback.no').textContent.includes(missed.display), 'Wrong answer reveals the right one');
+  await flush();
+  assert.strictEqual(gymState().mistakes.length, 1, 'Mistake saved for review');
+  app.querySelector('#gym-quit').click();
+  assert.ok(app.querySelector('.gym-result h2').textContent.includes('1 / 2'), 'Session result');
+  app.querySelector('#gym-back').click();
+  app.querySelector('#gym-review').click();
+  assert.strictEqual(curEx().key, missed.key, 'Review replays the missed exercise');
+  answerCurrent(true);
+  await flush();
+  assert.ok(gymState().mistakes.length === 0 && gymState().fixed === 1, 'Fixing a mistake clears it');
+  app.querySelector('#gym-next').click();
+  assert.ok(app.querySelector('.gym-result'), 'Review finishes when the list is done');
+  // exercise book with a visual (resistor colour bands)
+  goTabFromNav('levels'); app.querySelector('#learn-open-gym').click();
+  app.querySelector('[data-gtopic="color_read"]').click();
+  app.querySelector('[data-gbook="0"]').click();
+  assert.ok(app.querySelector('.gym-visual svg') && app.querySelectorAll('.gym-opt').length === 4, 'Colour code exercise draws the resistor');
+  const bk = answerCurrent(true);
+  await flush();
+  assert.ok(gymState().book[bk.key] === 1, 'Book exercise recorded');
+  app.querySelector('#gym-next').click();
+  assert.strictEqual(curEx().key, GYM.bookList('color_read')[1], 'Book continues with the next numbered exercise');
+  // daily workout: 10 right = perfect day + bonus
+  goTabFromNav('levels'); app.querySelector('#learn-open-gym').click();
+  const xpBefore = gymState().xp;
+  app.querySelector('#gym-daily').click();
+  for (let i = 0; i < 10; i++) { answerCurrent(true); app.querySelector('#gym-next').click(); }
+  assert.ok(app.querySelector('.gym-result h2').textContent.includes('10 / 10'), 'Daily workout 10 / 10');
+  assert.ok(app.querySelector('.gym-result').textContent.includes('+50 XP bonus'), 'Daily bonus');
+  assert.ok(app.querySelectorAll('.gym-badge.got').length >= 3, 'New badges announced');
+  await flush();
+  assert.ok(gymState().xp > xpBefore + 50, 'Daily XP saved');
+  app.querySelector('#gym-back').click();
+  assert.ok(app.querySelector('#gym-daily').textContent.includes('Done today: 10 / 10'), 'Daily marked done');
+  // speed drill
+  win._intervals.length = 0;
+  app.querySelector('#gym-speed').click();
+  for (let i = 0; i < 3; i++) answerCurrent(true);
+  answerCurrent(false);
+  assert.ok(app.querySelector('#gym-score').textContent === '3' && app.querySelector('.gym-flash.no'), 'Speed drill scores and flashes the right answer');
+  const tick = win._intervals.filter(Boolean)[0];
+  for (let i = 0; i < 60; i++) tick();
+  assert.ok(app.querySelector('.gym-result h2').textContent.includes('3 correct'), 'Speed drill ends after 60 s');
+  await flush();
+  assert.strictEqual(gymState().speedBest, 3, 'Speed best saved');
+  app.querySelector('#gym-back').click();
+  app.querySelector('#gym-formulas').click();
+  assert.strictEqual(app.querySelectorAll('.gym-fs').length, 43, 'Formula sheet lists every skill');
+  goTabFromNav('levels'); app.querySelector('#learn-open-gym').click();
+  app.querySelector('#gym-badges').click();
+  assert.strictEqual(app.querySelectorAll('.gym-badge').length, 20, '20 badges');
+  assert.ok(app.querySelectorAll('.gym-badge.got').length >= 4, 'Earned badges unlocked');
+  app.querySelector('.navbar [data-go="profile"]').click();
+  assert.ok(app.querySelector('#prof-badges'), 'Profile links to badges');
+
   // Wiring class: new GFCI lesson uses generated step explanations
   app.querySelector('.navbar [data-go="workshop"]').click();
   app.querySelector('#ws-open-class').click();
-  assert.strictEqual(app.querySelectorAll('[data-wlesson]').length, 15, '15 wiring class lessons');
+  assert.strictEqual(app.querySelectorAll('[data-wlesson]').length, 115, '115 wiring class lessons (15 devices + 100 appliances)');
   app.querySelector('[data-wlesson="c10"]').click();
   assert.ok(app.querySelector('#ws-status .ws-why'), 'GFCI lesson explains each step');
+
+  // Appliance wiring class: category filter, guided wiring with a live appliance, 240 V sizing bench
+  app.querySelector('.navbar [data-go="workshop"]').click();
+  app.querySelector('#ws-open-class').click();
+  assert.ok(app.querySelectorAll('[data-wgroup]').length === 15, 'Class filter: All + devices + 13 appliance categories');
+  assert.ok(app.querySelectorAll('.wl-group').length === 14, 'Lessons grouped by category');
+  app.querySelector('[data-wgroup="kitchen"]').click();
+  assert.strictEqual(app.querySelectorAll('[data-wlesson]').length, WC.LESSONS.filter(l => l.cat === 'kitchen').length, 'Kitchen filter shows only kitchen lessons');
+  assert.ok(app.querySelector('[data-wgroup="kitchen"]').className.includes('on'), 'Kitchen chip active');
+  app.querySelector('[data-wlesson="ap-kettle"]').click();
+  assert.ok(app.querySelector('.wl-head img').getAttribute('src').includes('/img/appl/kettle.jpg'), 'Kettle lesson shows the appliance photo');
+  assert.ok(app.querySelectorAll('.wl-part').length === 6, 'Kettle anatomy: appliance, receptacle, breaker, 3 conductors');
+  assert.ok(app.querySelector('#wl-board select[data-ws-plug="out2"]') && app.querySelector('#wl-board .ws-plug img').getAttribute('src').includes('kettle'), 'Kettle pre-plugged into the protected countertop outlet');
+  guidedWire('ap-kettle');
+  assert.ok(app.querySelector('#wl-board .ws-plug-st.on') && app.querySelector('#wl-board .ws-plug-st.on').textContent.includes('12.'), 'Kettle runs live at about 12.5 A');
+  answerQuiz(WC.lessonById('ap-kettle'));
+  assert.ok(app.querySelector('#wl-finish .wl-done'), 'Kettle lesson complete');
+  app.querySelector('#wl-practice').click();
+  assert.ok(app.querySelector('.topbar').textContent.includes('Appliance job'), 'Solo appliance job opens');
+  assert.ok(app.querySelector('#ws-host .ws-board'), 'Solo appliance board mounted');
+  app.querySelector('.navbar [data-go="workshop"]').click();
+  app.querySelector('#ws-open-class').click();
+  app.querySelector('[data-wgroup="laundry"]').click();
+  app.querySelector('[data-wlesson="ap-dryer"]').click();
+  assert.ok(app.querySelector('#wl-bench') && !app.querySelector('#wl-board'), '240 V lesson has a sizing bench, not a 120 V board');
+  assert.ok(app.querySelector('#wl-finish').textContent.includes('Size the circuit'), '240 V lesson asks for sizing first');
+  const dsz = ctx.ElecAppliances.practiceById('size-dryer');
+  let bsel = app.querySelector('#wl-bench [data-bn="0:Voltage"]'); bsel.value = '240'; bsel.dispatchEvent({ type: 'change' });
+  app.querySelector('#wl-size-test').click();
+  assert.ok(app.querySelector('#wl-size-rep.fail'), '15 A dryer circuit fails');
+  bsel = app.querySelector('#wl-bench [data-bn="0:Breaker"]'); bsel.value = String(dsz.answer.breaker); bsel.dispatchEvent({ type: 'change' });
+  bsel = app.querySelector('#wl-bench [data-bn="0:Wire"]'); bsel.value = dsz.answer.awg; bsel.dispatchEvent({ type: 'change' });
+  app.querySelector('#wl-size-test').click();
+  assert.ok(app.querySelector('#wl-size-rep.pass'), 'Correct 240 V dryer circuit passes');
+  answerQuiz(WC.lessonById('ap-dryer'));
+  assert.ok(app.querySelector('#wl-finish .wl-done') && app.querySelector('#wl-sizejob'), 'Dryer lesson complete, sizing challenge offered');
+  for (let i = 0; i < 8; i++) await Promise.resolve();
+  const wc2 = JSON.parse(localStorage.getItem('es_state')).wclass;
+  assert.ok(wc2['ap-kettle'] && wc2['ap-dryer'], 'Appliance lesson progress saved');
+  app.querySelector('.navbar [data-go="workshop"]').click();
+  app.querySelector('#ws-open-class').click();
+  app.querySelector('[data-wgroup="all"]').click();
+  assert.strictEqual(app.querySelectorAll('[data-wlesson]').length, 115, 'All filter restores 115 lessons');
   app.querySelector('.navbar [data-go="workshop"]').click();
   app.querySelector('[data-wjob="w1"]').click();
   assert.ok(app.querySelector('#ws-host .ws-board'), 'Workshop wiring board rendered');
@@ -1125,7 +1272,7 @@ async function runSuite() {
   assert.ok(app.querySelector('.hero'), 'Reset returns cleanly to Home');
   assert.strictEqual(runtimeErrors.length, 0, 'Zero console/runtime errors across entire app');
 
-  console.log(`UI tests: PASS (Home, Sandbox + 7 presets + Probe meter + Undo/Redo + Saved slots, Toolkit 5 calculators, 6 Fault Labs, Wiring Class (15 lessons, guided wiring, quizzes, 2-gang), Practice Lab (100+ jobs, filters, surface-conduit GFCI build, TEST/RESET, service-call fix), Appliances (160 guide + quiz, load bench trip/drop, size/trip/split practice, outlet plug-in), In-app updates (check, banner, sheet, download, install, snooze), Energy (home planner + NEC service + panel schedule, solar designer + 24 h sim, 46 design challenges), Wiring Workshop (wire/power/test/inspect/shock/short/tester), all ${topicsJSON.topics.length} lessons + ${liveSimLessons} live sims + search/bookmarks, ${guideJSON.chapters.length} guide chapters, 34-q Final Exam + Certificate, Android bridge)`);
+  console.log(`UI tests: PASS (Home, Sandbox + 7 presets + Probe meter + Undo/Redo + Saved slots, Toolkit 5 calculators, 6 Fault Labs, Wiring Class (115 lessons: 15 devices + 100 appliances, category filter, guided wiring with live appliances, 240 V sizing bench, quizzes, 2-gang), Practice Lab (100+ jobs, filters, surface-conduit GFCI build, TEST/RESET, service-call fix), Appliances (160 guide + quiz, load bench trip/drop, size/trip/split practice, outlet plug-in), In-app updates (check, banner, sheet, download, install, snooze), Exercise gym (43 skills, typed + choice answers, hints, review, book, daily workout, speed drill, badges), Energy (home planner + NEC service + panel schedule, solar designer + 24 h sim, 46 design challenges), Wiring Workshop (wire/power/test/inspect/shock/short/tester), all ${topicsJSON.topics.length} lessons + ${liveSimLessons} live sims + search/bookmarks, ${guideJSON.chapters.length} guide chapters, 34-q Final Exam + Certificate, Android bridge)`);
 }
 
 runSuite().catch(err => {
