@@ -752,3 +752,10 @@ input[type=range]{width:100%;accent-color:var(--accent);height:26px}
 .gym-2col .btn{width:100%;margin:0}
 .gym-card .quiz-feedback .ico,.gym-opt .opt-ico .ico{width:18px;height:18px;vertical-align:-3px}
 .gym-card .quiz-feedback{display:block}
+/* Appliance wiring class (v2.8) */
+.wl-chips{margin:0 -4px 12px;flex-wrap:nowrap;overflow-x:auto;padding:2px 4px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.wl-chips::-webkit-scrollbar{display:none}
+.wl-chips .pl-chip{flex:0 0 auto;white-space:nowrap}
+.wl-sub{font-size:12.8px;color:var(--accent);font-weight:700;margin:1px 0 3px}
+.wl-group{margin-top:14px}
+.wl-row .lr-sub .tag .ico{width:13px;height:13px;vertical-align:-2px}

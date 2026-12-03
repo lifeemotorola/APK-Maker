@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  var APP_VERSION = '2.7';
+  var APP_VERSION = '2.8';
   var APP_AUTHOR = 'Emmanuel Suah';
   var Engine = window.ElecEngine;
   var Tools = window.ElecTools;
@@ -2479,7 +2479,7 @@
       '<div class="card level-card" id="ws-open-class" style="margin-top:12px">' +
         '<div class="lc-ico">' + I('book') + '</div>' +
         '<div style="flex:1"><h3>Wiring class</h3>' +
-        '<p>Step-by-step lessons: lamp holder, switch, receptacle, pigtails, 2-gang switch, 3-way and more (' + wclassDoneCount() + ' / ' + wclassTotal() + ' done).</p></div>' +
+        '<p>Step-by-step lessons: lamp holder, switch, receptacle, 2-gang, 3-way, plus 100 appliance circuits from kettles to EV chargers (' + wclassDoneCount() + ' / ' + wclassTotal() + ' done).</p></div>' +
         I('chevR') +
       '</div>' +
       '<div class="card level-card" id="ws-open-practice" style="margin-top:10px">' +
@@ -2532,10 +2532,10 @@
   }
   function renderWorkshopJob(id) {
     var m = Workshop.missionById(id);
-    var jobs = workshopJobs();
+    var jobs = m.appl && WClass && WClass.APPL_MISSIONS ? WClass.APPL_MISSIONS : workshopJobs();
     var next = jobs[jobs.indexOf(m) + 1] || null;
     var best = (S.wstars && S.wstars[m.id]) || 0;
-    h(topbar((m.free ? '' : 'Job ' + m.n + ': ') + m.title, true) +
+    h(topbar((m.free ? '' : (m.appl ? 'Appliance job ' : 'Job ') + m.n + ': ') + m.title, true) +
       '<div class="group-label" style="margin-top:6px">' + esc(m.level) + ' &middot; ' + m.breaker + ' A &middot; 120 V 60 Hz</div>' +
       '<div class="card"><div style="font-weight:800;font-size:15.5px;margin-bottom:4px">Work order</div>' +
         '<p style="margin:0" class="muted">' + esc(m.brief) + '</p>' +
@@ -3865,32 +3865,53 @@
   }
 
   /* ============================ WIRING CLASS ============================ */
-  var SCREW_FILL = { brass: ['#e0b23a', '#7a5a00'], silver: ['#dfe5ec', '#66717f'], green: ['#36b24f', '#145a22'], dark: ['#3a3d45', '#0b0c0f'], black: ['#1d1f24', '#000'], white: ['#f4f4f2', '#8d96a8'], wgreen: ['#2e9e44', '#145a22'] };
+  var SCREW_FILL = { brass: ['#e0b23a', '#7a5a00'], silver: ['#dfe5ec', '#66717f'], green: ['#36b24f', '#145a22'], dark: ['#3a3d45', '#0b0c0f'], black: ['#1d1f24', '#000'], red: ['#d62828', '#7d0f0f'], white: ['#f4f4f2', '#8d96a8'], wgreen: ['#2e9e44', '#145a22'] };
   function screwDot(kind) {
     var c = SCREW_FILL[kind] || SCREW_FILL.brass;
-    var isWire = kind === 'black' || kind === 'white' || kind === 'wgreen';
+    var isWire = kind === 'black' || kind === 'red' || kind === 'white' || kind === 'wgreen';
     if (isWire) return '<svg viewBox="0 0 40 20" class="wl-dot"><rect x="2" y="6" width="36" height="8" rx="4" fill="' + c[0] + '" stroke="' + c[1] + '" stroke-width="1.5"/></svg>';
     return '<svg viewBox="0 0 20 20" class="wl-dot"><circle cx="10" cy="10" r="8" fill="' + c[0] + '" stroke="' + c[1] + '" stroke-width="1.6"/><path d="M5.5 5.5 14.5 14.5" stroke="' + c[1] + '" stroke-width="1.8"/></svg>';
   }
-  function wclassImg(key) { return (Workshop && Workshop.IMG && Workshop.IMG[key]) || PART_IMG.switch; }
+  function wclassImg(key) { if (key && key.charAt(0) === '/') return key; return (Workshop && Workshop.IMG && Workshop.IMG[key]) || PART_IMG.switch; }
+  var wcGroup = 'all';
   function renderWClass() {
     var ls = (WClass && WClass.LESSONS) || [];
+    var grps = WClass && WClass.groups ? WClass.groups() : [];
+    if (wcGroup !== 'all' && !grps.some(function (g) { return g.id === wcGroup; })) wcGroup = 'all';
+    var applN = WClass && WClass.applianceLessons ? WClass.applianceLessons().length : 0;
+    var shown = ls.map(function (l, i) { return { l: l, i: i }; }).filter(function (x) { return !WClass.inGroup || WClass.inGroup(x.l, wcGroup); });
+    var lastCat = null;
     h(topbar('Wiring Class', true) +
       '<div class="screen-title">Wiring class</div>' +
-      '<div class="screen-sub">Learn how to connect each device step by step: what every screw does, the rules, then wire it with a guide on the live board, quiz yourself and practise solo.</div>' +
-      '<div class="progressbar" style="margin-bottom:12px"><i style="width:' + (ls.length ? 100 * wclassDoneCount() / ls.length : 0) + '%"></i></div>' +
-      '<div class="card-list">' + ls.map(function (l, i) {
+      '<div class="screen-sub">Learn how to connect each device and ' + applN + ' real appliances step by step: what every screw does, the rules, then wire it with a guide on the live board, quiz yourself and practise solo.</div>' +
+      '<div class="progressbar" style="margin-bottom:8px"><i style="width:' + (ls.length ? 100 * wclassDoneCount() / ls.length : 0) + '%"></i></div>' +
+      '<div class="muted" style="font-size:13px;margin-bottom:8px">' + wclassDoneCount() + ' / ' + ls.length + ' lessons completed</div>' +
+      (grps.length > 1 ? '<div class="pl-chips wl-chips" id="wl-groups">' + [{ id: 'all', name: 'All', count: ls.length }].concat(grps).map(function (g) {
+        return '<button type="button" class="pl-chip' + (wcGroup === g.id ? ' on' : '') + '" data-wgroup="' + esc(g.id) + '">' + esc(g.name) + ' (' + g.count + ')</button>';
+      }).join('') + '</div>' : '') +
+      '<div class="card-list">' + shown.map(function (x) {
+        var l = x.l, i = x.i;
         var done = !!(S.wclass && S.wclass[l.id]);
         var m = l.mission && Workshop ? Workshop.missionById(l.mission) : null;
-        return '<div class="card lesson-row wl-row' + (done ? ' done' : '') + '" data-wlesson="' + esc(l.id) + '">' +
+        var head = '';
+        var catKey = l.appl ? l.cat : 'devices';
+        if (catKey !== lastCat) {
+          lastCat = catKey;
+          var g = grps.filter(function (q) { return q.id === catKey; })[0];
+          if (g && wcGroup === 'all') head = '<div class="group-label wl-group">' + esc(g.name) + '</div>';
+        }
+        return head + '<div class="card lesson-row wl-row' + (done ? ' done' : '') + '" data-wlesson="' + esc(l.id) + '">' +
           '<img class="wl-thumb" src="' + wclassImg(l.device) + '" alt="">' +
           '<div style="flex:1"><h4>' + (i + 1) + '. ' + esc(l.title) + '</h4>' +
-          '<div class="lr-sub">' + (m ? '<span class="tag">' + I('cable') + ' Guided wiring: ' + m.solution.length + ' steps</span>' : '<span class="tag">' + I('shield') + ' Safety basics</span>') +
+          (l.sub ? '<div class="wl-sub">' + esc(l.sub) + '</div>' : '') +
+          '<div class="lr-sub">' + (m ? '<span class="tag">' + I('cable') + ' Guided wiring: ' + m.solution.length + ' steps</span>' : l.size ? '<span class="tag">' + I('gauge') + ' Live 240 V sizing</span>' : '<span class="tag">' + I('shield') + ' Safety basics</span>') +
+          (m && m.plug ? '<span class="tag">' + I('plug') + ' Runs live</span>' : '') +
           '<span class="tag">' + l.quiz.length + ' quiz</span>' +
           (done ? '<span class="tag" style="color:var(--good)">Completed</span>' : '') + '</div></div>' +
           '<span style="color:var(--muted)">' + I(done ? 'check' : 'chevR') + '</span></div>';
       }).join('') + '</div>' +
       navbar('workshop'));
+    $all('[data-wgroup]', app).forEach(function (b) { b.onclick = function () { wcGroup = b.getAttribute('data-wgroup'); sfx('click'); render(); }; });
     $all('[data-wlesson]', app).forEach(function (b) { b.onclick = function () { go('wlesson', { id: b.getAttribute('data-wlesson') }); }; });
   }
   function renderWLesson(id) {
@@ -3899,7 +3920,8 @@
     var idx = ls.indexOf(L);
     var nextL = ls[idx + 1] || null;
     var m = L.mission ? Workshop.missionById(L.mission) : null;
-    var wired = !m, answers = {}, sec = 1;
+    var szP = L.size && Appl ? Appl.practiceById(L.size) : null;
+    var wired = !m && !szP, answers = {}, sec = 1;
     S.wclass = S.wclass || {};
     h(topbar('Lesson ' + (idx + 1) + ' of ' + ls.length, true) +
       '<div class="card wl-head"><img src="' + wclassImg(L.device) + '" alt=""><div><div class="wl-title">' + esc(L.title) + '</div><div class="muted" style="font-size:13.5px">' + esc(L.goal) + '</div></div></div>' +
@@ -3912,8 +3934,12 @@
       '<div class="group-label">' + (sec++) + '. Key rules</div>' +
       '<div class="card"><ul class="wl-rules">' + L.rules.map(function (r) { return '<li><span class="ws-ck">' + I('check') + '</span><span>' + esc(r) + '</span></li>'; }).join('') + '</ul></div>' +
       (m ? '<div class="group-label">' + (sec++) + '. Wire it with me</div>' +
-        '<div class="tip"><b>How it works:</b> the board shows one conductor at a time. Tap the two glowing terminals to run it, read why, and keep going. When every wire is in, tap MAIN ON to test it live.</div>' +
+        '<div class="tip"><b>How it works:</b> the board shows one conductor at a time. Tap the two glowing terminals to run it, read why, and keep going. When every wire is in, tap MAIN ON to test it live.' +
+        (m.plug ? ' The ' + esc(L.title.toLowerCase()) + ' is already plugged in: when the circuit is right it runs at full power.' : '') + '</div>' +
         '<div id="wl-board"></div>' : '') +
+      (szP ? '<div class="group-label">' + (sec++) + '. Size it live</div>' +
+        '<div class="tip"><b>Hands-on:</b> pick the supply voltage, the breaker and the wire gauge for a ' + szP.length + ' ft run, then energise it. The MNA solver runs the real ' + esc(L.title.toLowerCase()) + ' on your circuit: it must hold, the wire must match the breaker and voltage drop must stay at or below 3 percent.</div>' +
+        '<div id="wl-bench"></div><div id="wl-bench-report"></div>' : '') +
       '<div class="group-label">' + (sec++) + '. Check your understanding</div>' +
       '<div id="wl-quiz"></div>' +
       '<div id="wl-finish"></div>' +
@@ -3923,16 +3949,18 @@
       var quizOk = L.quiz.every(function (q, qi) { return answers[qi] === q.a; });
       var fin = $('#wl-finish', app); if (!fin) return;
       if (!(wired && quizOk) && !S.wclass[L.id]) {
-        fin.innerHTML = '<div class="card wl-progress muted">' + (m ? (wired ? I('check') + ' Wiring done. ' : 'Finish the guided wiring. ') : '') + (quizOk ? I('check') + ' Quiz done.' : 'Answer every question correctly to complete the lesson.') + '</div>';
+        fin.innerHTML = '<div class="card wl-progress muted">' + (m ? (wired ? I('check') + ' Wiring done. ' : 'Finish the guided wiring. ') : szP ? (wired ? I('check') + ' Circuit sized. ' : 'Size the circuit on the live bench. ') : '') + (quizOk ? I('check') + ' Quiz done.' : 'Answer every question correctly to complete the lesson.') + '</div>';
         return;
       }
       if (!S.wclass[L.id]) { S.wclass[L.id] = true; kvSet('state', S); sfx('win'); toast('Lesson complete: ' + L.title, 'trophy'); }
       fin.innerHTML = '<div class="card wl-done"><div class="wl-title" style="color:var(--good)">' + I('trophy') + ' Lesson complete</div>' +
-        '<p class="muted" style="margin:4px 0 0">' + (m ? 'Now do it without the guide: no hints, no glowing terminals, a full inspection and up to 3 stars.' : 'You know the safety rules. Next, connect your first light.') + '</p>' +
+        '<p class="muted" style="margin:4px 0 0">' + (m ? 'Now do it without the guide: no hints, no glowing terminals, a full inspection and up to 3 stars.' : szP ? 'You can size a 240 V circuit. Try the full challenge in the appliance practice.' : 'You know the safety rules. Next, connect your first light.') + '</p>' +
         (m ? '<button type="button" class="btn big amber" id="wl-practice">' + I('cable') + ' Practise solo: ' + esc(m.title) + '</button>' : '') +
+        (szP ? '<button type="button" class="btn big amber" id="wl-sizejob">' + I('gauge') + ' ' + esc(szP.title) + '</button>' : '') +
         (nextL ? '<button type="button" class="btn big ' + (m ? 'ghost' : 'amber') + '" id="wl-next">' + I('arrowR') + ' Next lesson: ' + esc(nextL.title) + '</button>' :
           '<button type="button" class="btn big ghost" id="wl-all">' + I('list') + ' All lessons</button>') + '</div>';
       var pr = $('#wl-practice', fin); if (pr) pr.onclick = function () { go(m.category ? 'pjob' : 'wjob', { id: m.id }); };
+      var sj = $('#wl-sizejob', fin); if (sj) sj.onclick = function () { go('ajob', { id: szP.id }); };
       var nx = $('#wl-next', fin); if (nx) nx.onclick = function () { go('wlesson', { id: nextL.id }); };
       var al = $('#wl-all', fin); if (al) al.onclick = function () { go('wclass'); };
     }
@@ -3968,6 +3996,38 @@
         }
       });
       currentSim = { destroy: function () { inst.destroy(); } };
+    }
+    if (szP) {
+      var a0 = Appl.byId(szP.appl[0]);
+      var model = { circuits: [{ volts: 120, breaker: 15, awg: '14', length: szP.length, tripped: false, loads: [{ id: a0.id, on: false }] }] };
+      var sb = mountBench($('#wl-bench', app), model, {
+        noAdd: true, noRemove: true, lock: { length: true },
+        extra: function () {
+          return '<div class="ap-specs" style="margin-top:8px">' +
+            '<div class="ap-spec"><span>Cable run</span><b>' + szP.length + ' ft (fixed)</b></div>' +
+            '<div class="ap-spec"><span>Appliance</span><b>' + a0.watts + ' W . ' + a0.volts + ' V . pf ' + a0.pf + (a0.continuous ? ' . continuous' : '') + '</b></div></div>' +
+            '<button type="button" class="btn big amber" id="wl-size-test">' + I('power') + ' Energise and inspect</button>';
+        },
+        onChange: function () {
+          var tb = $('#wl-size-test', app); if (!tb) return;
+          tb.onclick = function () {
+            var c = model.circuits[0];
+            var g = Appl.gradeSize(szP, { volts: c.volts, breaker: c.breaker, awg: c.awg });
+            c.tripped = false; c.loads[0].burned = false; c.loads[0].on = a0.volts >= c.volts;
+            $('#wl-bench-report', app).innerHTML = '<div class="card ws-report ' + (g.pass ? 'pass' : 'fail') + '" id="wl-size-rep"><div class="ws-rep-title">' + (g.pass ? 'Circuit PASSED' : 'Circuit FAILED') + '</div>' +
+              '<div class="muted" style="font-size:13px">' + (g.pass ? (g.exact ? 'Exactly the right size: safe and economical.' : 'Safe, but bigger than needed: the smallest correct breaker and wire are best.') : 'Fix the items marked below and energise again.') + '</div>' +
+              '<ul class="ws-list">' + g.items.map(function (it) { return '<li class="' + (it.ok ? 'ok' : 'bad') + '"><span class="ws-ck">' + I(it.ok ? 'check' : 'x') + '</span><div><b>' + esc(it.title) + '</b>' + (it.detail ? '<small>' + esc(it.detail) + '</small>' : '') + '</div></li>'; }).join('') + '</ul></div>';
+            sfx(g.pass ? 'probe' : 'trip');
+            if (g.pass) {
+              S.astars = S.astars || {};
+              if (g.stars > (S.astars[szP.id] || 0)) { S.astars[szP.id] = g.stars; kvSet('state', S); }
+              if (!wired) { wired = true; toast('Circuit sized: it runs safely.', 'check'); }
+              finish();
+            }
+            sb.redraw();
+          };
+        }
+      });
     }
     drawQuiz();
     finish();

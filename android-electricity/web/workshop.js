@@ -709,7 +709,7 @@
     var trippedAny = false;
     var checks = mission.checks && mission.checks.length ? mission.checks : [{ label: 'Circuit energises with every switch ON without tripping', set: allOn(mission), expect: {} }];
     checks.forEach(function (ck) {
-      var st = { wires: state.wires, power: true, tripped: false, sw: Object.assign({}, state.sw, ck.set), tester: {} };
+      var st = { wires: state.wires, power: true, tripped: false, sw: Object.assign({}, state.sw, ck.set), tester: {}, plug: Object.assign({}, ck.plug || {}) };
       mission.devices.forEach(function (dv) { if (isRecepType(dv.type)) st.tester[dv.id] = true; });
       var sim = simulate(mission, terms, st, { ignoreTrip: true });
       var ok = !sim.tripped;
@@ -720,6 +720,10 @@
           var lp = sim.lamps[dev];
           var got = !!(lp && lp.on);
           if (got !== want) { ok = false; why = why || (devLabel(mission, dev) + (want ? ' stayed dark' : ' stayed lit')); }
+        } else if (want === 'run' || want === 'stop') {
+          // Appliance plugged into this receptacle (ck.plug) must run at full power / stay off.
+          var pg = sim.plugs[dev], running = !!(pg && pg.running);
+          if (running !== (want === 'run')) { ok = false; why = why || ((pg && pg.appl ? pg.appl.name : 'The appliance') + (want === 'run' ? ' did not run (' + (pg ? pg.amps.toFixed(1) : '0.0') + ' A)' : ' kept running')); }
         } else if (want === 'dim') {
           var ld = sim.lamps[dev];
           if (!ld || !(ld.level > 0.08 && ld.level < 0.7)) { ok = false; why = why || (devLabel(mission, dev) + (ld && ld.level >= 0.7 ? ' did not dim' : ' stayed dark')); }
@@ -1021,6 +1025,8 @@
       wires: [], power: false, tripped: false, sw: {}, tester: {}, plug: {}, strikes: 0
     };
     Object.assign(st.sw, allOn(mission));
+    // Appliance lessons start with the real appliance already plugged into its receptacle.
+    if (mission.plug) Object.keys(mission.plug).forEach(function (k) { st.plug[k] = mission.plug[k]; });
     if (mission.start && !(opts.saved && opts.saved.wires)) {
       st.wires = mission.start.map(function (w) { return { a: w[0], b: w[1], color: w[2] }; });
     }

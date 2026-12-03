@@ -1031,9 +1031,52 @@ async function runSuite() {
   // Wiring class: new GFCI lesson uses generated step explanations
   app.querySelector('.navbar [data-go="workshop"]').click();
   app.querySelector('#ws-open-class').click();
-  assert.strictEqual(app.querySelectorAll('[data-wlesson]').length, 15, '15 wiring class lessons');
+  assert.strictEqual(app.querySelectorAll('[data-wlesson]').length, 115, '115 wiring class lessons (15 devices + 100 appliances)');
   app.querySelector('[data-wlesson="c10"]').click();
   assert.ok(app.querySelector('#ws-status .ws-why'), 'GFCI lesson explains each step');
+
+  // Appliance wiring class: category filter, guided wiring with a live appliance, 240 V sizing bench
+  app.querySelector('.navbar [data-go="workshop"]').click();
+  app.querySelector('#ws-open-class').click();
+  assert.ok(app.querySelectorAll('[data-wgroup]').length === 15, 'Class filter: All + devices + 13 appliance categories');
+  assert.ok(app.querySelectorAll('.wl-group').length === 14, 'Lessons grouped by category');
+  app.querySelector('[data-wgroup="kitchen"]').click();
+  assert.strictEqual(app.querySelectorAll('[data-wlesson]').length, WC.LESSONS.filter(l => l.cat === 'kitchen').length, 'Kitchen filter shows only kitchen lessons');
+  assert.ok(app.querySelector('[data-wgroup="kitchen"]').className.includes('on'), 'Kitchen chip active');
+  app.querySelector('[data-wlesson="ap-kettle"]').click();
+  assert.ok(app.querySelector('.wl-head img').getAttribute('src').includes('/img/appl/kettle.jpg'), 'Kettle lesson shows the appliance photo');
+  assert.ok(app.querySelectorAll('.wl-part').length === 6, 'Kettle anatomy: appliance, receptacle, breaker, 3 conductors');
+  assert.ok(app.querySelector('#wl-board select[data-ws-plug="out2"]') && app.querySelector('#wl-board .ws-plug img').getAttribute('src').includes('kettle'), 'Kettle pre-plugged into the protected countertop outlet');
+  guidedWire('ap-kettle');
+  assert.ok(app.querySelector('#wl-board .ws-plug-st.on') && app.querySelector('#wl-board .ws-plug-st.on').textContent.includes('12.'), 'Kettle runs live at about 12.5 A');
+  answerQuiz(WC.lessonById('ap-kettle'));
+  assert.ok(app.querySelector('#wl-finish .wl-done'), 'Kettle lesson complete');
+  app.querySelector('#wl-practice').click();
+  assert.ok(app.querySelector('.topbar').textContent.includes('Appliance job'), 'Solo appliance job opens');
+  assert.ok(app.querySelector('#ws-host .ws-board'), 'Solo appliance board mounted');
+  app.querySelector('.navbar [data-go="workshop"]').click();
+  app.querySelector('#ws-open-class').click();
+  app.querySelector('[data-wgroup="laundry"]').click();
+  app.querySelector('[data-wlesson="ap-dryer"]').click();
+  assert.ok(app.querySelector('#wl-bench') && !app.querySelector('#wl-board'), '240 V lesson has a sizing bench, not a 120 V board');
+  assert.ok(app.querySelector('#wl-finish').textContent.includes('Size the circuit'), '240 V lesson asks for sizing first');
+  const dsz = ctx.ElecAppliances.practiceById('size-dryer');
+  let bsel = app.querySelector('#wl-bench [data-bn="0:Voltage"]'); bsel.value = '240'; bsel.dispatchEvent({ type: 'change' });
+  app.querySelector('#wl-size-test').click();
+  assert.ok(app.querySelector('#wl-size-rep.fail'), '15 A dryer circuit fails');
+  bsel = app.querySelector('#wl-bench [data-bn="0:Breaker"]'); bsel.value = String(dsz.answer.breaker); bsel.dispatchEvent({ type: 'change' });
+  bsel = app.querySelector('#wl-bench [data-bn="0:Wire"]'); bsel.value = dsz.answer.awg; bsel.dispatchEvent({ type: 'change' });
+  app.querySelector('#wl-size-test').click();
+  assert.ok(app.querySelector('#wl-size-rep.pass'), 'Correct 240 V dryer circuit passes');
+  answerQuiz(WC.lessonById('ap-dryer'));
+  assert.ok(app.querySelector('#wl-finish .wl-done') && app.querySelector('#wl-sizejob'), 'Dryer lesson complete, sizing challenge offered');
+  for (let i = 0; i < 8; i++) await Promise.resolve();
+  const wc2 = JSON.parse(localStorage.getItem('es_state')).wclass;
+  assert.ok(wc2['ap-kettle'] && wc2['ap-dryer'], 'Appliance lesson progress saved');
+  app.querySelector('.navbar [data-go="workshop"]').click();
+  app.querySelector('#ws-open-class').click();
+  app.querySelector('[data-wgroup="all"]').click();
+  assert.strictEqual(app.querySelectorAll('[data-wlesson]').length, 115, 'All filter restores 115 lessons');
   app.querySelector('.navbar [data-go="workshop"]').click();
   app.querySelector('[data-wjob="w1"]').click();
   assert.ok(app.querySelector('#ws-host .ws-board'), 'Workshop wiring board rendered');
@@ -1229,7 +1272,7 @@ async function runSuite() {
   assert.ok(app.querySelector('.hero'), 'Reset returns cleanly to Home');
   assert.strictEqual(runtimeErrors.length, 0, 'Zero console/runtime errors across entire app');
 
-  console.log(`UI tests: PASS (Home, Sandbox + 7 presets + Probe meter + Undo/Redo + Saved slots, Toolkit 5 calculators, 6 Fault Labs, Wiring Class (15 lessons, guided wiring, quizzes, 2-gang), Practice Lab (100+ jobs, filters, surface-conduit GFCI build, TEST/RESET, service-call fix), Appliances (160 guide + quiz, load bench trip/drop, size/trip/split practice, outlet plug-in), In-app updates (check, banner, sheet, download, install, snooze), Exercise gym (43 skills, typed + choice answers, hints, review, book, daily workout, speed drill, badges), Energy (home planner + NEC service + panel schedule, solar designer + 24 h sim, 46 design challenges), Wiring Workshop (wire/power/test/inspect/shock/short/tester), all ${topicsJSON.topics.length} lessons + ${liveSimLessons} live sims + search/bookmarks, ${guideJSON.chapters.length} guide chapters, 34-q Final Exam + Certificate, Android bridge)`);
+  console.log(`UI tests: PASS (Home, Sandbox + 7 presets + Probe meter + Undo/Redo + Saved slots, Toolkit 5 calculators, 6 Fault Labs, Wiring Class (115 lessons: 15 devices + 100 appliances, category filter, guided wiring with live appliances, 240 V sizing bench, quizzes, 2-gang), Practice Lab (100+ jobs, filters, surface-conduit GFCI build, TEST/RESET, service-call fix), Appliances (160 guide + quiz, load bench trip/drop, size/trip/split practice, outlet plug-in), In-app updates (check, banner, sheet, download, install, snooze), Exercise gym (43 skills, typed + choice answers, hints, review, book, daily workout, speed drill, badges), Energy (home planner + NEC service + panel schedule, solar designer + 24 h sim, 46 design challenges), Wiring Workshop (wire/power/test/inspect/shock/short/tester), all ${topicsJSON.topics.length} lessons + ${liveSimLessons} live sims + search/bookmarks, ${guideJSON.chapters.length} guide chapters, 34-q Final Exam + Certificate, Android bridge)`);
 }
 
 runSuite().catch(err => {
