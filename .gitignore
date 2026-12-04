@@ -57,6 +57,12 @@ android-electricity/app/build/
 android-electricity/app/src/main/assets/www/
 ElecSim.apk
 
+# Code Studio APK build outputs + fetched runtimes (android-codeeditor/fetch-vendor.sh)
+android-codeeditor/app/build/
+android-codeeditor/app/src/main/assets/www/
+android-codeeditor/web/vendor/
+CodeStudio.apk
+
 wificam-driver/dist/
 wificam-driver/build/
 
