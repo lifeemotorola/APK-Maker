@@ -46,6 +46,7 @@
       <div class="edwrap" id="edwrap">
         <div id="editor"></div>
         <div class="empty" id="empty" hidden></div>
+        <div class="tplbar" id="tplbar" hidden></div>
       </div>
       <div class="split" id="split" aria-hidden="true"><i></i></div>
       <section class="panel" id="panel" aria-label="Output">
@@ -65,6 +66,7 @@
             <iframe id="prev" title="Preview" sandbox="allow-scripts allow-forms allow-modals allow-popups"></iframe>
           </div>
         </div>
+        <div class="crec" id="crec" hidden></div>
         <form class="cin" id="cin" autocomplete="off">
           <input id="cinput" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" placeholder="Run a program to type input" disabled aria-label="Program input">
           <button type="submit" class="ib sm" id="cSend" aria-label="Send input"></button>
@@ -85,6 +87,7 @@
   <script src="vendor/codemirror.js"></script>
   <script src="icons.js"></script>
   <script src="langs.js"></script>
+  <script src="autofill.js"></script>
   <script src="core.js"></script>
   <script src="runner.js"></script>
   <script src="app.js"></script>

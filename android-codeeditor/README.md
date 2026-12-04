@@ -31,6 +31,29 @@ shortcuts (Sublime keymap). Projects are stored in IndexedDB on the phone;
 files and zip archives can be imported, exported, shared, and opened from other
 apps (SEND/VIEW).
 
+## Auto fill
+
+`web/autofill.js` is an offline completion engine (no language servers, no network):
+
+- **Suggestions while typing** for 46 languages: keywords, built-in functions and
+  library members (`math.`, `console.`, `System.out.`, `std::`, `fmt.`, string and
+  list methods, Lua `s:upper`, ...). Fuzzy matching (`prnt` finds `print`), and names
+  you pick often move to the top (counts stay on the phone).
+- **Names from your code**: functions (with their parameters), classes, variables and
+  fields from the open file and the other files of the same language in the project;
+  SQL `table.` lists the columns from `CREATE TABLE`.
+- **Snippets with Tab stops**: type a trigger (`def`, `for`, `class`, `main` ...) and
+  press Tab; Tab / Shift+Tab move between the fields, repeated names are edited
+  together, Esc finishes. All snippets are also in the Snippets sheet.
+- **Parameter hints**: inside a call a tip shows the signature and highlights the
+  argument you are typing (built-ins and your own functions).
+- **Auto-close** of brackets, quotes and HTML/XML tags, and `()` added after a picked
+  function with the cursor inside.
+- **Starter template**: an empty file offers a one-tap language starter.
+- **Console recall**: inputs you typed for `input()` are offered as chips on the next run.
+
+Each part can be switched off in Settings. Unit tests: `node web/codestudio.test.cjs`.
+
 The installed app checks the `apk-downloads` GitHub release for newer builds and
 offers a verified in-app update (`Updater.java`, same flow as ElecSim).
 

@@ -202,5 +202,36 @@ const sh = PR.byId('f-switched-short');
 s = WS.simulate(sh.id, { wires: W(sh.start), power: true, tripped: false, sw: { sw1: true }, tester: {} });
 check('dead-short service call trips the breaker when switched ON', s.tripped);
 
+// ---- Auto fill: auto colour + assisted "Fill wire" ----
+{
+  const jobs = WS.MISSIONS.concat(WS.extraMissions()).filter(m => !m.free && m.solution);
+  let total = 0, same = 0, missing = 0, codeOk = 0, failedJobs = [];
+  for (const m of jobs) {
+    const wires = [];
+    for (const s of m.solution) {
+      const c = WS.autoColorForPair(m.id, wires, s[0], s[1]);
+      total++; if (!c) missing++; else if (c === s[2]) same++;
+      wires.push({ a: s[0], b: s[1], color: c || s[2] });
+    }
+    const r = WS.inspect(m.id, { wires });
+    if (r.pass && r.stars === 3) codeOk++; else if (failedJobs.length < 3) failedJobs.push(m.id);
+  }
+  check('auto colour: every job wired with auto-picked colours passes inspection with 3 stars', codeOk === jobs.length, codeOk + ' / ' + jobs.length + ' ' + failedJobs.join(' '));
+  check('auto colour matches the job sheet colour for 90%+ of conductors', same / total >= 0.9 && missing <= 10, same + ' / ' + total + ', no opinion ' + missing);
+  const w1 = WS.missionById('w1'), t1 = WS.buildTerminals(w1);
+  const silver = t1.order.find(id => t1.map[id].kind === 'silver'), greenT = t1.order.find(id => t1.map[id].kind === 'green');
+  check('auto colour: untouched silver screw = white, green screw = green', WS.autoColorFor('w1', [], silver) === 'white' && WS.autoColorFor('w1', [], greenT) === 'green');
+  check('auto colour: breaker LOAD is a black hot', WS.autoColorFor('w1', [], 'panel.load') === 'black');
+  const n = w1.solution.length, sol = W(w1.solution), keys = sol.map(w => (w.a < w.b ? w.a + '|' + w.b : w.b + '|' + w.a));
+  check('assisted fill: no auto-filled wires keeps 3 stars', WS.assistInfo('w1', sol, []).cap === 3);
+  check('assisted fill: one auto-filled wire caps at 2 stars', JSON.stringify(WS.assistInfo('w1', sol, keys.slice(0, 1))) === JSON.stringify({ count: 1, cap: 2 }));
+  check('assisted fill: auto-filling most of the job caps at 1 star', WS.assistInfo('w1', sol, keys).cap === 1 && WS.assistInfo('w1', sol, keys).count === n);
+  check('assisted fill: removed auto-filled wires no longer count', WS.assistInfo('w1', sol.slice(1), keys.slice(0, 1)).count === 0);
+  // nextHint walks the whole job sheet in order: filling every step yields a passing board
+  const filled = [];
+  for (let i = 0; i < 60; i++) { const h = WS.nextHint(w1, filled); if (!h) break; filled.push({ a: h.a, b: h.b, color: h.color }); }
+  check('assisted fill: repeated Fill wire completes the job and passes', filled.length === n && WS.inspect('w1', { wires: filled }).pass);
+}
+
 if (failures) { console.log('\n' + failures + ' WORKSHOP TEST(S) FAILED'); process.exit(1); }
 console.log('\nALL WORKSHOP TESTS PASSED');

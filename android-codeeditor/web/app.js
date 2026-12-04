@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var CS = window.CS, R = CS.Runner, Langs = window.Langs, ic = window.Icons.I, esc = CS.esc;
-  var APP_VERSION = '1.0';
+  var APP_VERSION = '1.1';
   var UPD_API = 'https://api.github.com/repos/lifeemotorola/APK-Maker/releases/tags/apk-downloads';
 
   var THEMES = [
@@ -28,6 +28,7 @@
     theme: 'material-darker', fontSize: 14, tabSize: 4, softTabs: true, wrap: false, lineNumbers: true, autoClose: true,
     autoHint: true, keysBar: 'auto', activeLine: true, clearOnRun: true, sublime: true, livePreview: true, panelRatio: 0.42,
     engines: {}, compilers: {}, stdin: {}, fold: true,
+    sigHelp: true, tabExpand: true, autoParens: true, recent: {},
   };
 
   var S = { settings: null, index: [], project: null };
@@ -40,7 +41,7 @@
     paintStaticIcons();
     Promise.all([CS.kvGet('settings'), CS.kvGet('index'), CS.kvGet('current')]).then(function (r) {
       S.settings = Object.assign({}, DEFAULTS, r[0] || {});
-      ['engines', 'compilers', 'stdin'].forEach(function (k) { S.settings[k] = Object.assign({}, DEFAULTS[k], (r[0] || {})[k] || {}); });
+      ['engines', 'compilers', 'stdin', 'recent'].forEach(function (k) { S.settings[k] = Object.assign({}, DEFAULTS[k], (r[0] || {})[k] || {}); });
       S.index = Array.isArray(r[1]) ? r[1] : [];
       var cur = r[2];
       var first = !S.index.length;
@@ -94,18 +95,25 @@
         'Ctrl-/': 'toggleComment', 'Cmd-/': 'toggleComment',
         'Ctrl-G': function () { gotoLine(); }, 'Cmd-L': function () { gotoLine(); },
         'Shift-Alt-F': function () { formatDoc(); },
-        'Tab': function (c) { if (c.somethingSelected()) c.indentSelection('add'); else if (c.getOption('indentWithTabs')) c.replaceSelection('\t'); else c.execCommand('insertSoftTab'); },
-        'Shift-Tab': function (c) { c.indentSelection('subtract'); },
-        'Esc': function () { if (!$('find').hidden) closeFind(); },
+        'Tab': function (c) { tabKey(c); },
+        'Shift-Tab': function (c) { if (snip) snipGo(snip.idx - 1); else c.indentSelection('subtract'); },
+        'Esc': function () { if (snip) { endSnippet(); return; } hideSig(); if (!$('find').hidden) closeFind(); },
       },
     });
     cm.on('cursorActivity', CS.debounce(updateStatus, 60));
-    cm.on('changes', function () { markDirty(); if (findState.open) findRefresh(); });
-    cm.on('inputRead', function (c, ch) {
-      if (!S.settings.autoHint || c.state.completionActive) return;
-      var t = ch.text.join('');
-      if (/^[A-Za-z_$.]$/.test(t)) hint(false);
+    cm.on('cursorActivity', function () { snipCheck(); sigSoon(); });
+    cm.on('changes', function (c, chs) {
+      markDirty(); if (findState.open) findRefresh();
+      if (snip && !chs.every(function (x) { return x.origin === '+snipmirror'; })) snipSyncMirrors();
+      updateTplBar();
     });
+    cm.on('inputRead', function (c, ch) {
+      var t = ch.text.join('');
+      if (t === '(' || t === ',') sigSoon();
+      if (!S.settings.autoHint || c.state.completionActive) return;
+      if (/^[A-Za-z_$.:>@]$/.test(t)) hint(false);
+    });
+    cm.on('blur', function () { setTimeout(function () { if (!cm.hasFocus()) hideSig(); }, 150); });
     cm.on('focus', function () { keysVisible(true); });
     cm.on('blur', function () { setTimeout(function () { if (!cm.hasFocus() && !keysTouch) keysVisible(false); }, 200); });
   }
@@ -223,7 +231,9 @@
     p.active = path;
     $('empty').hidden = true; $('editor').hidden = false;
     var d = getDoc(path);
+    endSnippet(); hideSig();
     cm.swapDoc(d);
+    updateTplBar();
     var c = p.cursors[path];
     if (c && !d.__restored) { d.__restored = true; try { cm.setCursor(c); cm.scrollIntoView(null, 120); } catch (e) { /* ignore */ } }
     renderTabs(); updateTitle(); updateStatus(); updateRunButton();
@@ -249,6 +259,7 @@
       '<div class="row"><button class="btn acc" id="eNew">' + ic('filePlus') + 'New file</button><button class="btn" id="eOpen">' + ic('folderOpen') + 'Browse files</button></div></div>';
     $('eNew').onclick = function () { newFileDialog(''); };
     $('eOpen').onclick = openDrawer;
+    endSnippet(); hideSig(); updateTplBar();
     updateTitle(); updateStatus(); renderTabs(); updateRunButton();
   }
   function addFile(path, content, open) {
@@ -752,7 +763,7 @@
     var k = x.k;
     if (!cm.hasFocus() && k !== 'hide') cm.focus();
     switch (k) {
-      case 'tab': CodeMirror.commands[cm.somethingSelected() ? 'indentMore' : (cm.getOption('indentWithTabs') ? 'insertTab' : 'insertSoftTab')](cm); return;
+      case 'tab': tabKey(cm); return;
       case 'left': cm.execCommand('goCharLeft'); return;
       case 'right': cm.execCommand('goCharRight'); return;
       case 'up': cm.execCommand('goLineUp'); return;
@@ -782,81 +793,192 @@
     document.body.classList.toggle('keys-on', !!show && !!S.project && !!S.project.active);
   }
 
-  /* ============================================================== hints */
+  /* ============================================================ auto fill */
+  // Completion from autofill.js: keywords, built-ins, library members (math. console. ...),
+  // names defined in every project file, snippets; fuzzy matching ranked by what you pick most.
+  var AF = window.Autofill;
+  var KIND_TAG = { function: 'f', method: 'm', property: 'p', field: 'p', variable: 'v', class: 'C', keyword: 'k', snippet: 's', constant: 'c', type: 'T', text: 'w' };
+  var usage = null, fileSymCache = { key: '', at: 0, syms: [], texts: [] }, docSymCache = { doc: null, gen: -1, syms: [] };
+  function loadUsage() { if (!usage) { try { usage = JSON.parse(localStorage.getItem('cs:usage') || '{}') || {}; } catch (e) { usage = {}; } } return usage; }
+  function bumpUsage(key) {
+    var u = loadUsage(); u[key] = Math.min(40, (u[key] || 0) + 1);
+    var ks = Object.keys(u);
+    if (ks.length > 800) ks.sort(function (x, y) { return u[x] - u[y]; }).slice(0, 300).forEach(function (k) { delete u[k]; });
+    try { localStorage.setItem('cs:usage', JSON.stringify(u)); } catch (e) { /* storage full */ }
+  }
+  function docSymbols(l) {
+    var d = cm.getDoc(), gen = d.changeGeneration();
+    if (docSymCache.doc !== d || docSymCache.gen !== gen || docSymCache.lang !== l.id) docSymCache = { doc: d, gen: gen, lang: l.id, syms: AF.symbols(d.getValue(), l.id) };
+    return docSymCache.syms;
+  }
+  function sameFamily(a, b) { return a === b || (a === 'javascript' && b === 'typescript') || (a === 'typescript' && b === 'javascript'); }
+  function fileSymbols(l) {
+    var p = S.project, now = Date.now(), key = p.id + '|' + p.active + '|' + l.id;
+    if (fileSymCache.key === key && now - fileSymCache.at < 5000) return fileSymCache;
+    var syms = [], texts = [], n = 0;
+    Object.keys(p.files).forEach(function (f) {
+      if (f === p.active || n >= 40) return;
+      var fl = Langs.forFile(f);
+      if (!sameFamily(fl.id, l.id)) return;
+      var t = docs[f] ? docs[f].getValue() : p.files[f];
+      if (typeof t !== 'string' || t.length > 300000) return;
+      n++; texts.push(t); syms = syms.concat(AF.symbols(t, fl.id));
+    });
+    fileSymCache = { key: key, at: now, syms: syms, texts: texts };
+    return fileSymCache;
+  }
+  function renderHint(el, self, data) {
+    var it = data.it;
+    el.className += ' afi';
+    el.innerHTML = '<i class="hk k-' + it.kind + '">' + (KIND_TAG[it.kind] || 'w') + '</i><span class="hl">' + esc(it.label) + '</span>' +
+      (it.detail && it.detail !== it.label ? '<small>' + esc(it.detail) + '</small>' : '');
+  }
+  function pickHint(c, self, data) {
+    var it = data.it, from = self.from, to = self.to;
+    bumpUsage((data.member ? '.' : '') + it.label);
+    if (it.kind === 'snippet') { insertSnippet(it.snippet, from, to); return; }
+    var next = c.getLine(to.line).charAt(to.ch);
+    if (it.call && S.settings.autoParens && next !== '(') {
+      c.replaceRange(it.text + '()', from, to, '+complete');
+      if (it.params && it.params.length) { var cur = c.getCursor(); c.setCursor(cur.line, cur.ch - 1); sigSoon(); }
+    } else c.replaceRange(it.text, from, to, '+complete');
+  }
   function hint(explicit) {
-    if (!S.project.active) return;
+    if (!S.project.active || !AF) return;
     var l = Langs.forFile(S.project.active);
-    var H = CodeMirror.hint;
-    var langHint = { javascript: H.javascript, typescript: H.javascript, sql: H.sql, css: H.css, html: H.html, xml: H.xml }[l.id];
-    var words = KEYWORDS[l.id] || [];
+    var H = CodeMirror.hint, langHint = { css: H.css, html: H.html, xml: H.xml }[l.id];
+    var tok = cm.getTokenAt(cm.getCursor());
+    if (!explicit && tok.type && /comment|string/.test(tok.type) && !langHint) return;
     cm.showHint({
-      completeSingle: !!explicit, closeCharacters: /[\s()\[\]{};:>,]/,
-      hint: function (c, o) {
-        var r = null;
-        try { r = langHint ? langHint(c, o) : null; } catch (e) { r = null; }
-        var any = H.anyword(c, { word: /[\w$]+/, range: 2000 }) || { list: [] };
-        var cur = c.getCursor(), tok = c.getTokenAt(cur);
-        var start = r ? r.from : any.from || CodeMirror.Pos(cur.line, tok.start), prefix = c.getRange(start, cur);
-        if (!explicit && prefix.length < 2) return null;
-        var seen = {}, list = [];
-        function push(w) { var t = typeof w === 'string' ? w : w.text; if (!t || seen[t] || t === prefix) return; seen[t] = 1; list.push(w); }
-        (r ? r.list : []).forEach(push);
-        words.forEach(function (w) { if (w.indexOf(prefix) === 0) push(w); });
-        any.list.forEach(push);
-        if (!list.length) return null;
-        return { list: list.slice(0, 60), from: start, to: cur };
+      completeSingle: !!explicit, closeCharacters: /[\s()\[\]{};,]/, alignWithWord: true,
+      hint: function (c) {
+        var cur = c.getCursor();
+        if (langHint) { var lh = null; try { lh = langHint(c, { completeSingle: false }); } catch (e) { lh = null; } if (lh && lh.list && lh.list.length) return lh; }
+        var tk = c.getTokenAt(cur);
+        if (!explicit && tk.type && /comment|string/.test(tk.type)) return null;
+        var fs = fileSymbols(l);
+        var r = AF.complete({ lang: l.id, before: c.getLine(cur.line).slice(0, cur.ch), doc: c.getValue(), docSymbols: docSymbols(l), fileSymbols: fs.syms, files: fs.texts, snippets: AF.snippetsFor(l), usage: loadUsage(), explicit: !!explicit });
+        if (!r) return null;
+        return { from: CodeMirror.Pos(cur.line, r.from), to: cur, list: r.list.map(function (it) { return { text: it.text, displayText: it.label, it: it, member: r.member, render: renderHint, hint: pickHint }; }) };
       }
     });
   }
-  var KEYWORDS = {
-    python: 'False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield print input range len enumerate zip sorted reversed sum min max abs round open isinstance list dict set tuple str int float bool type super self'.split(' '),
-    c: 'auto break case char const continue default do double else enum extern float for goto if inline int long register return short signed sizeof static struct switch typedef union unsigned void volatile while printf scanf malloc calloc realloc free strlen strcpy strcmp strcat memset memcpy puts getchar putchar fgets sprintf NULL include define stdio stdlib string math'.split(' '),
-    cpp: 'auto bool break case catch char class const constexpr continue default delete do double else enum explicit false float for friend if inline int long namespace new nullptr operator private protected public return short signed sizeof static struct switch template this throw true try typedef typename union unsigned using virtual void while cout cin endl string vector map set unordered_map pair make_pair sort push_back size begin end std include iostream'.split(' '),
-    java: 'abstract boolean break byte case catch char class continue default do double else enum extends final finally float for if implements import instanceof int interface long new null package private protected public return short static super switch this throw throws try void while String System out println print Scanner ArrayList HashMap List Map Integer Math main args length'.split(' '),
-    lua: 'and break do else elseif end false for function goto if in local nil not or repeat return then true until while print pairs ipairs tostring tonumber string table math io require select type setmetatable getmetatable'.split(' '),
-    go: 'break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var fmt Println Printf Sprintf len cap append make new string int float64 bool error nil true false'.split(' '),
-    rust: 'as break const continue crate else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type unsafe use where while println format vec String Vec Option Some None Result Ok Err'.split(' '),
-    shell: 'if then elif else fi for in do done while until case esac function return local export read echo printf cd ls cat grep sed awk sort uniq head tail wc cut tr find mkdir rm cp mv touch seq test'.split(' '),
-    sql: [], basic: 'PRINT INPUT LET IF THEN ELSE ELSEIF END FOR TO STEP NEXT WHILE WEND DO LOOP UNTIL GOSUB RETURN GOTO DIM DATA READ RESTORE REM RANDOMIZE RND INT LEN MID$ LEFT$ RIGHT$ STR$ VAL CHR$ ASC'.split(' '),
-    scheme: 'define lambda let let* letrec if cond case else and or not begin set! quote display newline car cdr cons list null? pair? length append map for-each filter reduce apply string-append number->string'.split(' '),
-  };
+
+  /* ------------------------------------------------------- parameter hints */
+  var sigTimer = 0, sigEl = null;
+  function sigSoon() { clearTimeout(sigTimer); sigTimer = setTimeout(updateSig, 90); }
+  function hideSig() { clearTimeout(sigTimer); if (sigEl) sigEl.hidden = true; }
+  function updateSig() {
+    if (!S.settings.sigHelp || !AF || !S.project.active || !cm.hasFocus() || cm.somethingSelected()) { hideSig(); return; }
+    var l = Langs.forFile(S.project.active), cur = cm.getCursor();
+    var before = cm.getRange(CodeMirror.Pos(Math.max(0, cur.line - 40), 0), cur);
+    var sg = AF.signature({ lang: l.id, before: before, docSymbols: docSymbols(l), fileSymbols: fileSymbols(l).syms, comment: l.comment });
+    if (!sg) { hideSig(); return; }
+    if (!sigEl) { sigEl = document.createElement('div'); sigEl.className = 'sigtip'; sigEl.id = 'sigtip'; document.body.appendChild(sigEl); }
+    sigEl.innerHTML = '<span class="sn">' + esc(sg.name) + '</span>(' + sg.params.map(function (pr, i) { return i === sg.active ? '<b>' + esc(pr) + '</b>' : esc(pr); }).join(', ') + ')';
+    sigEl.hidden = false;
+    var cc = cm.cursorCoords(cur, 'window'), w = sigEl.offsetWidth, h = sigEl.offsetHeight;
+    var x = Math.max(6, Math.min(window.innerWidth - w - 6, cc.left - 24)), y = cc.top - h - 6;
+    if (y < 4) y = cc.bottom + 6;
+    sigEl.style.left = x + 'px'; sigEl.style.top = y + 'px';
+  }
+
+  /* ---------------------------------------------- empty file starter template */
+  var tplDismissed = {};
+  function updateTplBar() {
+    var b = $('tplbar'); if (!b) return;
+    var p = S.project, path = p && p.active, l = path ? Langs.forFile(path) : null;
+    var show = !!(path && !$('editor').hidden && l && l.template && !tplDismissed[p.id + ':' + path] && cm.getValue().trim() === '');
+    if (show && !b.hidden && b.getAttribute('data-p') === path) return;
+    b.hidden = !show;
+    if (!show) return;
+    b.setAttribute('data-p', path);
+    b.innerHTML = ic('magic') + '<span>Empty ' + esc(l.name) + ' file</span><button class="chip acc" id="tplFill">Fill with starter code</button><button class="ib sm" id="tplX" aria-label="Dismiss">' + ic('x') + '</button>';
+    $('tplFill').onclick = function () { cm.setValue(l.template); cm.focus(); cm.setCursor(cm.lineCount() - 1, 0); toast('Starter code added', 'magic'); updateTplBar(); };
+    $('tplX').onclick = function () { tplDismissed[p.id + ':' + path] = 1; updateTplBar(); };
+  }
 
   /* ============================================================ snippets */
   function snippetsSheet() {
     var p = S.project; if (!p.active) return;
     var l = Langs.forFile(p.active);
-    var list = l.snippets || [];
+    var list = AF ? AF.snippetsFor(l) : (l.snippets || []);
     if (!list.length) { toast('No snippets for ' + l.name, 'book'); return; }
     var s = openSheet(sheetHead(l.name + ' snippets', 'book') + '<div class="snips">' + list.map(function (sn, i) {
-      return '<button class="snip" data-i="' + i + '"><b>' + esc(sn.name) + '</b><pre>' + esc(sn.body.replace(/\$\{([^}]*)\}/g, '$1').replace(/\$0/g, '')).slice(0, 160) + '</pre></button>';
+      var trig = AF ? AF.snippetTrigger(sn) : '';
+      return '<button class="snip" data-i="' + i + '"><b>' + esc(sn.name) + (trig ? '<small class="trig">' + esc(trig) + ' + Tab</small>' : '') + '</b><pre>' + esc(sn.body.replace(/\$\{\d+:([^}]*)\}/g, '$1').replace(/\$\{([^}]*)\}/g, '$1').replace(/\$\d/g, '')).slice(0, 160) + '</pre></button>';
     }).join('') + '</div>');
     s.querySelector('.snips').onclick = function (e) { var b = e.target.closest('[data-i]'); if (!b) return; closeSheet(); insertSnippet(list[+b.getAttribute('data-i')].body); };
   }
-  function insertSnippet(body) {
-    var from = cm.getCursor('from');
-    var indent = /^\s*/.exec(cm.getLine(from.line))[0];
+  // Snippet session: placeholders are marked; Tab / Shift+Tab move between them, repeated
+  // placeholders (class Name ... Name()) are filled together, Esc or leaving the snippet ends it.
+  var snip = null;
+  function insertSnippet(body, from, to) {
+    endSnippet();
+    var f = from || cm.getCursor('from'), t = to || cm.getCursor('to');
+    var indent = /^\s*/.exec(cm.getLine(f.line))[0];
     var unit = cm.getOption('indentWithTabs') ? '\t' : new Array(cm.getOption('indentUnit') + 1).join(' ');
-    var text = '', first = null, end = null;
-    var lines = body.replace(/\t/g, unit).split('\n');
-    for (var li = 0; li < lines.length; li++) {
-      var line = (li ? indent : '') + lines[li];
-      if (li) text += '\n';
-      var i = 0;
-      while (i < line.length) {
-        if (line.charAt(i) === '$' && line.charAt(i + 1) === '{') {
-          var j = line.indexOf('}', i); var ph = line.slice(i + 2, j);
-          if (!first) first = { at: text.length, len: ph.length };
-          text += ph; i = j + 1; continue;
-        }
-        if (line.charAt(i) === '$' && line.charAt(i + 1) === '0') { end = text.length; i += 2; continue; }
-        text += line.charAt(i); i++;
+    var ps = AF ? AF.parseSnippet(body, indent, unit) : { text: body.replace(/\$\{([^}]*)\}/g, '$1').replace(/\$0/g, ''), stops: [], end: null };
+    var start = cm.indexFromPos(f);
+    cm.focus();
+    cm.operation(function () {
+      cm.replaceRange(ps.text, f, t, '+snippet');
+      var P = function (i) { return cm.posFromIndex(start + i); };
+      var opt = { className: 'cs-stop', clearWhenEmpty: false, inclusiveLeft: true, inclusiveRight: true };
+      var marks = ps.stops.map(function (st) {
+        return { m: cm.markText(P(st.from), P(st.to), opt), mir: st.mirrors.map(function (x) { return cm.markText(P(x.from), P(x.to), { className: 'cs-stop mir', clearWhenEmpty: false, inclusiveLeft: true, inclusiveRight: true }); }) };
+      });
+      var endPos = P(ps.end == null ? ps.text.length : ps.end);
+      if (!marks.length) { cm.setCursor(endPos); return; }
+      snip = { marks: marks, idx: -1, end: cm.setBookmark(endPos) };
+      snipGo(0);
+    });
+  }
+  function snipSyncMirrors() {
+    if (!snip || snip.idx < 0 || snip.syncing) return;
+    var cur = snip.marks[snip.idx], r = cur && cur.m.find(); if (!r) return;
+    var txt = cm.getRange(r.from, r.to);
+    snip.syncing = true;
+    try {
+      cur.mir.forEach(function (mm) { var q = mm.find(); if (q && cm.getRange(q.from, q.to) !== txt) cm.replaceRange(txt, q.from, q.to, '+snipmirror'); });
+    } finally { if (snip) snip.syncing = false; }
+  }
+  function snipGo(i) {
+    if (!snip) return;
+    snipSyncMirrors();
+    if (i < 0) i = 0;
+    if (i >= snip.marks.length) { var e = snip.end.find(); endSnippet(); if (e) cm.setCursor(e); return; }
+    snip.idx = i;
+    var r = snip.marks[i].m.find();
+    if (!r) { snipGo(i + 1); return; }
+    cm.setSelection(r.from, r.to);
+  }
+  function snipCheck() {
+    if (!snip || cm.somethingSelected()) return;
+    var cur = cm.getCursor();
+    var inside = snip.marks.some(function (st) { var r = st.m.find(); return r && CodeMirror.cmpPos(cur, r.from) >= 0 && CodeMirror.cmpPos(cur, r.to) <= 0; });
+    var e = snip.end.find(); if (e && CodeMirror.cmpPos(cur, e) === 0) inside = true;
+    if (!inside) endSnippet();
+  }
+  function endSnippet() {
+    if (!snip) return;
+    var s0 = snip; snip = null;
+    s0.marks.forEach(function (st) { st.m.clear(); st.mir.forEach(function (x) { x.clear(); }); });
+    s0.end.clear();
+  }
+  // Tab: next snippet field, else expand a snippet whose trigger is the word before the cursor
+  // (def, class, function, forrange ...), else indent.
+  function tabKey(c) {
+    if (snip) { snipGo(snip.idx + 1); return; }
+    if (c.somethingSelected()) { c.indentSelection('add'); return; }
+    if (S.settings.tabExpand && AF && S.project.active) {
+      var cur = c.getCursor(), before = c.getLine(cur.line).slice(0, cur.ch), m = /[A-Za-z_][\w]*$/.exec(before);
+      if (m && /(^|[^\w.$])$/.test(before.slice(0, before.length - m[0].length))) {
+        var sn = AF.snippetForWord(AF.snippetsFor(Langs.forFile(S.project.active)), m[0]);
+        if (sn) { bumpUsage(sn.name); insertSnippet(sn.body, CodeMirror.Pos(cur.line, cur.ch - m[0].length), cur); return; }
       }
     }
-    var start = cm.indexFromPos(from);
-    cm.replaceSelection(text);
-    cm.focus();
-    if (first) cm.setSelection(cm.posFromIndex(start + first.at), cm.posFromIndex(start + first.at + first.len));
-    else if (end != null) cm.setCursor(cm.posFromIndex(start + end));
+    if (c.getOption('indentWithTabs')) c.replaceSelection('\t'); else c.execCommand('insertSoftTab');
   }
 
   /* =========================================================== edit tools */
@@ -950,6 +1072,7 @@
     $('cinput').placeholder = R.running ? (R.mode === 'online' ? 'Online runs read input given before running' : (R.waiting ? 'Type input and press Enter' : 'Type ahead input here')) : 'Run a program to type input';
     if (R.running && R.waiting && panel.tab === 'console') { $('cinput').focus(); }
     if (ev === 'done') { haptic(code === 0 ? 15 : 40); if (document.activeElement === $('cinput')) $('cinput').blur(); }
+    renderRecall();
   };
   function updateRunButton() {
     var b = $('bRun'), p = S.project;
@@ -963,7 +1086,23 @@
   }
 
   /* ================================================================== run */
-  var onlinePending = false;
+  // Console auto fill: the last inputs typed for each file come back as one-tap chips (and Up / Down).
+  function recentInputs() { var k = lastRunPath || (S.project && S.project.active); return (k && S.settings.recent[k]) || []; }
+  function rememberInput(v) {
+    var k = lastRunPath || (S.project && S.project.active); if (!k || !String(v).trim()) return;
+    var a = (S.settings.recent[k] || []).filter(function (x) { return x !== v; });
+    a.unshift(v); S.settings.recent[k] = a.slice(0, 8);
+    var keys = Object.keys(S.settings.recent); if (keys.length > 60) delete S.settings.recent[keys[0]];
+    histIdx = -1; saveSettings();
+  }
+  function renderRecall() {
+    var el = $('crec'); if (!el) return;
+    var list = recentInputs().slice(0, 6), show = R.running && R.mode !== 'online' && list.length > 0;
+    el.hidden = !show;
+    if (!show) return;
+    el.innerHTML = '<span class="clbl">Fill</span>' + list.map(function (v, i) { return '<button type="button" class="chip" data-i="' + i + '">' + esc(v.length > 24 ? v.slice(0, 22) + '..' : v) + '</button>'; }).join('');
+  }
+  var onlinePending = false, lastRunPath = null, histIdx = -1;
   function run() {
     if (R.running) { R.stop(); return; }
     if (onlinePending) return;
@@ -971,6 +1110,7 @@
     if (!p.active) { toast('Open a file to run', 'info'); return; }
     flushDocs(); saveNow();
     var path = p.active, l = Langs.forFile(path), code = p.files[path], e = engineOf(l);
+    lastRunPath = path; histIdx = -1;
     if (e === 'none') { toast(l.name + ' files cannot be run. Use Preview for HTML or Markdown.', 'info'); return; }
     if (e === 'preview') { runPreview(path, l); return; }
     if (l.runner === 'json' || l.runner === 'yaml') { checkData(l, path, code); return; }
@@ -1132,7 +1272,9 @@
       '<div class="set"><span><b>Font size</b><small id="fsv">' + s0.fontSize + ' px</small></span><div class="stepper"><button class="ib sm" id="fsDn">' + ic('minus') + '</button><input type="range" min="10" max="28" value="' + s0.fontSize + '" id="fsR"><button class="ib sm" id="fsUp">' + ic('plus') + '</button></div></div>' +
       '<div class="set"><span><b>Indent size</b></span><div class="seg" id="tabSeg">' + [2, 4, 8].map(function (n) { return '<button class="' + (s0.tabSize === n ? 'on' : '') + '" data-n="' + n + '">' + n + '</button>'; }).join('') + '</div></div>' +
       tog('softTabs', 'Indent with spaces', 'Off inserts real tab characters') + tog('wrap', 'Word wrap') + tog('lineNumbers', 'Line numbers') + tog('autoClose', 'Auto-close brackets and quotes') +
-      tog('autoHint', 'Suggestions while typing', 'Ctrl+Space always shows them') + tog('activeLine', 'Highlight current line') + tog('fold', 'Code folding arrows') + tog('sublime', 'Desktop shortcuts (Sublime keymap)', 'Multi-cursor, duplicate line, move lines') +
+      tog('autoHint', 'Suggestions while typing', 'Keywords, functions, library members and names from your files. Ctrl+Space always shows them') +
+      tog('sigHelp', 'Parameter hints', 'Shows the arguments of the function you are calling') + tog('tabExpand', 'Tab expands snippets', 'Type def, class, function... then Tab; Tab again jumps to the next field') +
+      tog('autoParens', 'Add brackets after functions', 'Picking print gives print() with the cursor inside') + tog('activeLine', 'Highlight current line') + tog('fold', 'Code folding arrows') + tog('sublime', 'Desktop shortcuts (Sublime keymap)', 'Multi-cursor, duplicate line, move lines') +
       '<div class="set"><span><b>Symbol keys bar</b><small>Extra keys above the keyboard</small></span><div class="seg" id="kbSeg">' + [['auto', 'Auto'], ['always', 'Always'], ['off', 'Off']].map(function (o) { return '<button class="' + (s0.keysBar === o[0] ? 'on' : '') + '" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div></div>' +
       '<div class="lbl">Running</div>' + tog('clearOnRun', 'Clear console before each run') + tog('livePreview', 'Live preview', 'Refresh HTML and Markdown previews as you type') +
       '<button class="set link" id="engBtn"><span><b>Languages and online compilers</b><small>Choose offline or online engine per language</small></span>' + ic('chevR') + '</button>' +
@@ -1173,7 +1315,7 @@
       '<h4>Web pages</h4><p>Run an HTML file to open the live preview. Linked CSS and JS files from the project are included, and console messages appear in the Console tab.</p>' +
       '<h4>Projects</h4><p>Open the drawer (top left) to manage files and folders, switch projects, import files or zip archives, and export a project as a zip.</p>' +
       '<h4>Editing</h4><p>Long-press to select, the keys bar gives symbols, Tab and arrow keys. Search supports regular expressions, case and whole-word matching, with replace and replace-all ($1 groups work in regex mode). Snippets insert common code; the first placeholder is selected.</p>' +
-      '<h4>Keyboard shortcuts</h4><p>Ctrl+Enter run, Ctrl+S save, Ctrl+F find, Ctrl+H replace, Ctrl+G go to line, Ctrl+/ comment, Ctrl+Space suggestions, Shift+Alt+F format, Ctrl+D select next match, Ctrl+Shift+Up/Down move line.</p>' +
+      '<h4>Keyboard shortcuts</h4><p>Ctrl+Enter run, Ctrl+S save, Ctrl+F find, Ctrl+H replace, Ctrl+G go to line, Ctrl+/ comment, Ctrl+Space suggestions, Tab expand snippet / next field, Shift+Alt+F format, Ctrl+D select next match, Ctrl+Shift+Up/Down move line.</p>' +
       '</div>', 'tall');
   }
 
@@ -1277,7 +1419,19 @@
     $('pMax').onclick = function () { panel.max = !panel.max; layoutPanel(); };
     $('pClose').onclick = hidePanel;
     $('prRefresh').onclick = refreshPreview;
-    $('cin').onsubmit = function (e) { e.preventDefault(); var v = $('cinput').value; if (!R.running) return; if (R.mode === 'online') { toast('Online runs cannot read live input. Use "Program input" in the menu.', 'info'); return; } R.send(v); $('cinput').value = ''; };
+    $('cin').onsubmit = function (e) { e.preventDefault(); var v = $('cinput').value; if (!R.running) return; if (R.mode === 'online') { toast('Online runs cannot read live input. Use "Program input" in the menu.', 'info'); return; } rememberInput(v); R.send(v); $('cinput').value = ''; renderRecall(); };
+    $('crec').onclick = function (e) {
+      var b = e.target.closest('[data-i]'); if (!b || !R.running || R.mode === 'online') return;
+      var v = recentInputs()[+b.getAttribute('data-i')]; if (v == null) return;
+      rememberInput(v); R.send(v); renderRecall(); haptic(8);
+    };
+    $('cinput').addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      var a = recentInputs(); if (!a.length) return;
+      e.preventDefault();
+      histIdx = e.key === 'ArrowUp' ? Math.min(a.length - 1, histIdx + 1) : Math.max(-1, histIdx - 1);
+      $('cinput').value = histIdx < 0 ? '' : a[histIdx];
+    });
     $('cEof').onclick = function () { R.sendEOF(); };
     $('cinput').addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && (e.key === 'd' || e.key === 'D')) { e.preventDefault(); R.sendEOF(); } if ((e.ctrlKey || e.metaKey) && (e.key === 'c' || e.key === 'C') && !window.getSelection().toString()) { e.preventDefault(); R.stop(); } });
     $('conWrap').onclick = function () { if (R.running && !window.getSelection().toString()) $('cinput').focus(); };
