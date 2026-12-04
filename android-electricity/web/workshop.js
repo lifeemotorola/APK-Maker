@@ -776,6 +776,34 @@
     return null;
   }
 
+  /* ------------------------------ auto fill ----------------------------- */
+  // Auto colour: pick the conductor colour a real electrician would use for a terminal, from the
+  // circuit role it already has (neutral / ground / line / switched hot) or, if it is not wired yet,
+  // from the kind of screw (silver = neutral, green = ground, brass = hot). null = no opinion.
+  var ROLE_COLOR = { neutral: 'white', ground: 'green', line: 'black', switched: 'red' };
+  var KIND_COLOR = { silver: 'white', bar: 'white', green: 'green', gbar: 'green', gnut: 'green', brass: 'black' };
+  function autoColorFor(mission, terms, wires, termId) {
+    var t = terms.map[termId]; if (!t) return null;
+    var r = analyzeNets(mission, terms, wires || []).role(termId);
+    if (ROLE_COLOR[r]) return ROLE_COLOR[r];
+    return KIND_COLOR[t.kind] || null;
+  }
+  // Both ends known: a circuit role on either end beats the screw colour.
+  function autoColorForPair(mission, terms, wires, a, b) {
+    var nets = analyzeNets(mission, terms, wires || []);
+    var ra = ROLE_COLOR[nets.role(a)], rb = ROLE_COLOR[nets.role(b)];
+    if (ra || rb) return ra || rb;
+    var ta = terms.map[a], tb = terms.map[b];
+    return (ta && KIND_COLOR[ta.kind]) || (tb && KIND_COLOR[tb.kind]) || null;
+  }
+  // Auto-filled conductors still on the board, and the star cap they impose (2, or 1 if most of the job).
+  function assistInfo(mission, wires, assist) {
+    var set = {}; (assist || []).forEach(function (k) { set[k] = 1; });
+    var n = (wires || []).filter(function (w) { return set[pairKey(w.a, w.b)]; }).length;
+    var total = Math.max(1, mission.solution.length);
+    return { count: n, cap: n === 0 ? 3 : (n * 2 > total ? 1 : 2) };
+  }
+
   /* ------------------------------ SVG drawing --------------------------- */
   function screwSVG(term, ctx) {
     var x = term.x, y = term.y, k = term.kind, s = '';
@@ -1022,7 +1050,7 @@
     var toast = opts.toast || function () {};
 
     var st = {
-      wires: [], power: false, tripped: false, sw: {}, tester: {}, plug: {}, strikes: 0
+      wires: [], power: false, tripped: false, sw: {}, tester: {}, plug: {}, strikes: 0, assist: []
     };
     Object.assign(st.sw, allOn(mission));
     // Appliance lessons start with the real appliance already plugged into its receptacle.
@@ -1034,8 +1062,19 @@
       st.wires = opts.saved.wires.filter(function (w) { return terms.map[w.a] && terms.map[w.b] && COLORS[w.color]; }).map(function (w) { return { a: w.a, b: w.b, color: w.color }; });
       st.strikes = opts.saved.strikes | 0;
       st.demo = !!opts.saved.demo;
+      st.assist = Array.isArray(opts.saved.assist) ? opts.saved.assist.filter(function (k) { return typeof k === 'string'; }) : [];
     }
-    var ui = { color: 'black', pending: null, selWire: null, meter: false, hint: null, showGhost: false, report: null, sheet: false, meterRead: null };
+    var ui = { color: 'black', pending: null, selWire: null, meter: false, hint: null, showGhost: false, report: null, sheet: false, meterRead: null, colorManual: false };
+    var autoColor = true;
+    try { autoColor = (typeof localStorage !== 'undefined' ? localStorage : null).getItem('elecsim.wsAutoColor') !== '0'; } catch (e) { autoColor = true; }
+    if (opts.autoColor === false) autoColor = false;
+    function pickAutoColor(tid) {
+      if (!autoColor || ui.colorManual || guide || (ui.hint && ui.showGhost)) return false;
+      var c = autoColorFor(mission, terms, st.wires, tid);
+      if (!c) return false;
+      ui.color = c;
+      return true;
+    }
     // Guided ("wire it with me") mode: only the next job-sheet conductor may be run.
     var guide = (opts.guide && mission.solution.length) ? opts.guide : null;
     var guideDone = false, guideMiss = 0;
@@ -1055,7 +1094,7 @@
     var history = [];
     var sim = null;
 
-    function persist() { if (opts.onSave) opts.onSave({ wires: st.wires.map(function (w) { return { a: w.a, b: w.b, color: w.color }; }), strikes: st.strikes, demo: !!st.demo }); }
+    function persist() { if (opts.onSave) opts.onSave({ wires: st.wires.map(function (w) { return { a: w.a, b: w.b, color: w.color }; }), strikes: st.strikes, demo: !!st.demo, assist: st.assist.slice() }); }
     function live() { return st.power && !st.tripped; }
     function resolve(announce) {
       sim = simulate(mission, terms, st);
@@ -1129,7 +1168,7 @@
         if (st.power) return shock('strip out the wiring');
         if (!st.wires.length) return;
         history.push(JSON.stringify(st.wires));
-        st.wires = []; ui.selWire = null; ui.pending = null; ui.report = null; st.tripped = false; st.demo = false;
+        st.wires = []; ui.selWire = null; ui.pending = null; ui.report = null; st.tripped = false; st.demo = false; st.assist = [];
         sfx('click'); persist();
       } else if (name === 'remove') {
         if (ui.selWire == null) return;
@@ -1156,10 +1195,36 @@
         if (!hn) { ui.hint = null; ui.showGhost = false; toast('Every conductor is in. Turn the MAIN ON, test the switches, then run the inspection.', 'check'); }
         else { ui.hint = hn; ui.showGhost = true; ui.color = hn.color; }
         sfx('probe');
+      } else if (name === 'fill') {
+        // Auto-fill the next job-sheet conductor for the learner (counts as assisted).
+        if (mission.free) { toast('Free bench: no job sheet to fill from.', 'info'); return; }
+        if (st.power) { toast('Switch the MAIN OFF before running the next conductor.', 'lock'); return; }
+        var badF = wrongWire(mission, st.wires);
+        if (badF >= 0) { act('hint'); return; }
+        var nf = nextHint(mission, st.wires);
+        if (!nf) { ui.hint = null; ui.showGhost = false; toast('Every conductor is in. Turn the MAIN ON, test, then run the inspection.', 'check'); draw(); return; }
+        var counts0 = wireCounts(st.wires);
+        var fullT = [terms.map[nf.a], terms.map[nf.b]].filter(function (t) { return (counts0[t.id] || 0) >= t.cap; })[0];
+        if (fullT) { toast(fullT.name + ' is already full. Remove the extra conductor first.', 'alert'); return; }
+        history.push(JSON.stringify(st.wires));
+        st.wires.push({ a: nf.a, b: nf.b, color: nf.color });
+        var key = pairKey(nf.a, nf.b);
+        if (st.assist.indexOf(key) < 0) st.assist.push(key);
+        ui.hint = null; ui.showGhost = false; ui.report = null; ui.pending = null;
+        var ai = assistInfo(mission, st.wires, st.assist);
+        toast('Auto-filled: ' + COLORS[nf.color].label + ' ' + terms.map[nf.a].name + ' to ' + terms.map[nf.b].name + '. ' + ai.count + ' auto-filled, best result now ' + ai.cap + ' / 3 stars.', 'cable');
+        sfx('click'); persist();
+      } else if (name === 'autocolor') {
+        autoColor = !autoColor;
+        try { (typeof localStorage !== 'undefined' ? localStorage : null).setItem('elecsim.wsAutoColor', autoColor ? '1' : '0'); } catch (e) { /* private mode */ }
+        toast(autoColor ? 'Auto colour ON: the wire colour is picked from the terminal (silver = white, green = ground, hot = black / red).' : 'Auto colour OFF: pick every wire colour yourself.', 'cable');
       } else if (name === 'sheet') {
         ui.sheet = !ui.sheet;
       } else if (name === 'inspect') {
         var rep = inspect(mission, terms, st);
+        var ainf = assistInfo(mission, st.wires, st.assist);
+        rep.assisted = ainf.count;
+        if (rep.pass && ainf.count) { rep.fullStars = rep.stars; rep.stars = Math.min(rep.stars, ainf.cap); }
         ui.report = rep;
         sfx(rep.pass ? 'win' : 'trip');
         rep.demo = !!st.demo;
@@ -1198,11 +1263,16 @@
         }
         ui.color = gs.color;
       }
-      if (!ui.pending) { ui.pending = id; sfx('probe'); draw(); return; }
+      if (!ui.pending) { ui.autoFirst = pickAutoColor(id); ui.pending = id; sfx('probe'); draw(); return; }
       if (ui.pending === id) { ui.pending = null; draw(); return; }
       var a = ui.pending;
       ui.pending = null;
+      if (autoColor && !ui.colorManual && !guide && !(ui.hint && ui.showGhost)) {
+        var pc = autoColorForPair(mission, terms, st.wires, a, id);
+        if (pc) ui.color = pc;
+      }
       connect(a, id);
+      ui.colorManual = false; ui.autoFirst = false;
       if (ui.hint && pairKey(ui.hint.a, ui.hint.b) === pairKey(a, id)) { ui.hint = null; ui.showGhost = false; }
       if (st.power) resolve(false);
       draw();
@@ -1225,7 +1295,7 @@
         msg = '<span class="ws-step-n">It works!</span> The live test passed. Flip the switches and watch the lamps, or use the tester on any screw.';
         cls = ' live';
       } else if (ui.pending) {
-        msg = 'Run a <b>' + COLORS[ui.color].label.toUpperCase() + '</b> wire from <b>' + esc(terms.map[ui.pending].name) + '</b>: now tap the other end.';
+        msg = (autoColor && !ui.colorManual && ui.autoFirst ? '<span class="ws-autotag">Auto colour</span> ' : '') + 'Run a <b>' + COLORS[ui.color].label.toUpperCase() + '</b> wire from <b>' + esc(terms.map[ui.pending].name) + '</b>: now tap the other end.';
         cls = ' pending';
       } else if (ui.selWire != null && st.wires[ui.selWire]) {
         var w = st.wires[ui.selWire];
@@ -1233,7 +1303,7 @@
           (sim && live() ? ' . ' + (sim.wireAmps[ui.selWire] || 0).toFixed(2) + ' A' : '') +
           ' <button type="button" class="btn sm ghost" data-ws-act="remove">' + icon('trash') + ' Remove</button>';
       } else if (ui.hint) {
-        msg = 'Next: run a <b>' + COLORS[ui.hint.color].label.toUpperCase() + '</b> wire from <b>' + esc(terms.map[ui.hint.a].name) + '</b> to <b>' + esc(terms.map[ui.hint.b].name) + '</b>.';
+        msg = 'Next: run a <b>' + COLORS[ui.hint.color].label.toUpperCase() + '</b> wire from <b>' + esc(terms.map[ui.hint.a].name) + '</b> to <b>' + esc(terms.map[ui.hint.b].name) + '</b>. Wire it yourself, or tap <b>Fill wire</b> to auto-fill it (assisted).';
         cls = ' hint';
       } else if (st.power) {
         msg = st.tripped ? 'Breaker tripped. Turn MAIN OFF, fix the fault, reset the breaker.' : 'Circuit is LIVE. Flip switches, use the tester, or run the inspection. Turn MAIN OFF to rewire.';
@@ -1338,7 +1408,7 @@
       for (var i = 0; i < 3; i++) starsH += '<span class="ws-star ' + (i < r.stars ? 'on' : '') + '">' + icon(i < r.stars ? 'starFill' : 'star') + '</span>';
       return '<div class="card ws-report ' + (r.pass ? 'pass' : 'fail') + '" id="ws-report">' +
         '<div class="row-between"><div><div class="ws-rep-title">' + (r.pass ? 'Inspection PASSED' : 'Inspection FAILED') + '</div>' +
-        '<div class="muted" style="font-size:13px">' + (r.demo ? 'This is the demo wiring. Tap Strip all or Fresh board and wire it yourself to earn stars.' : r.pass ? (r.codeFails ? r.codeFails + ' workmanship note(s) to improve.' : 'Clean, code-compliant job.') : 'Fix the items marked below and try again.') + '</div></div>' +
+        '<div class="muted" style="font-size:13px">' + (r.demo ? 'This is the demo wiring. Tap Strip all or Fresh board and wire it yourself to earn stars.' : r.pass && r.assisted ? r.assisted + ' conductor' + (r.assisted === 1 ? ' was' : 's were') + ' auto-filled, so the best result is ' + r.stars + ' / 3 stars' + (r.fullStars > r.stars ? ' (your work earned ' + r.fullStars + ')' : '') + '. Remove them and wire them yourself for full marks.' : r.pass ? (r.codeFails ? r.codeFails + ' workmanship note(s) to improve.' : 'Clean, code-compliant job.') : 'Fix the items marked below and try again.') + '</div></div>' +
         '<div class="ws-stars">' + starsH + '</div></div>' +
         '<div class="group-label" style="margin:10px 0 4px">Live function test</div><ul class="ws-list">' + r.functional.map(row).join('') + '</ul>' +
         '<div class="group-label" style="margin:10px 0 4px">Code and workmanship</div><ul class="ws-list">' + r.codes.map(row).join('') + '</ul></div>';
@@ -1356,6 +1426,7 @@
               var c = COLORS[k];
               return '<button type="button" class="ws-color' + (ui.color === k ? ' on' : '') + '" data-ws-color="' + k + '" title="' + esc(c.role) + '"><i style="background:' + c.stroke + ';border-color:' + c.edge + '"></i><span>' + c.label + '<small>' + esc(c.role) + '</small></span></button>';
             }).join('') + '</div>' +
+            (guide ? '' : '<button type="button" class="ws-auto' + (autoColor ? ' on' : '') + '" data-ws-act="autocolor" id="ws-autocolor" aria-pressed="' + autoColor + '">' + icon('cable') + '<span>Auto colour<small>' + (autoColor ? 'ON: picked from the screw' : 'OFF') + '</small></span></button>') +
           '</div>' +
           statusHTML() +
           '<div class="ws-stage' + (ctx.live ? ' live' : '') + (ui.meter ? ' metering' : '') + '">' + boardSVG(mission, terms, st, ctx) + '</div>' +
@@ -1364,7 +1435,9 @@
             '<div class="ws-tools' + (guide ? ' g2' : '') + '">' +
               '<button type="button" class="btn sm ghost" data-ws-act="undo" id="ws-undo">' + icon('undo') + ' Undo</button>' +
               '<button type="button" class="btn sm ghost' + (ui.meter ? ' on' : '') + '" data-ws-act="meter" id="ws-meter">' + icon('probe') + ' Tester</button>' +
-              (guide ? '' : '<button type="button" class="btn sm ghost" data-ws-act="hint" id="ws-hint">' + icon('bulb') + ' Next wire</button>' +
+              (guide ? '' : (ui.hint && ui.showGhost && !st.power
+                ? '<button type="button" class="btn sm ghost on" data-ws-act="fill" id="ws-hint">' + icon('cable') + ' Fill wire</button>'
+                : '<button type="button" class="btn sm ghost" data-ws-act="hint" id="ws-hint">' + icon('bulb') + ' Next wire</button>') +
               '<button type="button" class="btn sm ghost" data-ws-act="clear" id="ws-clear">' + icon('trash') + ' Strip all</button>') +
             '</div>' +
             '<button type="button" class="btn big" data-ws-act="inspect" id="ws-inspect">' + icon('shield') + ' Run inspection</button>' +
@@ -1389,7 +1462,7 @@
         };
       });
       each('[data-ws-act]', function (el) { el.onclick = function (e) { if (e && e.stopPropagation) e.stopPropagation(); act(el.getAttribute('data-ws-act')); }; });
-      each('[data-ws-color]', function (el) { el.onclick = function () { ui.color = el.getAttribute('data-ws-color'); sfx('click'); draw(); }; });
+      each('[data-ws-color]', function (el) { el.onclick = function () { ui.color = el.getAttribute('data-ws-color'); ui.colorManual = true; sfx('click'); draw(); }; });
       each('[data-ws-sw]', function (el) {
         el.onclick = function (e) {
           if (e && e.stopPropagation) e.stopPropagation();
@@ -1480,6 +1553,9 @@
     simulate: function (missionId, state) { var m = missionById(missionId); return simulate(m, buildTerminals(m), state); },
     inspect: function (missionId, state) { var m = missionById(missionId); return inspect(m, buildTerminals(m), Object.assign({ strikes: 0, sw: {}, tester: {} }, state)); },
     testerPattern: testerPattern, nextHint: nextHint, wrongWire: wrongWire, mount: mount,
+    autoColorForPair: function (missionId, wires, a, b) { var m = missionById(missionId); return autoColorForPair(m, buildTerminals(m), wires, a, b); },
+    autoColorFor: function (missionId, wires, termId) { var m = missionById(missionId); return autoColorFor(m, buildTerminals(m), wires, termId); },
+    assistInfo: function (missionId, wires, assist) { return assistInfo(missionById(missionId), wires, assist); },
     addMissions: addMissions, extraMissions: function () { return EXTRA; },
     DEVICE_DEFS: DEVICE_DEFS, BOX_TYPES: BOX_TYPES
   };

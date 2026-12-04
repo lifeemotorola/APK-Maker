@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  var APP_VERSION = '2.8';
+  var APP_VERSION = '2.9';
   var APP_AUTHOR = 'Emmanuel Suah';
   var Engine = window.ElecEngine;
   var Tools = window.ElecTools;
@@ -2022,7 +2022,7 @@
     ohm: { v: '120', i: '', r: '100', p: '' },
     wire: { material: 'cu', phases: '1P', voltage: '120', current: '15', lengthM: '25', awg: '12 AWG' },
     led: { vs: '9', vf: '2.0', count: '1', targetMa: '15' },
-    energy: { watts: '150', hoursPerDay: '6', ratePerKwh: '0.18', battV: '12', battAh: '100' }
+    energy: { watts: '150', hoursPerDay: '6', ratePerKwh: '0.18', battV: '12', battAh: '100', app: '' }
   };
 
   function renderToolsHub() {
@@ -2299,10 +2299,27 @@
     recalc();
   }
 
+  // Auto fill for the energy tool: choose one of the 100+ appliances and its typical watts and
+  // daily run time fill the form (from appliances.js), ready to adjust.
+  function energyPickerHTML(sel) {
+    if (!Appl || !Appl.LIST || !Appl.LIST.length) return '';
+    var groups = Appl.CATS.map(function (c) {
+      var items = Appl.LIST.filter(function (a) { return a.cat === c.id; });
+      if (!items.length) return '';
+      return '<optgroup label="' + esc(c.name) + '">' + items.map(function (a) {
+        return '<option value="' + esc(a.id) + '"' + (a.id === sel ? ' selected' : '') + '>' + esc(a.name) + ' (' + a.watts + ' W)</option>';
+      }).join('') + '</optgroup>';
+    }).join('');
+    return '<div class="field en-pick" style="margin-top:8px"><label>Auto-fill from an appliance (' + Appl.LIST.length + ')</label>' +
+      '<select id="en-app"><option value="">Type my own numbers</option>' + groups + '</select></div>' +
+      '<div class="en-af" id="en-af" hidden></div>';
+  }
+
   function mountEnergyTool(host) {
     var e = toolState.energy;
     host.innerHTML = '<div class="card">' +
       '<b>Appliance energy (kWh), bill &amp; battery backup</b>' +
+      energyPickerHTML(e.app) +
       '<div class="two-col" style="margin-top:8px">' +
         '<div class="field"><label>Load power (Watts)</label><input type="number" step="any" id="en-w" value="' + esc(e.watts) + '"></div>' +
         '<div class="field"><label>Usage (hours / day)</label><input type="number" step="any" id="en-h" value="' + esc(e.hoursPerDay) + '"></div>' +
@@ -2313,8 +2330,34 @@
       '<div id="en-out"></div></div>';
 
     var out = $('#en-out', host);
+    var pick = $('#en-app', host);
+    function showPicked() {
+      var a = pick && pick.value && Appl && Appl.byId(pick.value);
+      var box = $('#en-af', host);
+      if (!box) return;
+      if (!a) { box.hidden = true; box.innerHTML = ''; return; }
+      var amps = a.amps != null ? a.amps : a.watts / a.volts;
+      var edited = String(a.watts) !== $('#en-w', host).value || String(a.hours) !== $('#en-h', host).value;
+      box.hidden = false;
+      box.innerHTML = '<img src="' + esc(a.img) + '" alt="">' +
+        '<div><b>' + esc(a.name) + '</b><small>' + a.watts + ' W at ' + a.volts + ' V (' + amps.toFixed(1) + ' A), about ' + a.hours + ' h / day' +
+        (edited ? '. You changed the numbers: tap Refill to restore.' : '. Auto-filled: adjust to match your own use.') + '</small></div>' +
+        (edited ? '<button type="button" class="btn sm ghost" id="en-refill">Refill</button>' : '');
+      var rf = $('#en-refill', host);
+      if (rf) rf.onclick = function () { fillFrom(a); };
+    }
+    function fillFrom(a) {
+      $('#en-w', host).value = String(a.watts);
+      $('#en-h', host).value = String(a.hours);
+      recalc();
+    }
+    if (pick) pick.onchange = function () {
+      var a = pick.value && Appl && Appl.byId(pick.value);
+      if (a) fillFrom(a); else recalc();
+    };
     function recalc() {
       toolState.energy = {
+        app: pick ? pick.value : '',
         watts: $('#en-w', host).value,
         hoursPerDay: $('#en-h', host).value,
         ratePerKwh: $('#en-r', host).value,
@@ -2328,6 +2371,7 @@
         '<div class="calc-kpi"><div class="k">Yearly (365d)</div><div class="v">' + res.yrKwh.toFixed(0) + ' kWh ($' + res.yrCost.toFixed(2) + ')</div></div>' +
         '<div class="calc-kpi"><div class="k">Battery Backup (85%)</div><div class="v">' + res.runtimeHrs.toFixed(1) + ' hrs (' + res.usableWh.toFixed(0) + ' Wh)</div></div>' +
       '</div>';
+      showPicked();
     }
     ['#en-w', '#en-h', '#en-r', '#en-bv', '#en-bah'].forEach(function (s) { $(s, host).oninput = recalc; });
     recalc();

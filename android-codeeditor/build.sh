@@ -53,7 +53,7 @@ fi
 # versionCode = minutes since 2023-11-14 of the source commit, so each change
 # merged to main is published with a larger code than any installed build and
 # the in-app updater (Updater.java) offers it automatically.
-VERSION_NAME="${CODESTUDIO_VERSION_NAME:-1.0}"
+VERSION_NAME="${CODESTUDIO_VERSION_NAME:-1.1}"
 BUILD_COMMIT="${GITHUB_SHA:-$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)}"
 COMMIT_TIME="$(git -C "$ROOT" log -1 --format=%ct 2>/dev/null || date +%s)"
 VERSION_CODE="${CODESTUDIO_VERSION_CODE:-$(( (COMMIT_TIME - 1700000000) / 60 ))}"
@@ -65,7 +65,7 @@ node "$WEB/codestudio.test.cjs"
 
 rm -rf "$WWW"
 mkdir -p "$WWW"
-cp "$WEB/index.html" "$WEB/styles.css" "$WEB/favicon.svg" "$WEB/icons.js" "$WEB/langs.js" \
+cp "$WEB/index.html" "$WEB/styles.css" "$WEB/favicon.svg" "$WEB/icons.js" "$WEB/langs.js" "$WEB/autofill.js" \
    "$WEB/core.js" "$WEB/runner.js" "$WEB/app.js" "$WEB/worker.js" "$WEB/pyworker.mjs" "$WWW/"
 cp -R "$WEB/interp" "$WWW/interp"
 cp -R "$WEB/vendor" "$WWW/vendor"
@@ -76,7 +76,7 @@ find "$WWW" \( -name '.DS_Store' -o -name '*.map' -o -name '*.d.ts' \) -delete 2
 echo "Staged assets: $(du -sh "$WWW" | cut -f1)"
 
 # UI, data and bundled libraries must not contain emoji/symbol glyphs
-python3 "$ROOT/scripts/check_no_emoji.py" "$WEB/index.html" "$WEB/styles.css" "$WEB/icons.js" "$WEB/langs.js" \
+python3 "$ROOT/scripts/check_no_emoji.py" "$WEB/index.html" "$WEB/styles.css" "$WEB/icons.js" "$WEB/langs.js" "$WEB/autofill.js" \
     "$WEB/core.js" "$WEB/runner.js" "$WEB/app.js" "$WEB/worker.js" "$WEB/pyworker.mjs" "$WEB/interp" \
     "$WWW" "$APP/src/main/java" "$APP/src/main/res" "$APP/src/main/AndroidManifest.xml"
 

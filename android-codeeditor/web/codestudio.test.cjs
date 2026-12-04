@@ -13,8 +13,8 @@ const ctx = { console, TextEncoder, TextDecoder, performance, setTimeout, clearT
 ctx.self = ctx; ctx.window = ctx;
 vm.createContext(ctx);
 const load = (f) => vm.runInContext(fs.readFileSync(path.join(WEB, f), 'utf8'), ctx, { filename: f });
-['icons.js', 'langs.js', 'core.js', 'interp/minic.js', 'interp/shell.js', 'interp/scheme.js', 'interp/basic.js', 'interp/brainfuck.js'].forEach(load);
-const { Langs, CS, Icons } = ctx;
+['icons.js', 'langs.js', 'autofill.js', 'core.js', 'interp/minic.js', 'interp/shell.js', 'interp/scheme.js', 'interp/basic.js', 'interp/brainfuck.js'].forEach(load);
+const { Langs, CS, Icons, Autofill } = ctx;
 
 let passed = 0, failed = 0;
 const pending = [];
@@ -216,14 +216,101 @@ test('web files: icons exist, scripts are wired, no bare "I" local in app.js', (
   assert.deepEqual(missing, [], 'missing icons: ' + missing.join(' '));
   assert.ok(!/\bvar I\b|\blet I\b|\bconst I\b/.test(app), 'local named I in app.js');
   const html = fs.readFileSync(path.join(WEB, 'index.html'), 'utf8');
-  const order = ['vendor/codemirror.js', 'icons.js', 'langs.js', 'core.js', 'runner.js', 'app.js'].map((s) => html.indexOf('src="' + s + '"'));
+  const order = ['vendor/codemirror.js', 'icons.js', 'langs.js', 'autofill.js', 'core.js', 'runner.js', 'app.js'].map((s) => html.indexOf('src="' + s + '"'));
   assert.ok(order.every((i) => i > 0), 'all scripts referenced');
   assert.deepEqual(order.slice().sort((a, b) => a - b), order, 'script order');
   for (const m of app.matchAll(/\$\('([A-Za-z]+)'\)/g)) {
     const id = m[1];
-    if (/^(eNew|eOpen|dProj|dClose|dNewF|dNewD|dImp|dZip|dSet|dHelp|dtree|sbPos|sbLang|sbEng|sbTab|sbCon|tabAdd|upd-card|updAuto|pv|pf)$/.test(id)) continue;
+    if (/^(eNew|eOpen|dProj|dClose|dNewF|dNewD|dImp|dZip|dSet|dHelp|dtree|sbPos|sbLang|sbEng|sbTab|sbCon|tabAdd|upd-card|updAuto|pv|pf|tplFill|tplX)$/.test(id)) continue;
     assert.ok(html.includes('id="' + id + '"'), 'index.html is missing #' + id);
   }
+});
+
+/* ------------------------------------------------------------------ auto fill */
+const AF = Autofill;
+const labels = (r) => (r ? Array.from(r.list, (i) => i.label) : []);
+const J = (x) => JSON.parse(JSON.stringify(x));
+test('auto fill: every language has a dictionary; code languages have keywords and snippets', () => {
+  const noCode = new Set(['markdown', 'text', 'brainfuck', 'json', 'yaml', 'toml']);
+  Langs.list.forEach((l) => {
+    assert.ok(AF.DICT[l.id], 'no auto fill dictionary for ' + l.id);
+    if (noCode.has(l.id)) return;
+    assert.ok(AF.prep(l.id).kw.length >= 3, 'too few keywords for ' + l.id);
+    if (l.id !== 'html' && l.id !== 'css') assert.ok(AF.snippetsFor(l).length >= 2, 'too few snippets for ' + l.id);
+  });
+  const withCompletion = Langs.list.filter((l) => AF.prep(l.id).kw.length >= 3).length;
+  assert.ok(withCompletion >= 40, 'languages with completion: ' + withCompletion);
+  // snippet bodies parse into valid stops
+  Langs.list.forEach((l) => AF.snippetsFor(l).forEach((sn) => {
+    const ps = AF.parseSnippet(sn.body, '', '  ');
+    assert.ok(ps.end >= 0 && ps.end <= ps.text.length, l.id + ' ' + sn.name);
+    ps.stops.forEach((st) => assert.ok(st.from <= st.to && st.to <= ps.text.length, l.id + ' ' + sn.name + ' stop'));
+  }));
+});
+test('auto fill: keywords, built-ins, library members, fuzzy and case rules', () => {
+  const py = (before, doc) => labels(AF.complete({ lang: 'python', before, doc: doc || '' }));
+  assert.ok(py('x = ma').includes('max') && py('x = ma').includes('math'));
+  assert.deepEqual(py('y = math.sq'), ['sqrt']);
+  assert.equal(py('prnt')[0], 'print', 'fuzzy match');
+  assert.ok(py('nums.ap').includes('append'), 'list methods after unknown object');
+  assert.deepEqual(py('x = 3.1'), [], 'no completion after numbers');
+  assert.ok(labels(AF.complete({ lang: 'javascript', before: 'console.l', doc: '' })).includes('log'));
+  assert.ok(labels(AF.complete({ lang: 'java', before: 'System.out.pr', doc: '' })).includes('println'));
+  assert.ok(labels(AF.complete({ lang: 'cpp', before: 'std::so', doc: '' })).includes('sort'));
+  assert.ok(labels(AF.complete({ lang: 'go', before: 'fmt.Pri', doc: '' })).includes('Println'));
+  assert.ok(labels(AF.complete({ lang: 'lua', before: 's:up', doc: '' })).includes('upper'), 'Lua colon methods');
+  assert.ok(labels(AF.complete({ lang: 'rust', before: 'prin', doc: '' })).includes('println!'));
+  assert.deepEqual(labels(AF.complete({ lang: 'sql', before: 'sel', doc: '' })), ['select'], 'SQL keyword follows typed case');
+  assert.equal(AF.complete({ lang: 'python', before: 'pri', doc: '' }).list[0].call, true);
+  assert.equal(AF.complete({ lang: 'haskell', before: 'putStr', doc: '' }).list[0].call, false, 'no brackets for Haskell');
+  assert.equal(AF.complete({ lang: 'python', before: 'p', doc: '' }), null, 'one letter waits unless explicit');
+  assert.ok(AF.complete({ lang: 'python', before: 'p', doc: '', explicit: true }).list.length > 0);
+});
+test('auto fill: names from this file and other project files', () => {
+  const doc = 'def greet_user(name, times=1):\n    total = 0\n\nclass Robot:\n    def __init__(self, n):\n        self.speed = n\n';
+  const r = AF.complete({ lang: 'python', before: 'gre', doc });
+  assert.equal(r.list[0].label, 'greet_user'); assert.equal(r.list[0].kind, 'function');
+  assert.deepEqual(J(r.list[0].params), ['name', 'times=1']);
+  assert.equal(labels(AF.complete({ lang: 'python', before: '        self.', doc }))[0], 'speed');
+  const other = 'def load_scores(path):\n    return []\n';
+  assert.ok(labels(AF.complete({ lang: 'python', before: 'load', doc: '', files: [other] })).includes('load_scores'));
+  const sql = 'CREATE TABLE students (id INTEGER PRIMARY KEY, name TEXT, score INTEGER);';
+  assert.deepEqual(labels(AF.complete({ lang: 'sql', before: 'SELECT students.', doc: sql })).sort(), ['id', 'name', 'score']);
+  const csyms = AF.symbols('#define MAX 10\nint add(int a, int b) {\n  return a + b;\n}\n', 'c').map((s) => s.name + ':' + s.kind);
+  assert.ok(csyms.includes('add:function') && csyms.includes('MAX:constant'), csyms.join(' '));
+  const jsyms = AF.symbols('const square = (n) => n * n;\nclass Car {}\nlet count = 0;', 'javascript').map((s) => s.name + ':' + s.kind);
+  assert.ok(jsyms.includes('square:function') && jsyms.includes('Car:class') && jsyms.includes('count:variable'), jsyms.join(' '));
+  // usage learning moves a picked name up
+  const base = labels(AF.complete({ lang: 'python', before: 'ma', doc: '' }));
+  const learned = labels(AF.complete({ lang: 'python', before: 'ma', doc: '', usage: { math: 6 } }));
+  assert.ok(learned.indexOf('math') <= base.indexOf('math') && learned[0] === 'math');
+});
+test('auto fill: parameter hints track the active argument', () => {
+  const s1 = J(AF.signature({ lang: 'python', before: 'for i in range(1, ', comment: '#' }));
+  assert.deepEqual(s1, { name: 'range', params: ['start', 'stop', 'step'], active: 1 });
+  const doc = 'def greet_user(name, times=1):\n    pass\n';
+  assert.equal(AF.signature({ lang: 'python', before: 'greet_user("a, b", ', doc, comment: '#' }).active, 1, 'commas inside strings ignored');
+  assert.equal(AF.signature({ lang: 'javascript', before: 'Math.pow(Math.max(1, 2', comment: '//' }).name, 'Math.max', 'innermost call');
+  assert.equal(AF.signature({ lang: 'javascript', before: 'Math.pow(Math.max(1, 2), ', comment: '//' }).active, 1);
+  assert.equal(AF.signature({ lang: 'python', before: 'print("it\'s ', comment: '#' }).name, 'print');
+  assert.equal(AF.signature({ lang: 'python', before: 'if (x > 1', comment: '#' }), null, 'keywords are not calls');
+  assert.equal(AF.signature({ lang: 'python', before: 'print(1)', comment: '#' }), null, 'closed call');
+});
+test('auto fill: snippet tab stops, mirrors and Tab triggers', () => {
+  const ps = J(AF.parseSnippet('def ${name}(${args}):\n    $0\n', '    ', '    '));
+  assert.equal(ps.text, 'def name(args):\n        \n    ');
+  assert.deepEqual(ps.stops.map((s) => ps.text.slice(s.from, s.to)), ['name', 'args']);
+  assert.equal(ps.end, 24);
+  const cls = J(AF.parseSnippet('class ${Name} {\n  ${Name}() {}\n};'));
+  assert.equal(cls.stops.length, 1); assert.equal(cls.stops[0].mirrors.length, 1, 'repeated placeholder is mirrored');
+  const num = J(AF.parseSnippet('a ${2:two} b ${1:one} c $0'));
+  assert.deepEqual(num.stops.map((s) => num.text.slice(s.from, s.to)), ['one', 'two'], 'numbered order');
+  assert.equal(J(AF.parseSnippet('cost \\$5 ${x}')).text, 'cost $5 x', 'escaped dollar');
+  const py = AF.snippetsFor(Langs.byId.python);
+  assert.equal(AF.snippetForWord(py, 'def').name, 'def');
+  assert.equal(AF.snippetForWord(py, 'for'), null, 'ambiguous prefix does not expand');
+  assert.equal(AF.snippetForWord(py, 'main').name, 'main guard', 'unique 3+ letter prefix expands');
+  assert.ok(labels(AF.complete({ lang: 'python', before: 'for', doc: '', snippets: py })).slice(0, 3).every((n) => /^for/.test(n)));
 });
 
 Promise.all(pending).then(() => {

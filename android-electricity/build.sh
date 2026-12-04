@@ -50,7 +50,7 @@ fi
 # versionCode = minutes since 2023-11-14 of the source commit, so each change
 # merged to main is published with a larger code than any installed build and
 # the in-app updater (Updater.java) offers it automatically.
-VERSION_NAME="${ELECSIM_VERSION_NAME:-2.8}"
+VERSION_NAME="${ELECSIM_VERSION_NAME:-2.9}"
 BUILD_COMMIT="${GITHUB_SHA:-$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)}"
 COMMIT_TIME="$(git -C "$ROOT" log -1 --format=%ct 2>/dev/null || date +%s)"
 VERSION_CODE="${ELECSIM_VERSION_CODE:-$(( (COMMIT_TIME - 1700000000) / 60 ))}"
