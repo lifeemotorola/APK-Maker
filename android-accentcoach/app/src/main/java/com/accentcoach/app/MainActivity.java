@@ -9,6 +9,7 @@ import android.util.Log;
 import android.view.ViewGroup;
 import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -130,6 +131,18 @@ public class MainActivity extends Activity {
                 Log.d(TAG, "JS[" + consoleMessage.sourceId() + ":" + consoleMessage.lineNumber() + "] "
                         + consoleMessage.message());
                 return true;
+            }
+
+            @Override
+            public void onPermissionRequest(PermissionRequest request) {
+                // Grant all requested resources (microphone) to the WebView.
+                // This is required for navigator.mediaDevices.getUserMedia()
+                // to work inside a WebView — the app-level RECORD_AUDIO
+                // permission alone does not satisfy WebView's permission
+                // gate.
+                Log.d(TAG, "WebView permission request for: "
+                        + java.util.Arrays.toString(request.getResources()));
+                request.grant(request.getResources());
             }
         });
 
