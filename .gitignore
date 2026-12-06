@@ -83,3 +83,6 @@ choir-server/.cache/
 # Native dependency/model/build caches (never commit weights twice)
 .cache/
 android-choirtune/app/src/main/assets/demucs/
+
+# ElecSim 3D House renderer bundle (android-electricity/fetch-vendor.sh)
+android-electricity/web/vendor/

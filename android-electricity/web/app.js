@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  var APP_VERSION = '2.9';
+  var APP_VERSION = '3.0';
   var APP_AUTHOR = 'Emmanuel Suah';
   var Engine = window.ElecEngine;
   var Tools = window.ElecTools;
@@ -174,7 +174,7 @@
     return {
       quiz: {}, done: {}, exam: null, name: '', theme: 'day', simView: 'real',
       sound: true, stars: {}, labs: {}, savedCircuits: [], activeTool: 'resistor',
-      days: {}, sandbox: null, workshop: {}, wstars: {}, wclass: {}, pwork: {}, pstars: {}, astudied: {}, astars: {}, bench: null, rate: 0.15, home: null, solar: null, estars: {}, gym: null
+      days: {}, sandbox: null, workshop: {}, wstars: {}, wclass: {}, pwork: {}, pstars: {}, astudied: {}, astars: {}, bench: null, rate: 0.15, home: null, solar: null, estars: {}, gym: null, house: null
     };
   }
   var S = defaultState();
@@ -1362,6 +1362,7 @@
       case 'wclass': renderWClass(); break;
       case 'wlesson': renderWLesson(screen.id); break;
       case 'wjob': renderWorkshopJob(screen.id); break;
+      case 'house': renderHouse(); break;
       case 'practice': renderPracticeLab(); break;
       case 'appl': renderApplGuide(); break;
       case 'appd': renderApplDetail(screen.id); break;
@@ -1437,6 +1438,7 @@
           '<span class="chip">' + I('award') + 'Level ' + gymRank().level + ' ' + esc(gymRank().title) + '</span>' +
         '</div>' +
         '<button class="btn big amber" data-go="workshop" id="home-workshop">' + I('cable') + ' Hands-on wiring workshop</button>' +
+        (window.ElecHouse ? '<button class="btn big hs-home-btn" id="home-house">' + I('home') + ' 3D house: electrify every room (' + houseDoneCount() + ' / ' + houseTotal() + ' circuits)</button>' : '') +
         '<button class="btn big ghost" id="home-gym">' + I('zap') + ' Exercise gym: ' + Gym.bookTotal() + ' exercises, daily workout, speed drill</button>' +
         '<button class="btn big ghost" id="home-wclass">' + I('book') + ' Wiring class: step-by-step lessons</button>' +
         '<button class="btn big ghost" id="home-practice">' + I('target') + ' Practice lab: ' + practiceTotal() + ' hands-on jobs</button>' +
@@ -1468,6 +1470,7 @@
     var hap = $('#home-appl', app); if (hap) hap.onclick = function () { go('appl'); };
     var hen = $('#home-energy', app); if (hen) hen.onclick = function () { go('energy'); };
     var hgy = $('#home-gym', app); if (hgy) hgy.onclick = function () { go('gym'); };
+    var hhs = $('#home-house', app); if (hhs) hhs.onclick = function () { go('house'); };
     bindHardwareCards();
   }
   function card(icon, title, body) {
@@ -2574,6 +2577,272 @@
       };
     });
   }
+  /* ============================== 3D HOUSE =============================== */
+  /* A walk-around 3D house. Every room is fed by real wiring jobs: wire the  */
+  /* job by hand in the workshop and that part of the house is electrified.   */
+  var HouseM = window.ElecHouse, house3dLoad = null;
+  // three.js (about 600 KB) is only loaded when the house is opened, so app start stays fast.
+  function loadHouse3D() {
+    if (window.ElecHouse3D) return Promise.resolve(true);
+    if (house3dLoad) return house3dLoad;
+    function add(src) {
+      return new Promise(function (res, rej) { var sc = document.createElement('script'); sc.src = src; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
+    }
+    house3dLoad = add('/vendor/three.min.js').then(function () { return add('/house3d.js'); })
+      .then(function () { return !!window.ElecHouse3D; }, function () { house3dLoad = null; return false; });
+    return house3dLoad;
+  }
+  var HOUSE_ICON = { tv: 'image', droplet: 'wave', leaf: 'sun', arrowR: 'cable' };
+  function houseIcon(r) { var k = HOUSE_ICON[r.icon] || r.icon; return window.ELEC_ICONS && window.ELEC_ICONS[k] ? k : 'home'; }
+  function houseStarsFor(c) { return Math.max((S.wstars && S.wstars[c.mission]) || 0, (S.pstars && S.pstars[c.mission]) || 0); }
+  function houseJobRoute(c) { return /^p-/.test(c.mission) ? 'pjob' : 'wjob'; }
+  function houseDoneCount() { return HouseM ? HouseM.CIRCUITS.filter(function (c) { return houseStarsFor(c) > 0; }).length : 0; }
+  function houseTotal() { return HouseM ? HouseM.CIRCUITS.length : 0; }
+  function houseModel() {
+    S.house = HouseM.normalizeState(S.house);
+    var m = HouseM.create({ workshop: Workshop, appliances: Appl, state: S.house });
+    HouseM.CIRCUITS.forEach(function (c) { var s = houseStarsFor(c); if (s > (S.house.done[c.id] | 0)) m.markDone(c.id, s); });
+    return m;
+  }
+  function houseApplName(id) { var a = Appl && Appl.byId(id); return a ? a.name : id; }
+  function fmtA(a) { return (a >= 10 ? a.toFixed(1) : a.toFixed(2)) + ' A'; }
+  function fmtW(w) { return w >= 1000 ? (w / 1000).toFixed(2) + ' kW' : Math.round(w) + ' W'; }
+
+  function renderHouse() {
+    if (!HouseM || !Workshop) { goTab('home'); return; }
+    if (!window.ElecHouse3D && !screen.no3d) {
+      h(topbar('3D house', true) + '<div class="hs-loading"><div class="hs-spin"></div>Building the house...</div>' + navbar('workshop'));
+      var me = screen;
+      loadHouse3D().then(function (ok) { if (screen !== me) return; if (!ok) me.no3d = true; render(); });
+      return;
+    }
+    var House3D = window.ElecHouse3D;
+    var house = houseModel(), st = house.state;
+    var gl = House3D && House3D.supported();
+    var mode = screen.panel ? 'panel' : 'room';
+    h(topbar('3D house', true) +
+      '<div class="hs-sum" id="hs-sum"></div>' +
+      (gl ? '<div class="hs-stage" id="hs-stage"><div class="hs-gl" id="hs-gl"></div>' +
+        '<div class="hs-tools">' +
+          '<button type="button" class="hs-tool" id="hs-night" title="Day or night">' + I(st.night ? 'sun' : 'moon') + '</button>' +
+          '<button type="button" class="hs-tool' + (st.wires ? ' on' : '') + '" id="hs-wires" title="X-ray: show the cables">' + I('cable') + '</button>' +
+          '<button type="button" class="hs-tool" id="hs-whole" title="Whole house">' + I('home') + '</button>' +
+          '<button type="button" class="hs-tool" id="hs-lights" title="All lights">' + I('bulb') + '</button>' +
+          '<button type="button" class="hs-tool" id="hs-panelbtn" title="Service panel">' + I('breaker') + '</button>' +
+        '</div>' +
+        '<div class="hs-meter" id="hs-meter"></div>' +
+        '<div class="hs-hint">Drag to orbit, pinch to zoom. Tap a room, a switch or an appliance.</div>' +
+      '</div>' : '<div class="tip">3D graphics are not available on this device, so the house is shown as a list. Everything else works the same.</div>') +
+      '<div class="hs-rooms" id="hs-rooms"></div>' +
+      '<div id="hs-detail"></div>' +
+      '<div class="card hs-prev"><div class="row-between"><div><b>Preview mode</b><div class="muted" style="font-size:13px">Power every circuit as if the whole house were already wired. Turn it off to see only the work you have done.</div></div>' +
+        '<div class="toggle"><button type="button" id="hs-prev-off" class="' + (st.preview ? '' : 'on') + '">Off</button><button type="button" id="hs-prev-on" class="' + (st.preview ? 'on' : '') + '">On</button></div></div></div>' +
+      navbar('workshop'));
+
+    var saveT = null;
+    function save() { clearTimeout(saveT); saveT = setTimeout(function () { kvSet('state', S); }, 400); }
+    var view = null;
+
+    function sync(full) {
+      var res = house.last();
+      if (view) view.update(res);
+      drawSummary(res); drawMeter(res);
+      if (full !== false) { drawRooms(); drawDetail(res); }
+      save();
+    }
+    function drawSummary(res) {
+      var s = house.summary();
+      $('#hs-sum', app).innerHTML =
+        '<span class="chip">' + I('cable') + s.done + ' / ' + s.total + ' circuits wired</span>' +
+        '<span class="chip">' + I('home') + s.rooms + ' / ' + s.roomsTotal + ' rooms electrified</span>' +
+        '<span class="chip">' + I('gauge') + fmtA(res.amps) + ' &middot; ' + fmtW(res.watts) + '</span>' +
+        '<span class="chip">' + I('battery') + st.kwh.toFixed(3) + ' kWh</span>';
+    }
+    function drawMeter(res) {
+      var el = $('#hs-meter', app); if (!el) return;
+      var pct = Math.min(100, res.mainRatio * 100), warn = '';
+      HouseM.CIRCUITS.forEach(function (c) {
+        var r = res.circuits[c.id];
+        if (!warn && r.live && !r.tripped && r.tripIn != null) warn = c.name + ': overloaded, trips in ' + Math.ceil(r.tripIn) + ' s';
+      });
+      if (!warn && res.mainTripIn != null) warn = 'Main breaker overloaded, trips in ' + Math.ceil(res.mainTripIn) + ' s';
+      el.className = 'hs-meter' + (warn ? ' warn' : '') + (st.main ? '' : ' off');
+      el.innerHTML = '<div class="hs-m-top"><b>' + (st.main ? 'MAIN ON' : 'MAIN OFF') + '</b><span>' + fmtA(res.amps) + ' / ' + HouseM.MAIN_AMPS + ' A</span></div>' +
+        '<div class="hs-bar"><i style="width:' + pct.toFixed(1) + '%"></i></div>' + (warn ? '<div class="hs-warn">' + I('alert') + esc(warn) + '</div>' : '');
+    }
+    function drawRooms() {
+      var el = $('#hs-rooms', app);
+      el.innerHTML = '<button type="button" class="hs-room-chip' + (mode === 'panel' ? ' on' : '') + '" data-hpanel="1">' + I('breaker') + '<span>Panel</span></button>' +
+        HouseM.ROOMS.map(function (r) {
+          var rs = house.roomStatus(r.id), tripped = HouseM.circuitsIn(r.id).some(function (c) { return st.tripped[c.id]; });
+          var cls = tripped ? 'trip' : rs.lit ? 'lit' : rs.done ? 'part' : '';
+          return '<button type="button" class="hs-room-chip ' + cls + (mode === 'room' && st.room === r.id ? ' on' : '') + '" data-hroom="' + r.id + '">' + I(houseIcon(r)) +
+            '<span>' + esc(r.name) + '</span><em>' + rs.done + '/' + rs.total + '</em></button>';
+        }).join('');
+      $all('[data-hroom]', el).forEach(function (b) { b.onclick = function () { pickRoom(b.getAttribute('data-hroom'), true); }; });
+      $('[data-hpanel]', el).onclick = function () { showPanel(); };
+      var on = $('.hs-room-chip.on', el); if (on && on.scrollIntoView) try { on.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) {}
+    }
+    function pickRoom(id, focus) {
+      mode = 'room'; st.room = id; screen.panel = false;
+      if (view && focus) view.focusRoom(id);
+      drawRooms(); drawDetail(house.last()); save();
+    }
+    function showPanel() {
+      mode = 'panel'; screen.panel = true;
+      if (view) view.focusRoom('garage');
+      drawRooms(); drawDetail(house.last());
+    }
+
+    function circuitCard(c, r) {
+      var m = Workshop.missionById(c.mission), stars = houseStarsFor(c), starsH = '';
+      for (var i = 0; i < 3; i++) starsH += '<span class="ws-mini-star' + (i < stars ? ' on' : '') + '">' + I(i < stars ? 'starFill' : 'star') + '</span>';
+      var live = r.live && !r.tripped && st.main;
+      var status;
+      if (!r.live) status = '<div class="hs-st none">' + I('lock') + 'Not wired yet. Wire this circuit by hand to bring power here.</div>';
+      else if (r.tripped) status = '<div class="hs-st trip">' + I('alert') + 'Breaker tripped' + (r.magnetic ? ' (short circuit)' : ' (overload)') + '. Unplug something, then reset it.' +
+        '<button type="button" class="btn sm amber" data-hreset="' + c.id + '">' + I('refresh') + ' Reset breaker</button></div>';
+      else if (!st.main) status = '<div class="hs-st none">' + I('power') + 'The main breaker is off.</div>';
+      else {
+        var pct = Math.min(100, r.ratio * 100);
+        status = '<div class="hs-st ok"><span>' + (r.done ? 'Wired and live' : 'Preview power') + '</span><span>' + fmtA(r.amps) + ' &middot; ' + fmtW(r.watts) + ' of ' + r.breaker + ' A</span></div>' +
+          '<div class="hs-bar sm' + (r.ratio > 1 ? ' over' : r.ratio > 0.8 ? ' high' : '') + '"><i style="width:' + pct.toFixed(1) + '%"></i></div>' +
+          (r.tripIn != null ? '<div class="hs-warn">' + I('alert') + 'Overloaded: ' + fmtA(r.amps) + ' on a ' + r.breaker + ' A breaker. It trips in ' + Math.ceil(r.tripIn) + ' s.</div>' : '');
+      }
+      var ctrls = HouseM.controlsOf(Workshop, c).map(function (k) {
+        var dis = live ? '' : ' disabled';
+        if (k.kind === 'toggle') {
+          var on = house.switchOn(c.id, k.key);
+          return '<div class="hs-ctrl"><span>' + I('toggle') + esc(k.label) + '</span><button type="button" class="hs-sw' + (on ? ' on' : '') + '" data-hsw="' + c.id + '|' + esc(k.key) + '"' + dis + '><i></i>' + (on ? 'ON' : 'OFF') + '</button></div>';
+        }
+        if (k.kind === 'dim') {
+          var lv = house.dimLevel(c.id, k.dev);
+          return '<div class="hs-ctrl col"><span>' + I('slider') + 'Brightness <b data-hdimv="' + c.id + '">' + Math.round(lv * 100) + '%</b></span><input type="range" min="10" max="100" step="5" value="' + Math.round(lv * 100) + '" data-hdim="' + c.id + '|' + esc(k.dev) + '"' + dis + '></div>';
+        }
+        if (k.kind === 'gfci') {
+          var g = r.gfci[k.dev], trip = house.switchOn(c.id, k.key) || (g && g.tripped);
+          return '<div class="hs-ctrl"><span>' + I('shield') + 'GFCI ' + (trip ? '<b class="bad">TRIPPED</b>' : '<b class="good">protecting</b>') + '</span>' +
+            '<span class="hs-pair"><button type="button" class="btn sm ghost" data-hgtest="' + c.id + '|' + k.dev + '"' + dis + '>Test</button><button type="button" class="btn sm ghost" data-hgreset="' + c.id + '|' + k.dev + '"' + dis + '>Reset</button></span></div>';
+        }
+        if (k.kind === 'appl') {
+          var a = Appl.byId(k.appl), aon = house.applOn(c.id, k.dev), p = r.plugs[k.dev];
+          var img = a && a.img ? '<img src="' + esc(a.img) + '" alt="" loading="lazy">' : I('plug');
+          return '<div class="hs-ctrl appl"><span class="hs-ap">' + img + '<span><b>' + esc(houseApplName(k.appl)) + '</b><em>' + (a ? a.watts + ' W rated' : '') + (p && p.watts ? ' &middot; drawing ' + fmtW(p.watts) : '') + '</em></span></span>' +
+            '<button type="button" class="hs-sw' + (aon ? ' on' : '') + '" data-happl="' + c.id + '|' + k.dev + '"' + dis + '><i></i>' + (aon ? 'ON' : 'OFF') + '</button></div>';
+        }
+        return '';
+      }).join('');
+      return '<div class="card hs-circ' + (r.tripped ? ' trip' : live ? ' live' : '') + '" id="hs-c-' + c.id + '">' +
+        '<div class="row-between"><div><div class="hs-c-name">' + esc(c.name) + '</div>' +
+        '<div class="lr-sub"><span class="tag">' + r.breaker + ' A breaker</span><span class="tag">' + esc(m ? m.title : c.mission) + '</span>' + (stars ? '<span class="ws-mini-stars">' + starsH + '</span>' : '') + '</div></div></div>' +
+        status + (ctrls ? '<div class="hs-ctrls">' + ctrls + '</div>' : '') +
+        (c.lesson ? '<div class="def" style="margin:8px 0 0">' + esc(c.lesson) + '</div>' : '') +
+        '<button type="button" class="btn ' + (stars ? 'ghost' : 'amber') + ' hs-job" data-hjob="' + c.id + '">' + I('cable') + (stars ? ' Rewire this circuit' : ' Wire it by hand') + '</button>' +
+      '</div>';
+    }
+
+    function drawDetail(res) {
+      var el = $('#hs-detail', app);
+      if (mode === 'panel') {
+        el.innerHTML = '<div class="card hs-panel"><div class="row-between"><div><div class="hs-c-name">' + I('breaker') + 'Service panel (garage)</div><div class="muted" style="font-size:13px">' + HouseM.MAIN_AMPS + ' A main, ' + houseTotal() + ' branch circuits</div></div>' +
+          '<button type="button" class="hs-sw big' + (st.main ? ' on' : '') + '" id="hs-main"><i></i>' + (st.main ? 'MAIN ON' : 'MAIN OFF') + '</button></div>' +
+          '<div class="hs-brk">' + HouseM.CIRCUITS.map(function (c) {
+            var r = res.circuits[c.id], on = !st.tripped[c.id];
+            return '<button type="button" class="hs-b' + (on ? ' on' : ' off') + (r.live ? '' : ' dead') + '" data-hbrk="' + c.id + '"><span class="hs-b-h"><i></i><b>' + r.breaker + '</b></span>' +
+              '<span class="hs-b-n">' + esc(c.name) + '</span><span class="hs-b-a">' + (!r.live ? 'not wired' : !on ? 'OFF' : fmtA(st.main ? r.amps : 0)) + '</span></button>';
+          }).join('') + '</div>' +
+          '<div class="tip" style="margin-top:10px">Tap a breaker to switch it off or on. A tripped breaker shows OFF: fix the cause first, then switch it back on.</div></div>';
+      } else {
+        var room = HouseM.roomById(st.room) || HouseM.ROOMS[0], rs = house.roomStatus(room.id);
+        el.innerHTML = '<div class="hs-room-head"><span class="hs-rh-ico">' + I(houseIcon(room)) + '</span><div><div class="screen-title" style="margin:0">' + esc(room.name) + '</div>' +
+          '<div class="muted" style="font-size:13px">' + (rs.lit ? 'Fully electrified' : rs.done + ' of ' + rs.total + ' circuits wired') + (room.outdoor ? ' &middot; outdoor, wet location' : '') + '</div></div></div>' +
+          '<p class="muted" style="margin:4px 0 10px">' + esc(room.blurb) + '</p>' +
+          '<div class="card-list">' + HouseM.circuitsIn(room.id).map(function (c) { return circuitCard(c, res.circuits[c.id]); }).join('') + '</div>';
+      }
+      bindDetail(el);
+    }
+    function parts(v) { return v.split('|'); }
+    function bindDetail(el) {
+      $all('[data-hsw]', el).forEach(function (b) { b.onclick = function () { var p = parts(b.getAttribute('data-hsw')); house.toggle(p[0], p[1]); sfx('click'); sync(); }; });
+      $all('[data-happl]', el).forEach(function (b) { b.onclick = function () { var p = parts(b.getAttribute('data-happl')); house.toggleAppl(p[0], p[1]); sfx('click'); sync(); }; });
+      $all('[data-hdim]', el).forEach(function (inp) {
+        inp.oninput = function () {
+          var p = parts(inp.getAttribute('data-hdim')); house.setDim(p[0], p[1], inp.value / 100);
+          var v = $('[data-hdimv="' + p[0] + '"]', el); if (v) v.textContent = inp.value + '%';
+          sync(false);
+        };
+        inp.onchange = function () { sync(); };
+      });
+      $all('[data-hgtest]', el).forEach(function (b) { b.onclick = function () { var p = parts(b.getAttribute('data-hgtest')); house.gfciTest(p[0], p[1]); sfx('click'); toast('GFCI test: the receptacle cut the power', 'shield'); sync(); }; });
+      $all('[data-hgreset]', el).forEach(function (b) { b.onclick = function () { var p = parts(b.getAttribute('data-hgreset')); house.gfciReset(p[0], p[1]); sfx('click'); sync(); }; });
+      $all('[data-hreset]', el).forEach(function (b) { b.onclick = function () { house.resetBreaker(b.getAttribute('data-hreset')); sfx('click'); sync(); }; });
+      $all('[data-hjob]', el).forEach(function (b) { b.onclick = function () { var c = HouseM.circuitById(b.getAttribute('data-hjob')); kvSet('state', S); go(houseJobRoute(c), { id: c.mission }); }; });
+      $all('[data-hbrk]', el).forEach(function (b) {
+        b.onclick = function () { var id = b.getAttribute('data-hbrk'); house.setBreaker(id, !!st.tripped[id]); sfx('click'); sync(); };
+      });
+      var mn = $('#hs-main', el); if (mn) mn.onclick = function () { house.setMain(!st.main); sfx('click'); toast(st.main ? 'Main breaker ON' : 'Main breaker OFF: the whole house is dark', 'breaker'); sync(); };
+    }
+
+    function onDevice(hit) {
+      var c = HouseM.circuitById(hit.cid); if (!c) return;
+      if (st.room !== c.room || mode !== 'room') { mode = 'room'; st.room = c.room; screen.panel = false; drawRooms(); }
+      var r = house.last().circuits[c.id];
+      if (!r.live) { drawDetail(house.last()); toast(c.name + ' is not wired yet. Wire it by hand to power it.', 'lock'); scrollCard(c.id); return; }
+      if (r.tripped) { drawDetail(house.last()); toast('The ' + c.name + ' breaker is tripped', 'alert'); scrollCard(c.id); return; }
+      if (hit.pick === 'switch') { house.toggle(c.id, hit.key); sfx('click'); }
+      else if (hit.pick === 'appl' && c.plugs[hit.dev]) { var on = house.toggleAppl(c.id, hit.dev); sfx('click'); toast(houseApplName(c.plugs[hit.dev].appl) + (on ? ' switched on' : ' switched off'), 'plug'); }
+      else if (hit.pick === 'gfci') { var g = r.gfci[hit.dev]; if (house.switchOn(c.id, hit.dev + ':trip') || (g && g.tripped)) { house.gfciReset(c.id, hit.dev); toast('GFCI reset', 'shield'); } else { house.gfciTest(c.id, hit.dev); toast('GFCI test: tripped', 'shield'); } sfx('click'); }
+      else scrollCard(c.id);
+      sync();
+    }
+    function scrollCard(cid) { var e = $('#hs-c-' + cid, app); if (e) { e.classList.remove('hs-flash'); void e.offsetWidth; e.classList.add('hs-flash'); } }
+
+    if (gl) {
+      try {
+        view = House3D.mount($('#hs-gl', app), {
+          H: HouseM, house: house, WS: Workshop, night: st.night, wires: st.wires, room: mode === 'panel' ? 'garage' : (screen.focus ? st.room : null),
+          onRoom: function (id) { pickRoom(id, true); },
+          onDevice: onDevice,
+          onPanel: showPanel
+        });
+      } catch (e) {
+        view = null;
+        var stg = $('#hs-stage', app);
+        if (stg) stg.outerHTML = '<div class="tip">3D graphics could not start on this device, so the house is shown as a list.</div>';
+      }
+    }
+    var fl = house.takeFlash();
+    if (view && fl.length) { view.flash(fl); setTimeout(function () { toast(fl.length === 1 ? HouseM.circuitById(fl[0]).name + ' is now electrified' : fl.length + ' circuits are now electrified', 'bolt'); }, 400); }
+
+    function bindTool(id, fn) { var b = $('#' + id, app); if (b) b.onclick = fn; }
+    bindTool('hs-night', function () { st.night = !st.night; view.setNight(st.night); this.innerHTML = I(st.night ? 'sun' : 'moon'); sync(false); });
+    bindTool('hs-wires', function () { st.wires = !st.wires; view.setWires(st.wires); this.classList.toggle('on', st.wires); toast(st.wires ? 'X-ray: cables from the panel to every device' : 'Cables hidden', 'cable'); sync(false); });
+    bindTool('hs-whole', function () { view.focusRoom(null); });
+    bindTool('hs-lights', function () {
+      var anyLit = HouseM.CIRCUITS.some(function (c) { var r = house.last().circuits[c.id]; return Object.keys(r.lamps).some(function (k) { return r.lamps[k].lit && !/fan/.test(k); }); });
+      house.allLights(!anyLit); sfx('click'); toast(anyLit ? 'All lights off' : 'All wired lights on', 'bulb'); sync();
+    });
+    bindTool('hs-panelbtn', showPanel);
+    $('#hs-prev-on', app).onclick = function () { house.setPreview(true); this.classList.add('on'); $('#hs-prev-off', app).classList.remove('on'); sync(); };
+    $('#hs-prev-off', app).onclick = function () { house.setPreview(false); this.classList.add('on'); $('#hs-prev-on', app).classList.remove('on'); sync(); };
+
+    // Real-time loop: overload timers, breaker trips and the energy meter.
+    var lastT = Date.now(), ticks = 0;
+    var timer = setInterval(function () {
+      var now = Date.now(), dt = Math.min(1, (now - lastT) / 1000); lastT = now;
+      var ev = house.tick(dt);
+      ev.forEach(function (e) {
+        sfx('trip');
+        if (e.type === 'main') toast('MAIN breaker tripped: ' + fmtA(e.amps) + ' is more than the ' + HouseM.MAIN_AMPS + ' A service', 'alert');
+        else toast(HouseM.circuitById(e.id).name + ': breaker tripped at ' + fmtA(e.amps) + ' on ' + e.breaker + ' A', 'alert');
+      });
+      if (ev.length) sync();
+      else { drawMeter(house.last()); if (++ticks % 4 === 0) { drawSummary(house.last()); if (house.overloaded()) drawDetail(house.last()); } }
+    }, 250);
+    currentSim = { destroy: function () { clearInterval(timer); clearTimeout(saveT); kvSet('state', S); if (view) view.destroy(); view = null; } };
+    sync();
+  }
+
   function renderWorkshopJob(id) {
     var m = Workshop.missionById(id);
     var jobs = m.appl && WClass && WClass.APPL_MISSIONS ? WClass.APPL_MISSIONS : workshopJobs();

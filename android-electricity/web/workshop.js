@@ -383,6 +383,8 @@
   function pairKey(a, b) { return a < b ? a + '|' + b : b + '|' + a; }
 
   // Build the terminal table for a mission: id -> {id, x, y, kind, cap, zone, name, ...}
+  var TERMS_CACHE = {};
+  function termsFor(m) { return TERMS_CACHE[m.id] || (TERMS_CACHE[m.id] = buildTerminals(m)); }
   function buildTerminals(mission) {
     var T = {}, order = [];
     function add(id, def, ox, oy, zone, devName, devId) {
@@ -1550,7 +1552,13 @@
   return {
     MISSIONS: MISSIONS, COLORS: COLORS, IMG: IMG,
     missionById: missionById, buildTerminals: buildTerminals,
-    simulate: function (missionId, state) { var m = missionById(missionId); return simulate(m, buildTerminals(m), state); },
+    // opt.breaker overrides the breaker rating (the 3D House solves with a high magnetic limit and
+    // applies its own time-delay trip curve, like a real thermal-magnetic breaker).
+    simulate: function (missionId, state, opt) {
+      var m = missionById(missionId);
+      if (opt && opt.breaker) m = Object.assign({}, m, { breaker: opt.breaker });
+      return simulate(m, termsFor(m), state);
+    },
     inspect: function (missionId, state) { var m = missionById(missionId); return inspect(m, buildTerminals(m), Object.assign({ strikes: 0, sw: {}, tester: {} }, state)); },
     testerPattern: testerPattern, nextHint: nextHint, wrongWire: wrongWire, mount: mount,
     autoColorForPair: function (missionId, wires, a, b) { var m = missionById(missionId); return autoColorForPair(m, buildTerminals(m), wires, a, b); },
