@@ -24,6 +24,13 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import org.json.JSONObject;
+import org.json.JSONArray;
 
 /**
  * Kolokwa Accent Coach — Android shell.
@@ -261,6 +268,144 @@ public class MainActivity extends Activity {
                 } catch (Exception e) {
                     return "[]";
                 }
+            }
+
+            /* ---------------- GitHub settings ---------------- */
+
+            /**
+             * Get saved GitHub settings as a JSON string.
+             * Returns {token, owner, repo, path}.
+             */
+            @JavascriptInterface
+            public String getGitHubSettings() {
+                try {
+                    android.content.SharedPreferences prefs =
+                            getSharedPreferences("github", MODE_PRIVATE);
+                    JSONObject obj = new JSONObject();
+                    obj.put("token", prefs.getString("token", ""));
+                    obj.put("owner", prefs.getString("owner", "lifeemotorola"));
+                    obj.put("repo", prefs.getString("repo", "APK-Maker"));
+                    obj.put("path", prefs.getString("path", "accent-recordings"));
+                    return obj.toString();
+                } catch (Exception e) {
+                    return "{}";
+                }
+            }
+
+            /**
+             * Save GitHub settings. Takes a JSON string with
+             * {token, owner, repo, path}.
+             */
+            @JavascriptInterface
+            public void saveGitHubSettings(String json) {
+                try {
+                    JSONObject obj = new JSONObject(json);
+                    android.content.SharedPreferences prefs =
+                            getSharedPreferences("github", MODE_PRIVATE);
+                    prefs.edit()
+                        .putString("token", obj.optString("token", ""))
+                        .putString("owner", obj.optString("owner", "lifeemotorola"))
+                        .putString("repo", obj.optString("repo", "APK-Maker"))
+                        .putString("path", obj.optString("path", "accent-recordings"))
+                        .apply();
+                    Log.d(TAG, "GitHub settings saved");
+                } catch (Exception e) {
+                    Log.e(TAG, "saveGitHubSettings failed", e);
+                }
+            }
+
+            /**
+             * Upload a base64-encoded file to a GitHub repository via the
+             * Contents API (POST /repos/{owner}/{repo}/contents/{path}).
+             *
+             * Returns a JSON string: {success: bool, message: string,
+             * url: string}.
+             */
+            @JavascriptInterface
+            public String uploadToGitHub(String base64Data, String fileName,
+                                          String commitMessage) {
+                try {
+                    android.content.SharedPreferences prefs =
+                            getSharedPreferences("github", MODE_PRIVATE);
+                    String token = prefs.getString("token", "");
+                    String owner = prefs.getString("owner", "lifeemotorola");
+                    String repo = prefs.getString("repo", "APK-Maker");
+                    String path = prefs.getString("path", "accent-recordings");
+
+                    if (token.isEmpty()) {
+                        JSONObject err = new JSONObject();
+                        err.put("success", false);
+                        err.put("message", "No GitHub token set");
+                        return err.toString();
+                    }
+
+                    // Split path/fileName: fileName goes inside path dir
+                    String fullPath = path + "/" + fileName;
+
+                    // Build JSON request body
+                    JSONObject body = new JSONObject();
+                    body.put("message", commitMessage);
+                    body.put("content", base64Data);
+                    body.put("branch", "main");
+
+                    String apiUrl = "https://api.github.com/repos/"
+                            + owner + "/" + repo + "/contents/" + fullPath;
+
+                    HttpURLConnection conn = (HttpURLConnection)
+                            new URL(apiUrl).openConnection();
+                    conn.setRequestMethod("POST");
+                    conn.setRequestProperty("Authorization", "Bearer " + token);
+                    conn.setRequestProperty("Accept", "application/vnd.github+json");
+                    conn.setRequestProperty("Content-Type", "application/json");
+                    conn.setDoOutput(true);
+                    conn.setConnectTimeout(30000);
+                    conn.setReadTimeout(30000);
+
+                    byte[] bodyBytes = body.toString().getBytes(StandardCharsets.UTF_8);
+                    try (OutputStream os = conn.getOutputStream()) {
+                        os.write(bodyBytes);
+                    }
+
+                    int status = conn.getResponseCode();
+                    String responseBody;
+                    if (status >= 200 && status < 300) {
+                        InputStream is = conn.getInputStream();
+                        responseBody = readStream(is);
+                        JSONObject result = new JSONObject();
+                        result.put("success", true);
+                        result.put("message", "Uploaded successfully");
+                        try {
+                            JSONObject resp = new JSONObject(responseBody);
+                            result.put("url", resp.optString("html_url", ""));
+                        } catch (Exception ignored) {}
+                        Log.d(TAG, "GitHub upload success: " + fullPath);
+                        return result.toString();
+                    } else {
+                        InputStream es = conn.getErrorStream();
+                        responseBody = es != null ? readStream(es) : "HTTP " + status;
+                        JSONObject result = new JSONObject();
+                        result.put("success", false);
+                        result.put("message", "HTTP " + status + ": " + responseBody);
+                        Log.e(TAG, "GitHub upload failed: " + responseBody);
+                        return result.toString();
+                    }
+                } catch (Exception e) {
+                    Log.e(TAG, "uploadToGitHub failed", e);
+                    JSONObject result = new JSONObject();
+                    try {
+                        result.put("success", false);
+                        result.put("message", e.getMessage());
+                    } catch (Exception ignored) {}
+                    return result.toString();
+                }
+            }
+
+            private String readStream(InputStream is) throws IOException {
+                ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                byte[] buf = new byte[4096];
+                int n;
+                while ((n = is.read(buf)) > 0) baos.write(buf, 0, n);
+                return new String(baos.toByteArray(), StandardCharsets.UTF_8);
             }
         }, "AndroidBridge");
 

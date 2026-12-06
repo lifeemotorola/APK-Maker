@@ -232,6 +232,8 @@ function encodePcmToMp3AndSave(pcmBytes, word) {
       if (window.AndroidBridge && window.AndroidBridge.getRecordingsPath) {
         state.recDirPath = window.AndroidBridge.getRecordingsPath();
       }
+      // Auto-upload to GitHub if configured
+      uploadToGitHub(b64, fileName, word);
     } else {
       toast('File saved in-memory (no native bridge)', 'success');
     }
@@ -248,6 +250,39 @@ function encodePcmToMp3AndSave(pcmBytes, word) {
     console.error('MP3 encoding error:', err);
     toast('Encoding error: ' + (err.message || err), 'error');
     state.encProgress = false;
+  }
+}
+
+/* ------------------------------ GitHub upload ------------------------ */
+function uploadToGitHub(b64Data, fileName, word) {
+  if (!window.AndroidBridge || !window.AndroidBridge.uploadToGitHub) return;
+
+  // Check if GitHub is configured
+  const settings = getGitHubSettings();
+  if (!settings.token) return; // Not configured — skip silently
+
+  const commitMsg = `Recording: ${word.en} (${fileName})`;
+  try {
+    const result = JSON.parse(window.AndroidBridge.uploadToGitHub(b64Data, fileName, commitMsg));
+    if (result.success) {
+      toast(`Uploaded to GitHub: ${fileName}`, 'success');
+      state.uploadedCount = (state.uploadedCount || 0) + 1;
+    } else {
+      toast('GitHub upload failed: ' + (result.message || 'unknown'), 'error');
+    }
+  } catch (err) {
+    console.error('GitHub upload error:', err);
+  }
+}
+
+function getGitHubSettings() {
+  try {
+    const raw = window.AndroidBridge && window.AndroidBridge.getGitHubSettings
+      ? window.AndroidBridge.getGitHubSettings()
+      : '{}';
+    return JSON.parse(raw);
+  } catch (e) {
+    return {};
   }
 }
 
@@ -340,6 +375,7 @@ function render() {
   if (state.screen === 'home') renderHome();
   else if (state.screen === 'practice') renderPractice();
   else if (state.screen === 'stats') renderStats();
+  else if (state.screen === 'github') renderGitHub();
   else renderHome();
 }
 
@@ -387,6 +423,10 @@ function navBar(title, opts) {
       <div class="nav-drawer-item" data-nav="stats">
         ${ICONS.chart || ''}
         <span>Progress</span>
+      </div>
+      <div class="nav-drawer-item" data-nav="github">
+        ${ICONS.upload || ''}
+        <span>GitHub Settings</span>
       </div>
     </div>
   `;
@@ -582,6 +622,8 @@ function attachNavHandlers() {
         openPractice(state.category);
       } else if (nav === 'stats') {
         renderStats();
+      } else if (nav === 'github') {
+        renderGitHub();
       }
     });
   });
@@ -729,6 +771,101 @@ function renderStats() {
   `;
 
   attachNavHandlers();
+}
+
+
+/* ------------------------------ GitHub settings ---------------------- */
+function renderGitHub() {
+  state.screen = 'github';
+  const s = getGitHubSettings();
+  const token = s.token || '';
+  const owner = s.owner || 'lifeemotorola';
+  const repo = s.repo || 'APK-Maker';
+  const path = s.path || 'accent-recordings';
+  const configured = token ? 'configured' : 'not configured';
+  const configuredClass = token ? 'configured' : 'not';
+
+  document.getElementById('app').innerHTML = `
+    ${navBar('GitHub Settings')}
+    <div class="content">
+      <div class="stat-card">
+        <h3>Upload Recordings to GitHub</h3>
+        <p class="gh-desc">
+          After each recording is saved as an MP3 on your device, the app will
+          automatically upload it to your GitHub repository. Recordings are
+          stored in a subfolder so they stay organized.
+        </p>
+        <div class="gh-status ${configuredClass}">
+          ${ICONS.upload || ''}
+          <span>GitHub upload: ${configured}</span>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <h3>Repository Settings</h3>
+        <div class="form-group">
+          <label for="ghToken">GitHub Personal Access Token</label>
+          <input type="password" id="ghToken" class="form-input"
+            placeholder="ghp_xxxxxxxx..." value="${esc(token)}">
+          <div class="form-hint">
+            Create a token at github.com/settings/tokens.
+            Give it repo (or contents: write) scope.
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="ghOwner">Repository Owner</label>
+          <input type="text" id="ghOwner" class="form-input"
+            value="${esc(owner)}">
+        </div>
+        <div class="form-group">
+          <label for="ghRepo">Repository Name</label>
+          <input type="text" id="ghRepo" class="form-input"
+            value="${esc(repo)}">
+        </div>
+        <div class="form-group">
+          <label for="ghPath">Upload Folder Path</label>
+          <input type="text" id="ghPath" class="form-input"
+            placeholder="accent-recordings" value="${esc(path)}">
+          <div class="form-hint">
+            Recordings will be uploaded to this folder inside the repo.
+            Files are committed directly to the main branch.
+          </div>
+        </div>
+        <button class="nav-btn primary" id="ghSaveBtn" style="width:100%;margin-top:8px">
+          ${ICONS.check || ''} Save Settings
+        </button>
+      </div>
+
+      <div class="stat-card">
+        <h3>How It Works</h3>
+        <ol class="gh-steps">
+          <li>Record a word — the app saves an MP3 on your device.</li>
+          <li>The app automatically uploads the MP3 to your GitHub repo.</li>
+          <li>Files appear in the folder path you set above, on the main branch.</li>
+          <li>You can download them from the repo anytime.</li>
+        </ol>
+      </div>
+    </div>
+  `;
+
+  attachNavHandlers();
+
+  const saveBtn = document.getElementById('ghSaveBtn');
+  if (saveBtn) {
+    saveBtn.addEventListener('click', () => {
+      const newSettings = {
+        token: document.getElementById('ghToken').value.trim(),
+        owner: document.getElementById('ghOwner').value.trim() || 'lifeemotorola',
+        repo: document.getElementById('ghRepo').value.trim() || 'APK-Maker',
+        path: document.getElementById('ghPath').value.trim() || 'accent-recordings',
+      };
+      if (window.AndroidBridge && window.AndroidBridge.saveGitHubSettings) {
+        window.AndroidBridge.saveGitHubSettings(JSON.stringify(newSettings));
+      }
+      toast('GitHub settings saved', 'success');
+      renderGitHub();
+    });
+  }
 }
 
 /* ------------------------------ boot --------------------------------- */
