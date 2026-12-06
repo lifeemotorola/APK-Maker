@@ -102,6 +102,13 @@ window.__back = function() {
 /* ------------------------------ recording ----------------------------- */
 async function startRecording() {
   try {
+    // Pre-check: verify the app has RECORD_AUDIO permission
+    if (window.AndroidBridge && window.AndroidBridge.hasAudioPermission) {
+      if (!window.AndroidBridge.hasAudioPermission()) {
+        toast('Tap grant microphone permission when prompted', 'error');
+        return;
+      }
+    }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       toast('Audio recording not supported in this browser', 'error');
       return;
@@ -148,7 +155,15 @@ async function startRecording() {
     toast('Recording… read the word aloud', 'success');
   } catch (err) {
     console.error('Recording error:', err);
-    toast('Could not access microphone: ' + (err.message || err), 'error');
+    const name = (err && err.name) ? err.name : '';
+    const msg = (err && err.message) ? err.message : String(err);
+    if (name === 'NotAllowedError' || name === 'SecurityError') {
+      toast('Permission denied. Grant mic access and try again.', 'error');
+    } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+      toast('No microphone found on this device', 'error');
+    } else {
+      toast('Recording failed: ' + msg, 'error');
+    }
   }
 }
 
