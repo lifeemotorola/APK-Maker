@@ -2,8 +2,9 @@
  * Kolokwa Accent Coach — single-page app
  *
  * Shows English words. The user reads each word in Kolokwa and records it.
- * Each recording is encoded as MP3 and saved to the device for accent model
- * training data collection.
+ * Recording is done natively in Android (AudioRecord, 16 kHz mono PCM),
+ * returned to the web layer, encoded as MP3 via lamejs, and saved to the
+ * device's KolokwaCoach/ directory for accent model training.
  *
  * Runs fully offline in a WebView served by a local HTTP server.
  * All progress stored in localStorage.
@@ -25,10 +26,8 @@ let state = {
   practiceIndex: 0,
   practiceDone: new Set(),
   allDone: new Set(),
-  // recording
-  mediaRecorder: null,
-  recChunks: [],
-  recStream: null,
+  // native recording
+  isRecording: false,
   recSeconds: 0,
   recTimerInterval: null,
   audioEl: null,
@@ -69,6 +68,7 @@ function saveState() {
 let toastTimer = null;
 function toast(msg, type) {
   const el = document.getElementById('toast');
+  if (!el) return;
   el.textContent = msg;
   el.className = 'show' + (type ? ' ' + type : '');
   clearTimeout(toastTimer);
@@ -85,8 +85,13 @@ function findWord(id) {
   return BANK.find(w => w.id === id);
 }
 
-/* ------------------------------ back navigation ---------------------- */
+/* ------------------------------ navigation -------------------------- */
 window.__back = function() {
+  if (document.getElementById('navDrawer') &&
+      document.getElementById('navDrawer').classList.contains('open')) {
+    closeNavDrawer();
+    return true;
+  }
   if (state.screen === 'practice') {
     stopRecording();
     renderHome();
@@ -99,164 +104,151 @@ window.__back = function() {
   return false;
 };
 
-/* ------------------------------ recording ----------------------------- */
-async function startRecording() {
+/* ------------------------------ hamburger menu ---------------------- */
+function toggleNavDrawer() {
+  const drawer = document.getElementById('navDrawer');
+  const overlay = document.getElementById('navOverlay');
+  if (drawer.classList.contains('open')) {
+    closeNavDrawer();
+  } else {
+    drawer.classList.add('open');
+    if (overlay) overlay.classList.add('open');
+  }
+}
+
+function closeNavDrawer() {
+  const drawer = document.getElementById('navDrawer');
+  const overlay = document.getElementById('navOverlay');
+  if (drawer) drawer.classList.remove('open');
+  if (overlay) overlay.classList.remove('open');
+}
+
+/* ------------------------------ recording (native) ------------------ */
+function startRecording() {
   try {
-    // Pre-check: verify the app has RECORD_AUDIO permission
-    if (window.AndroidBridge && window.AndroidBridge.hasAudioPermission) {
-      if (!window.AndroidBridge.hasAudioPermission()) {
-        toast('Tap grant microphone permission when prompted', 'error');
-        return;
-      }
-    }
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      toast('Audio recording not supported in this browser', 'error');
+    if (!window.AndroidBridge || !window.AndroidBridge.startRecording) {
+      toast('Recording bridge not available', 'error');
       return;
     }
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    state.recStream = stream;
-    state.recChunks = [];
+    // Pre-check permission
+    if (window.AndroidBridge.hasAudioPermission && !window.AndroidBridge.hasAudioPermission()) {
+      toast('Tap grant microphone permission when prompted', 'error');
+      return;
+    }
 
-    const mime = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '';
-    state.mediaRecorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
-
-    state.mediaRecorder.ondataavailable = (e) => {
-      if (e.data.size > 0) state.recChunks.push(e.data);
-    };
-    state.mediaRecorder.onstop = () => {
-      const blob = new Blob(state.recChunks, {
-        type: state.mediaRecorder.mimeType || 'audio/webm'
-      });
-      if (blob.size > 0) {
-        const url = URL.createObjectURL(blob);
-        if (state.audioEl) state.audioEl.src = url;
-
-        // Encode and save as MP3
-        const word = findWord(state.practice[state.practiceIndex]);
-        if (word) {
-          encodeAndSaveMp3(blob, word);
-        }
-
-        if (state.autoPlay) playBack();
-      }
-      if (state.recStream) {
-        state.recStream.getTracks().forEach(t => t.stop());
-        state.recStream = null;
-      }
-    };
-
-    state.mediaRecorder.start();
-    state.recSeconds = 0;
-    state.recTimerInterval = setInterval(() => {
-      state.recSeconds++;
+    const result = window.AndroidBridge.startRecording();
+    if (result === 'ok') {
+      state.isRecording = true;
+      state.recSeconds = 0;
+      state.recTimerInterval = setInterval(() => {
+        state.recSeconds++;
+        updateRecUI();
+      }, 1000);
       updateRecUI();
-    }, 1000);
-    updateRecUI();
-    toast('Recording… read the word aloud', 'success');
+      startWaveform();
+      toast('Recording… read the word aloud', 'success');
+    } else if (result === 'no-permission') {
+      toast('Microphone permission required. Grant it and try again.', 'error');
+    } else if (result === 'already-recording') {
+      toast('Already recording', 'error');
+    } else {
+      toast('Recording error: ' + result, 'error');
+    }
   } catch (err) {
     console.error('Recording error:', err);
-    const name = (err && err.name) ? err.name : '';
-    const msg = (err && err.message) ? err.message : String(err);
-    if (name === 'NotAllowedError' || name === 'SecurityError') {
-      toast('Permission denied. Grant mic access and try again.', 'error');
-    } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
-      toast('No microphone found on this device', 'error');
-    } else {
-      toast('Recording failed: ' + msg, 'error');
-    }
+    toast('Recording failed: ' + (err.message || err), 'error');
   }
 }
 
 function stopRecording() {
-  if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
-    state.mediaRecorder.stop();
+  if (!state.isRecording) return;
+
+  try {
+    const pcmBase64 = window.AndroidBridge ? window.AndroidBridge.stopRecording() : '';
+    state.isRecording = false;
+
+    if (state.recTimerInterval) {
+      clearInterval(state.recTimerInterval);
+      state.recTimerInterval = null;
+    }
+    state.recSeconds = 0;
+    stopWaveform();
+    updateRecUI();
+
+    if (pcmBase64 && pcmBase64.length > 0) {
+      const pcmBytes = base64ToUint8Array(pcmBase64);
+      const word = findWord(state.practice[state.practiceIndex]);
+      if (word) {
+        encodePcmToMp3AndSave(pcmBytes, word);
+      }
+    } else {
+      toast('Recording was empty', 'error');
+    }
+  } catch (err) {
+    console.error('stopRecording error:', err);
+    toast('Stop recording failed: ' + (err.message || err), 'error');
   }
-  if (state.recTimerInterval) {
-    clearInterval(state.recTimerInterval);
-    state.recTimerInterval = null;
-  }
-  state.recSeconds = 0;
-  updateRecUI();
 }
 
-function playBack() {
-  if (!state.audioEl) return;
-  state.audioEl.play().catch(() => {});
+function base64ToUint8Array(b64) {
+  const binary = atob(b64);
+  const len = binary.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
 }
 
 /* ------------------------------ MP3 encoding --------------------------- */
-function encodeAndSaveMp3(blob, word) {
+function encodePcmToMp3AndSave(pcmBytes, word) {
   state.encProgress = true;
   toast('Encoding MP3…', 'success');
 
-  const AudioCtx = window.AudioContext || window.webkitAudioContext;
-  const tmpAudio = new Audio();
-  tmpAudio.src = URL.createObjectURL(blob);
-
-  tmpAudio.addEventListener('loadeddata', async () => {
-    try {
-      const sampleRate = 16000;
-      const offlineCtx = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)({
-        sampleRate: sampleRate,
-        channels: 1,
-        length: Math.ceil(tmpAudio.duration * sampleRate),
-      });
-      const offlineSource = offlineCtx.createMediaElementSource(tmpAudio);
-      offlineSource.connect(offlineCtx.destination);
-      const rendered = await offlineCtx.startRendering();
-      const pcm = rendered.getChannelData(0);
-
-      const mp3Data = lamejsMP3Encode(pcm, sampleRate);
-      if (!mp3Data || mp3Data.length === 0) {
-        toast('Encoding failed', 'error');
-        state.encProgress = false;
-        return;
-      }
-
-      const b64 = arrayBufferToBase64(mp3Data);
-      const count = (state.recCountByWord[word.id] || 0) + 1;
-      state.recCountByWord[word.id] = count;
-      state.totalSaved++;
-      saveState();
-
-      const ts = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
-      const safeEn = word.en.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 30);
-      const fileName = `${ts}_${word.id}_${safeEn}_att${count}.mp3`;
-
-      let saved = '';
-      if (window.AndroidBridge && window.AndroidBridge.saveRecording) {
-        saved = window.AndroidBridge.saveRecording(b64, fileName);
-      }
-      if (saved) {
-        toast(`Saved! ${fileName}`, 'success');
-        if (window.AndroidBridge && window.AndroidBridge.getRecordingsPath) {
-          state.recDirPath = window.AndroidBridge.getRecordingsPath();
-        }
-      } else {
-        toast('File saved in-memory (no native bridge)', 'success');
-      }
-
-      const mp3Blob = new Blob([mp3Data], { type: 'audio/mpeg' });
-      const mp3Url = URL.createObjectURL(mp3Blob);
-      if (state.audioEl) {
-        state.audioEl.src = mp3Url;
-        const el = document.getElementById('playLabel');
-        if (el) el.textContent = 'Play your recording';
-      }
+  try {
+    const mp3Data = lamejsMP3Encode(pcmBytes, 16000);
+    if (!mp3Data || mp3Data.length === 0) {
+      toast('Encoding failed', 'error');
       state.encProgress = false;
-    } catch (err) {
-      console.error('MP3 encoding error:', err);
-      toast('Encoding error: ' + (err.message || err), 'error');
-      state.encProgress = false;
-    } finally {
-      URL.revokeObjectURL(tmpAudio.src);
+      return;
     }
-  });
 
-  tmpAudio.addEventListener('error', () => {
-    toast('Could not decode recording', 'error');
+    const b64 = arrayBufferToBase64(mp3Data);
+    const count = (state.recCountByWord[word.id] || 0) + 1;
+    state.recCountByWord[word.id] = count;
+    state.totalSaved++;
+    saveState();
+
+    const ts = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
+    const safeEn = word.en.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 30);
+    const fileName = `${ts}_${word.id}_${safeEn}_att${count}.mp3`;
+
+    const saved = window.AndroidBridge && window.AndroidBridge.saveRecording
+      ? window.AndroidBridge.saveRecording(b64, fileName)
+      : '';
+
+    if (saved) {
+      toast(`Saved! ${fileName}`, 'success');
+      if (window.AndroidBridge && window.AndroidBridge.getRecordingsPath) {
+        state.recDirPath = window.AndroidBridge.getRecordingsPath();
+      }
+    } else {
+      toast('File saved in-memory (no native bridge)', 'success');
+    }
+
+    const mp3Blob = new Blob([mp3Data], { type: 'audio/mpeg' });
+    const mp3Url = URL.createObjectURL(mp3Blob);
+    if (state.audioEl) {
+      state.audioEl.src = mp3Url;
+      const el = document.getElementById('playLabel');
+      if (el) el.textContent = 'Play your recording';
+    }
     state.encProgress = false;
-  });
+  } catch (err) {
+    console.error('MP3 encoding error:', err);
+    toast('Encoding error: ' + (err.message || err), 'error');
+    state.encProgress = false;
+  }
 }
 
 function arrayBufferToBase64(buffer) {
@@ -269,19 +261,24 @@ function arrayBufferToBase64(buffer) {
   return btoa(binary);
 }
 
-function lamejsMP3Encode(pcm, sampleRate) {
+function lamejsMP3Encode(pcmBytes, sampleRate) {
   if (!window.lamejs || !window.lamejs.Mp3Encoder) return null;
+  // pcmBytes is a Uint8Array of raw 16-bit PCM (little-endian signed).
+  // Convert to Int16Array for lamejs.
+  const numSamples = Math.floor(pcmBytes.length / 2);
+  const int16 = new Int16Array(numSamples);
+  for (let i = 0; i < numSamples; i++) {
+    const lo = pcmBytes[i * 2];
+    const hi = pcmBytes[i * 2 + 1];
+    int16[i] = (hi << 8) | lo;
+  }
+
   const mp3encoder = new window.lamejs.Mp3Encoder(1, sampleRate, 128);
   const samplesPerFrame = 1152;
   const mp3 = [];
-  for (let i = 0; i < pcm.length; i += samplesPerFrame) {
-    const samples = pcm.subarray(i, i + samplesPerFrame);
-    const int16 = new Int16Array(samples.length);
-    for (let j = 0; j < samples.length; j++) {
-      let s = Math.max(-1, Math.min(1, samples[j]));
-      int16[j] = s < 0 ? s * 0x8000 : s * 0x7fff;
-    }
-    const mp3buf = mp3encoder.encodeBuffer(int16);
+  for (let i = 0; i < int16.length; i += samplesPerFrame) {
+    const chunk = int16.subarray(i, i + samplesPerFrame);
+    const mp3buf = mp3encoder.encodeBuffer(chunk);
     if (mp3buf.length > 0) {
       mp3.push(new Uint8Array(mp3buf));
     }
@@ -300,6 +297,43 @@ function lamejsMP3Encode(pcm, sampleRate) {
   return result;
 }
 
+/* ------------------------------ playback ----------------------------- */
+function playBack() {
+  if (!state.audioEl) return;
+  state.audioEl.play().catch(() => {});
+}
+
+/* ------------------------------ waveform (simulated) ----------------- */
+let waveformRAF = null;
+function startWaveform() {
+  const waveEl = document.getElementById('recWave');
+  if (!waveEl) return;
+  const bars = waveEl.querySelectorAll('.bar');
+  let phase = 0;
+
+  function draw() {
+    if (!state.isRecording) return;
+    phase += 0.15;
+    bars.forEach((bar, i) => {
+      const v = (Math.sin(phase + i * 0.3) + 1) / 2;
+      const h = Math.max(8, v * 36);
+      bar.style.height = h + 'px';
+    });
+    waveformRAF = requestAnimationFrame(draw);
+  }
+  draw();
+}
+
+function stopWaveform() {
+  if (waveformRAF) {
+    cancelAnimationFrame(waveformRAF);
+    waveformRAF = null;
+  }
+  document.querySelectorAll('#recWave .bar').forEach(bar => {
+    bar.style.height = '8px';
+  });
+}
+
 /* ------------------------------ render ------------------------------- */
 function render() {
   const app = document.getElementById('app');
@@ -309,13 +343,60 @@ function render() {
   else renderHome();
 }
 
+function navBar(title, opts) {
+  const o = opts || {};
+  const stats = (state.screen === 'home')
+    ? `<div class="topbar-stats">
+         <span>${ICONS.star || ''} ${state.allDone.size}/${BANK.length}</span>
+         <span>${ICONS.mic || ''} ${state.totalSaved}</span>
+       </div>`
+    : '';
+  return `
+    <div class="topbar">
+      <div class="topbar-left">
+        <button class="icon-btn hamburger" id="hamburgerBtn" aria-label="Menu">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="3" y1="6" x2="21" y2="6"/>
+            <line x1="3" y1="12" x2="21" y2="12"/>
+            <line x1="3" y1="18" x2="21" y2="18"/>
+          </svg>
+        </button>
+        <div class="topbar-title">${esc(title)}</div>
+      </div>
+      ${stats}
+    </div>
+    <div class="nav-overlay" id="navOverlay"></div>
+    <div class="nav-drawer" id="navDrawer">
+      <div class="nav-drawer-header">
+        <div class="nav-drawer-icon">${ICONS.mic || ''}</div>
+        <div>
+          <div class="nav-drawer-title">Kolokwa Accent Coach</div>
+          <div class="nav-drawer-sub">Read English · Record Kolokwa</div>
+        </div>
+      </div>
+      <div class="nav-drawer-item" data-nav="home">
+        ${ICONS.home || ''}
+        <span>Home</span>
+      </div>
+      ${CATS.map(cat => `
+        <div class="nav-drawer-item" data-nav="cat" data-cat="${esc(cat)}">
+          ${ICONS.book || ''}
+          <span>${esc(cat)}</span>
+        </div>
+      `).join('')}
+      <div class="nav-drawer-item" data-nav="stats">
+        ${ICONS.chart || ''}
+        <span>Progress</span>
+      </div>
+    </div>
+  `;
+}
+
 function renderHome() {
   state.screen = 'home';
-  const doneCount = state.allDone.size;
-  const total = BANK.length;
 
   let catsHtml = '<div class="cat-grid">';
-  catsHtml += catCard('All', 'All Words', total, true);
+  catsHtml += catCard('All', 'All Words', BANK.length, true);
   for (const cat of CATS) {
     const count = BANK.filter(w => w.cat === cat).length;
     const doneInCat = BANK.filter(w => w.cat === cat && state.allDone.has(w.id)).length;
@@ -324,24 +405,33 @@ function renderHome() {
   catsHtml += '</div>';
 
   document.getElementById('app').innerHTML = `
-    <div class="topbar">
-      <div class="title">Kolokwa Accent Coach</div>
-      <div class="stats">
-        <span>${ICONS.star || ''} ${doneCount}/${total}</span>
-        <span>${ICONS.mic || ''} ${state.totalSaved} rec</span>
-      </div>
-    </div>
+    ${navBar('Kolokwa Accent Coach')}
     <div class="content">
       <div class="home-hero">
         ${ICONS.mic || ''}
         <h1>Kolokwa Accent Practice</h1>
-        <p>Each word shows English. Read it in Kolokwa and record. Every recording is saved as a .mp3 file for your accent model.</p>
+        <p>Read each English word in Kolokwa and record yourself. Every recording is saved as a .mp3 file for your accent model.</p>
+        <div class="hero-stats">
+          <div class="hero-stat">
+            <div class="hero-stat-num">${BANK.length}</div>
+            <div class="hero-stat-label">Words</div>
+          </div>
+          <div class="hero-stat">
+            <div class="hero-stat-num">${state.totalSaved}</div>
+            <div class="hero-stat-label">Recordings</div>
+          </div>
+          <div class="hero-stat">
+            <div class="hero-stat-num">${state.allDone.size}</div>
+            <div class="hero-stat-label">Practiced</div>
+          </div>
+        </div>
       </div>
       <div class="section-title">Choose a category</div>
       ${catsHtml}
     </div>
   `;
 
+  attachNavHandlers();
   document.querySelectorAll('.cat-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       state.category = btn.dataset.cat;
@@ -399,18 +489,13 @@ function renderPractice() {
   const doneCount = state.practiceDone.size;
   const progressPct = Math.round((doneCount / total) * 100);
   const recCount = state.recCountByWord[word.id] || 0;
-  const encMsg = state.encProgress ? '<div style="font-size:13px;color:var(--amber);font-weight:600;margin-top:6px">Encoding MP3…</div>' : '';
+  const encMsg = state.encProgress ? '<div class="rec-extra">Encoding MP3…</div>' : '';
   const savedMsg = recCount > 0 && !state.encProgress
-    ? `<div style="font-size:13px;color:var(--green);font-weight:600;margin-top:6px">${ICONS.check || ''} ${recCount} recording saved as MP3</div>`
+    ? `<div class="rec-extra saved">${ICONS.check || ''} ${recCount} recording saved as MP3</div>`
     : '';
 
   document.getElementById('app').innerHTML = `
-    <div class="topbar">
-      <div class="title">${esc(state.category === 'All' ? 'All Words' : state.category)}</div>
-      <div class="stats">
-        <span>${ICONS.star || ''} ${doneCount}/${total}</span>
-      </div>
-    </div>
+    ${navBar(state.category === 'All' ? 'All Words' : state.category)}
     <div class="content practice-wrap">
       <div class="progress-row">
         <span>${doneCount}/${total}</span>
@@ -425,16 +510,16 @@ function renderPractice() {
       </div>
 
       <div class="rec-area">
-        <div class="rec-status ${state.mediaRecorder && state.mediaRecorder.state === 'recording' ? 'recording' : ''}" id="recStatus">
+        <div class="rec-status ${state.isRecording ? 'recording' : ''}" id="recStatus">
           ${ICONS.wave || ''}
-          <span id="recStatusText">${state.mediaRecorder && state.mediaRecorder.state === 'recording' ? 'Recording…' : 'Tap to record yourself'}</span>
+          <span>${state.isRecording ? 'Recording…' : 'Tap to record yourself'}</span>
         </div>
-        <div class="rec-timer ${state.mediaRecorder && state.mediaRecorder.state === 'recording' ? 'recording' : ''}" id="recTimer">
-          ${state.mediaRecorder && state.mediaRecorder.state === 'recording' ? fmtTime(state.recSeconds) : '0:00'}
+        <div class="rec-timer ${state.isRecording ? 'recording' : ''}" id="recTimer">
+          ${state.isRecording ? fmtTime(state.recSeconds) : '0:00'}
         </div>
-        <div class="rec-wave ${state.mediaRecorder && state.mediaRecorder.state === 'recording' ? 'recording' : ''}" id="recWave"></div>
-        <button class="rec-btn ${state.mediaRecorder && state.mediaRecorder.state === 'recording' ? 'recording' : ''}" id="recBtn">
-          ${state.mediaRecorder && state.mediaRecorder.state === 'recording' ? (ICONS.micOff || '') : (ICONS.mic || '')}
+        <div class="rec-wave ${state.isRecording ? 'recording' : ''}" id="recWave"></div>
+        <button class="rec-btn ${state.isRecording ? 'recording' : ''}" id="recBtn">
+          ${state.isRecording ? (ICONS.micOff || '') : (ICONS.mic || '')}
         </button>
       </div>
 
@@ -457,6 +542,7 @@ function renderPractice() {
     <audio id="audioPlayer" style="display:none"></audio>
   `;
 
+  // Build waveform bars
   const waveEl = document.getElementById('recWave');
   for (let i = 0; i < 40; i++) {
     const bar = document.createElement('div');
@@ -464,102 +550,69 @@ function renderPractice() {
     waveEl.appendChild(bar);
   }
 
+  attachNavHandlers();
   document.getElementById('recBtn').addEventListener('click', onRecBtn);
   document.getElementById('playBtn').addEventListener('click', onPlayBtn);
   document.getElementById('prevBtn').addEventListener('click', onPrev);
   document.getElementById('nextBtn').addEventListener('click', onNext);
 
   state.audioEl = document.getElementById('audioPlayer');
-  if (state.audioEl && state.audioEl.src) {
-    const el = document.getElementById('playLabel');
-    if (el) el.textContent = 'Play your recording';
-  }
 
-  if (state.mediaRecorder && state.mediaRecorder.state === 'recording') {
+  if (state.isRecording) {
     startWaveform();
   }
 }
 
-/* ------------------------------ recording UI -------------------------- */
+function attachNavHandlers() {
+  const hamburger = document.getElementById('hamburgerBtn');
+  if (hamburger) hamburger.addEventListener('click', toggleNavDrawer);
+
+  const overlay = document.getElementById('navOverlay');
+  if (overlay) overlay.addEventListener('click', closeNavDrawer);
+
+  document.querySelectorAll('.nav-drawer-item').forEach(item => {
+    item.addEventListener('click', () => {
+      const nav = item.dataset.nav;
+      closeNavDrawer();
+      if (nav === 'home') {
+        state.category = 'All';
+        renderHome();
+      } else if (nav === 'cat') {
+        state.category = item.dataset.cat;
+        openPractice(state.category);
+      } else if (nav === 'stats') {
+        renderStats();
+      }
+    });
+  });
+}
+
 function updateRecUI() {
-  const recording = state.mediaRecorder && state.mediaRecorder.state === 'recording';
   const statusEl = document.getElementById('recStatus');
   const timerEl = document.getElementById('recTimer');
   const btnEl = document.getElementById('recBtn');
   const waveEl = document.getElementById('recWave');
-  const labelEl = document.getElementById('recStatusText');
 
   if (statusEl) {
-    statusEl.className = 'rec-status' + (recording ? ' recording' : '');
-    statusEl.innerHTML = (ICONS.wave || '') + '<span>' + (recording ? 'Recording…' : 'Tap to record yourself') + '</span>';
+    statusEl.className = 'rec-status' + (state.isRecording ? ' recording' : '');
+    statusEl.innerHTML = (ICONS.wave || '') + '<span>' + (state.isRecording ? 'Recording…' : 'Tap to record yourself') + '</span>';
   }
   if (timerEl) {
-    timerEl.className = 'rec-timer' + (recording ? ' recording' : '');
-    timerEl.textContent = recording ? fmtTime(state.recSeconds) : '0:00';
+    timerEl.className = 'rec-timer' + (state.isRecording ? ' recording' : '');
+    timerEl.textContent = state.isRecording ? fmtTime(state.recSeconds) : '0:00';
   }
   if (btnEl) {
-    btnEl.className = 'rec-btn' + (recording ? ' recording' : '');
-    btnEl.innerHTML = recording ? (ICONS.micOff || '') : (ICONS.mic || '');
+    btnEl.className = 'rec-btn' + (state.isRecording ? ' recording' : '');
+    btnEl.innerHTML = state.isRecording ? (ICONS.micOff || '') : (ICONS.mic || '');
   }
   if (waveEl) {
-    waveEl.className = 'rec-wave' + (recording ? ' recording' : '');
+    waveEl.className = 'rec-wave' + (state.isRecording ? ' recording' : '');
   }
-  if (labelEl) {
-    labelEl.textContent = recording ? 'Recording…' : 'Tap to record yourself';
-  }
-}
-
-let waveformRAF = null;
-let waveformCtx = null;
-function startWaveform() {
-  if (!state.recStream) return;
-  try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    waveformCtx = new AudioCtx();
-    const source = waveformCtx.createMediaStreamSource(state.recStream);
-    const analyser = waveformCtx.createAnalyser();
-    analyser.fftSize = 128;
-    source.connect(analyser);
-    const data = new Uint8Array(analyser.fftSize);
-    const bars = document.querySelectorAll('#recWave .bar');
-
-    function draw() {
-      if (!state.mediaRecorder || state.mediaRecorder.state !== 'recording') {
-        cancelAnimationFrame(waveformRAF);
-        return;
-      }
-      analyser.getByteFrequencyData(data);
-      bars.forEach((bar, i) => {
-        const v = data[i] / 255;
-        const h = Math.max(8, v * 40);
-        bar.style.height = h + 'px';
-      });
-      waveformRAF = requestAnimationFrame(draw);
-    }
-    draw();
-  } catch (e) {}
-}
-
-function stopWaveform() {
-  if (waveformRAF) {
-    cancelAnimationFrame(waveformRAF);
-    waveformRAF = null;
-  }
-  if (waveformCtx) {
-    try { waveformCtx.close(); } catch (e) {}
-    waveformCtx = null;
-  }
-  document.querySelectorAll('#recWave .bar').forEach(bar => {
-    bar.style.height = '8px';
-  });
 }
 
 function onRecBtn() {
-  const recording = state.mediaRecorder && state.mediaRecorder.state === 'recording';
-  if (recording) {
+  if (state.isRecording) {
     stopRecording();
-    stopWaveform();
     toast('Recording saved. Tap play to listen.', 'success');
   } else {
     startRecording();
@@ -589,7 +642,6 @@ function onPlayBtn() {
 function onPrev() {
   if (state.practiceIndex > 0) {
     stopRecording();
-    stopWaveform();
     state.practiceIndex--;
     renderPractice();
   }
@@ -597,7 +649,6 @@ function onPrev() {
 
 function onNext() {
   stopRecording();
-  stopWaveform();
   const word = findWord(state.practice[state.practiceIndex]);
   if (word) {
     state.practiceDone.add(word.id);
@@ -633,20 +684,18 @@ function renderStats() {
     const c = byCat[cat];
     const cp = c.total > 0 ? Math.round((c.done / c.total) * 100) : 0;
     catRows += `
-      <div class="word-row" style="cursor:default">
-        <div style="flex:1">
-          <div class="row-en">${esc(cat)}</div>
-          <div class="row-kol" style="font-size:12px;color:var(--text-faint)">${c.done} / ${c.total} done</div>
+      <div class="stat-row">
+        <div class="stat-row-info">
+          <div class="stat-row-name">${esc(cat)}</div>
+          <div class="stat-row-detail">${c.done} / ${c.total} done</div>
         </div>
-        <div style="font-size:14px;font-weight:700;color:var(--green)">${cp}%</div>
+        <div class="stat-row-pct">${cp}%</div>
       </div>
     `;
   }
 
   document.getElementById('app').innerHTML = `
-    <div class="topbar">
-      <div class="title">Progress</div>
-    </div>
+    ${navBar('Progress')}
     <div class="content">
       <div class="stat-card">
         <h3>Overall</h3>
@@ -669,18 +718,17 @@ function renderStats() {
             <div class="stat-label">MP3 files saved</div>
           </div>
           <div class="stat-item">
-            <div class="stat-num" style="font-size:16px;line-height:1.4">${esc(recPath)}</div>
+            <div class="stat-num stat-path">${esc(recPath)}</div>
             <div class="stat-label">Saved location</div>
           </div>
         </div>
       </div>
       <div class="section-title">By category</div>
       ${catRows}
-      <div class="nav-row" style="margin-top:20px">
-        <button class="nav-btn primary" onclick="window.__back()">Back to Home</button>
-      </div>
     </div>
   `;
+
+  attachNavHandlers();
 }
 
 /* ------------------------------ boot --------------------------------- */
