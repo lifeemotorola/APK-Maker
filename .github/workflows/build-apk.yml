@@ -41,6 +41,11 @@ name: Build Android APK
 #                                  interpreters) and 30+ languages online
 #                                  via android-codeeditor/build.sh (pinned
 #                                  vendor libs fetched from npm, sha512 checked)
+#   - job build-woodcraft-apk   -> WoodCraft Studio (com.woodcraft.studio):
+#                                  real wood art gallery, learn library and an
+#                                  interactive 3D workshop (cut, join, sand,
+#                                  finish) via android-woodcraft/build.sh
+#                                  (pinned three.js from npm, sha512 checked)
 # Each APK is uploaded as a workflow artifact on every run.
 
 on:
@@ -633,6 +638,59 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  build-woodcraft-apk:
+    name: Build WoodCraft Studio APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 22 (three.js bundle + unit tests)
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Set up JDK 21 (for d8 / ecj / apksigner)
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Cache pinned npm packages (three, esbuild)
+        uses: actions/cache@v4
+        with:
+          path: .cache/elecsim-npm
+          key: woodcraft-npm-${{ hashFiles('android-woodcraft/fetch-vendor.sh') }}
+
+      - name: Test data, grain, workshop scoring and stock maths
+        run: node android-woodcraft/tests/woodcraft.test.cjs
+
+      - name: Build the APK (android-woodcraft/build.sh)
+        run: ./android-woodcraft/build.sh
+
+      - name: Show APK badging
+        run: head -30 android-woodcraft/app/build/badging.txt
+
+      - name: Verify APK signature
+        run: |
+          java -jar android/tools/apksigner.jar verify -v WoodCraft.apk | head -8
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: WoodCraft-APK
+          path: |
+            WoodCraft.apk
+            android-woodcraft/app/build/badging.txt
+          if-no-files-found: error
+          retention-days: 30
+
   build-choirtune-apk:
     name: Build Choir Tune Finder APK
     runs-on: ubuntu-latest
@@ -742,6 +800,7 @@ jobs:
       - build-jsmaster-apk
       - build-electricity-apk
       - build-codestudio-apk
+      - build-woodcraft-apk
       - build-choirtune-apk
       - test-apk-download-site
     if: >-

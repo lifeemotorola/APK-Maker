@@ -12,6 +12,7 @@ const drawings = {
   wave: '<path d="M2 12h3l3-8 5 16 3-12 3 4h3"/>',
   headphones: '<path d="M3 14v-3a9 9 0 0 1 18 0v3"/><rect x="2" y="11" width="5" height="10" rx="2"/><rect x="17" y="11" width="5" height="10" rx="2"/>',
   layout: '<rect x="2" y="3" width="20" height="18" rx="2"/><path d="M2 9h20M8 9v12m3-8h7m-7 4h5"/>',
+  wood: '<ellipse cx="8" cy="12" rx="5" ry="8"/><ellipse cx="8" cy="12" rx="2" ry="4"/><path d="M8 4h11c2 0 3 3.5 3 8s-1 8-3 8H8"/>',
   shop: '<path d="M3 10v11h18V10M2 10l3-7h14l3 7M8 21v-7h8v7M2 10c2 3 4 3 6 0 2 3 6 3 8 0 2 3 4 3 6 0"/>',
 };
 const appIcon = app => `<div class="app-icon ${esc(app.color)}"><svg viewBox="0 0 24 24" aria-hidden="true">${drawings[app.icon] || drawings.layout}</svg></div>`;

@@ -86,3 +86,8 @@ android-choirtune/app/src/main/assets/demucs/
 
 # ElecSim 3D House renderer bundle (android-electricity/fetch-vendor.sh)
 android-electricity/web/vendor/
+
+# WoodCraft Studio APK build outputs + 3D renderer bundle (android-woodcraft/fetch-vendor.sh)
+android-woodcraft/app/build/
+android-woodcraft/app/src/main/assets/www/
+android-woodcraft/web/vendor/
