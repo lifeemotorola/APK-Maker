@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Transcript Review</title>
+  <link rel="stylesheet" href="../../recorder/recorder.css">
+  <link rel="stylesheet" href="review.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <div class="brand-mark"><svg viewBox="0 0 24 24"><path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></div>
+      <div>
+        <div class="brand-name">Transcript Review</div>
+        <div class="brand-sub">Listen, fix what Whisper got wrong, export</div>
+      </div>
+    </div>
+    <div class="stats" id="stats">No dataset loaded</div>
+  </header>
+
+  <section class="card" id="loadCard">
+    <h2>Open the dataset folder</h2>
+    <p class="hint">Choose the <b>dataset</b> folder produced by the Kaggle notebook (it contains <code>clips/</code> and <code>manifests/</code>). Nothing is uploaded anywhere.</p>
+    <div class="row">
+      <label class="btn primary file-btn">Choose folder<input type="file" id="folderInput" webkitdirectory hidden></label>
+      <select id="manifestSelect">
+        <option value="test">Test set (review every clip)</option>
+        <option value="val">Validation set</option>
+        <option value="train">Training set (spot-check 200 random clips)</option>
+      </select>
+    </div>
+    <div class="note" id="loadNote"></div>
+  </section>
+
+  <section class="card hidden" id="reviewCard">
+    <div class="prompt-meta"><span id="clipMeta"></span><span id="clipIndex"></span></div>
+    <audio id="player" controls preload="auto"></audio>
+    <div class="whisper">Whisper heard: <span id="whisperText"></span></div>
+    <label>What was actually said (lowercase is fine, numbers in words)
+      <textarea id="textInput" rows="3"></textarea>
+    </label>
+    <div class="note warn-text" id="textWarning"></div>
+    <div class="row">
+      <button class="btn" id="prevBtn">← Back</button>
+      <button class="btn" id="replayBtn">↻ Replay <kbd>Ctrl+Space</kbd></button>
+      <span class="spacer"></span>
+      <button class="btn danger" id="dropBtn">Unusable audio <kbd>Ctrl+D</kbd></button>
+      <button class="btn primary" id="okBtn">Save &amp; next <kbd>Ctrl+Enter</kbd></button>
+    </div>
+    <p class="hint">Drop clips with music over speech, several people talking at once, or words you cannot make out. Clips in Kolokwa: type the words as your users would want them written.</p>
+  </section>
+
+  <section class="card hidden" id="exportCard">
+    <h2>Export</h2>
+    <p class="hint" id="exportHint"></p>
+    <div class="row">
+      <button class="btn primary" id="exportBtn">Download reviewed manifest</button>
+    </div>
+    <div class="note" id="accuracyNote"></div>
+  </section>
+
+  <script src="review.js"></script>
+</body>
+</html>

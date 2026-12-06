@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Liberian Speech Recorder</title>
+  <link rel="stylesheet" href="recorder.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <div class="brand-mark"><svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3"/></svg></div>
+      <div>
+        <div class="brand-name">Liberian Speech Recorder</div>
+        <div class="brand-sub">Collects voice recordings to train the dictation model</div>
+      </div>
+    </div>
+    <div class="stats" id="stats"></div>
+  </header>
+
+  <!-- Step 1: who is speaking -->
+  <section class="card" id="speakerCard">
+    <h2>About the speaker</h2>
+    <p class="hint">No names are stored. The speaker code links recordings from the same person.</p>
+    <div class="grid">
+      <label>Speaker code<input id="spkCode" readonly></label>
+      <label>Gender
+        <select id="spkGender"><option value="">Choose…</option><option>female</option><option>male</option><option>prefer not to say</option></select>
+      </label>
+      <label>Age
+        <select id="spkAge"><option value="">Choose…</option><option>under 18</option><option>18-25</option><option>26-40</option><option>41-60</option><option>over 60</option></select>
+      </label>
+      <label>County / region<input id="spkCounty" placeholder="e.g. Montserrado"></label>
+      <label>First language<input id="spkLanguage" placeholder="e.g. Kpelle, Bassa, English"></label>
+      <label>Microphone
+        <select id="spkMic"><option value="">Choose…</option><option>laptop built-in</option><option>headset</option><option>phone</option><option>external USB</option></select>
+      </label>
+    </div>
+    <label class="consent"><input type="checkbox" id="spkConsent">
+      I agree that my voice recordings may be used to train and improve the Liberian dictation software.
+    </label>
+    <div class="row">
+      <button class="btn primary" id="startBtn">Start recording</button>
+      <button class="btn ghost" id="newSpeakerBtn">New speaker</button>
+    </div>
+  </section>
+
+  <!-- Step 2: record -->
+  <section class="card hidden" id="recordCard">
+    <div class="tabs">
+      <button class="tab active" data-mode="prompt">Read sentences</button>
+      <button class="tab" data-mode="free">Free speech</button>
+      <span class="spacer"></span>
+      <button class="link" id="changeSpeakerBtn">Change speaker</button>
+    </div>
+
+    <div id="promptMode">
+      <div class="prompt-meta"><span id="promptGroup"></span><span id="promptIndex"></span></div>
+      <div class="prompt" id="promptText"></div>
+      <p class="hint">Read it the way you normally talk. If you say a word differently from what is written, use <b>Edit text</b> so the text matches what you said.</p>
+    </div>
+
+    <div class="hidden" id="freeMode">
+      <p class="hint">Talk naturally for 5–15 seconds: about your day, your work, a story. Then type exactly what you said, or leave it empty to transcribe later.</p>
+    </div>
+
+    <label class="hidden" id="transcriptLabel">Exactly what was said
+      <textarea id="transcript" rows="2" placeholder="Type the words as spoken, numbers in words"></textarea>
+    </label>
+
+    <div class="recorder">
+      <button class="rec-btn" id="recBtn" aria-label="Record"><span class="rec-dot"></span></button>
+      <div class="rec-info">
+        <div class="meter"><div class="meter-fill" id="meterFill"></div></div>
+        <div class="rec-status" id="recStatus">Press <kbd>Space</kbd> to record</div>
+      </div>
+    </div>
+
+    <div class="row">
+      <button class="btn" id="playBtn" disabled>▶ Play</button>
+      <button class="btn" id="editBtn">Edit text</button>
+      <span class="spacer"></span>
+      <button class="btn ghost" id="skipBtn">Skip</button>
+      <button class="btn primary" id="saveBtn" disabled>Save &amp; next <kbd>Enter</kbd></button>
+    </div>
+  </section>
+
+  <!-- Export -->
+  <section class="card">
+    <h2>Your recordings</h2>
+    <p class="hint">Recordings stay in this browser until you export them. Export often, then send the .zip file to the person training the model.</p>
+    <div class="row">
+      <button class="btn primary" id="exportBtn">Export .zip</button>
+      <button class="btn ghost" id="undoBtn">Delete last recording</button>
+      <span class="spacer"></span>
+      <button class="btn danger" id="clearBtn">Delete all</button>
+    </div>
+    <div class="note" id="storageNote"></div>
+  </section>
+
+  <script src="prompts.js"></script>
+  <script src="recorder.js"></script>
+</body>
+</html>

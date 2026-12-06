@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Windows tray app. Build/publish: see windows/README.md -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <!-- Lets the project compile on macOS/Linux too (it only runs on Windows) -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>CourtVoiceTranslationSystem</AssemblyName>
+    <RootNamespace>CourtVoiceTranslationSystem</RootNamespace>
+    <Product>Court Voice Translation System</Product>
+    <AssemblyTitle>Court Voice Translation System</AssemblyTitle>
+    <Version>2.0.0</Version>
+    <Copyright>Copyright (c) 2026 syedmusab31. MIT License.</Copyright>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <!-- Smaller and faster to start: English only, no culture data -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <TieredPGO>true</TieredPGO>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CourtVoiceTranslationSystem.Core\CourtVoiceTranslationSystem.Core.csproj" />
+    <!-- Microphone capture only (not the whole NAudio library) -->
+    <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
+  </ItemGroup>
+
+  <!-- Ship the same models and word list as the Electron app -->
+  <ItemGroup>
+    <Content Include="..\..\models\asr\*" LinkBase="models\asr" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\models\punct\*" LinkBase="models\punct" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\resources\corrections.json" LinkBase="resources" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
