@@ -626,3 +626,73 @@ html, body {
 }
 .empty-state svg { width: 56px; height: 56px; opacity: .4; margin-bottom: 12px; }
 .empty-state p { font-size: 15px; }
+
+/* ======================== GITHUB SETTINGS ============================ */
+.gh-desc {
+  font-size: 14px;
+  color: var(--text-dim);
+  line-height: 1.55;
+  margin-bottom: 14px;
+}
+.gh-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  font-weight: 700;
+}
+.gh-status svg { width: 20px; height: 20px; }
+.gh-status.configured {
+  background: var(--green-soft);
+  color: var(--green);
+}
+.gh-status.not {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.form-group {
+  margin-bottom: 16px;
+}
+.form-group label {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-dim);
+  margin-bottom: 6px;
+}
+.form-input {
+  width: 100%;
+  padding: 12px 14px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 15px;
+  font-family: inherit;
+  background: var(--bg);
+  color: var(--text);
+  transition: border-color .15s;
+  box-sizing: border-box;
+}
+.form-input:focus {
+  outline: none;
+  border-color: var(--green);
+  background: #fff;
+}
+.form-hint {
+  font-size: 12px;
+  color: var(--text-faint);
+  margin-top: 6px;
+  line-height: 1.4;
+}
+
+.gh-steps {
+  padding-left: 20px;
+  font-size: 14px;
+  color: var(--text-dim);
+  line-height: 2;
+}
+.gh-steps li {
+  margin-bottom: 4px;
+}
