@@ -1,0 +1,60 @@
+{
+  "name": "liberian-live-transcriber",
+  "version": "1.0.0",
+  "description": "Free offline real-time dictation tuned for Liberian English",
+  "license": "MIT",
+  "main": "src/main/main.js",
+  "scripts": {
+    "fetch-models": "node scripts/fetch-models.js",
+    "start": "electron .",
+    "prebuild:win": "npm install --no-save --force sherpa-onnx-win-x64@1.13.8 sherpa-onnx-win-ia32@1.13.8",
+    "build:mac": "npm run fetch-models && electron-builder --mac",
+    "build:win": "npm run fetch-models && electron-builder --win"
+  },
+  "dependencies": {
+    "sherpa-onnx-node": "1.13.8"
+  },
+  "devDependencies": {
+    "electron": "^29.0.0",
+    "electron-builder": "^24.13.0"
+  },
+  "build": {
+    "appId": "com.liberian.live-transcriber",
+    "productName": "Liberian Live Dictation",
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64",
+            "ia32"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "files": [
+      "src/**/*",
+      "resources/**/*",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "src/speech/**/*",
+      "node_modules/sherpa-onnx-*/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "models",
+        "to": "models"
+      }
+    ]
+  }
+}

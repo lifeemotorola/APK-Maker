@@ -1,0 +1,9 @@
+url,license,permission_note,notes
+# One video (or playlist) per line. Lines starting with # are ignored.
+# license must be one of:
+#   cc-by       the video is marked Creative Commons on YouTube (checked automatically)
+#   permission  the channel owner agreed in writing; describe it in permission_note
+#   fair-use    your decision that the use is fair use; write the purpose in permission_note
+# Example rows (replace with your own):
+# https://www.youtube.com/watch?v=XXXXXXXXXXX,cc-by,,news interview Monrovia
+# https://www.youtube.com/watch?v=YYYYYYYYYYY,permission,Email from ABC Radio 2026-10-20,talk show

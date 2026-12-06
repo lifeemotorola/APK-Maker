@@ -1,0 +1,72 @@
+# ---------------------------------------------------------------------------
+# Court Voice Translation System
+# Code only: models, audio, datasets and builds stay out of the repository.
+# ---------------------------------------------------------------------------
+
+# --- Speech models (downloaded by `npm run fetch-models`, ~140 MB) --------
+models/
+models-original/
+*.onnx
+*.nemo
+bpe.vocab
+
+# --- Audio and training data (large; YouTube audio must not be republished)
+downloads/
+dataset/
+liberian-youtube-batch*/
+review_pack.zip
+manifests/
+*.wav
+*.m4a
+*.webm
+*.mp3
+*.aiff
+*.tar.bz2
+
+# Video source lists stay local; sources.example.csv shows the format
+training/youtube/*.csv
+!training/youtube/sources.example.csv
+
+# --- Build output ------------------------------------------------------------
+dist/
+out/
+*.zip
+*.exe
+*.msi
+
+# --- Node / Electron -------------------------------------------------------------
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# --- .NET (windows/) ------------------------------------------------------------
+[Bb]in/
+[Oo]bj/
+.vs/
+*.user
+*.suo
+*.rsuser
+TestResults/
+
+# --- Python (training/) ---------------------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# --- Editors and operating systems ------------------------------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
+
+# --- Local tool settings and secrets -----------------------------------------------
+.claude/
+.env
+.env.*
+kaggle.json
+*.log
