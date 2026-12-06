@@ -11,6 +11,7 @@ no Gradle/Android SDK). CI builds every APK — see `.github/workflows/build-apk
 | Community Market (offline marketplace & services directory, Monrovia) | `com.marketplace.app` | `android-marketplace/` | `Marketplace-APK` |
 | JS Mastery (interactive JavaScript course: 50 topics, 350 runnable practices, full in-app JS book guide, quizzes, printable certificate) | `com.jsmaster.app` | `android-jsmaster/` | `JS-Master-APK` |
 | Code Studio (advanced code editor that runs code: Python, JS/TS, C, Lua, SQL, Shell, HTML preview offline, 30+ languages online) | `com.codeeditor.studio` | `android-codeeditor/` | `CodeStudio-APK` |
+| WoodCraft Studio (real wood art gallery, learn library and a 3D workshop: cut, join, sand and finish in real wood grain; your own photos) | `com.woodcraft.studio` | `android-woodcraft/` | `WoodCraft-APK` |
 
 Each `*/build.sh` produces a signed APK at the repo root (gitignored) plus
 `*/app/build/`. See each project's README for details.
