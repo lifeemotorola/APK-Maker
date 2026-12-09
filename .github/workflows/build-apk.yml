@@ -46,6 +46,11 @@ name: Build Android APK
 #                                  interactive 3D workshop (cut, join, sand,
 #                                  finish) via android-woodcraft/build.sh
 #                                  (pinned three.js from npm, sha512 checked)
+#   - job build-framelight-apk  -> Framelight Studio (com.framelight.app, AI
+#                                  video studio up to 10 minutes; renders on
+#                                  the user's own Cloudflare backend — see
+#                                  android-framelight/ and framelight-cloud/)
+#                                  via android-framelight/build.sh
 # Each APK is uploaded as a workflow artifact on every run.
 
 on:
@@ -691,6 +696,56 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  build-framelight-apk:
+    name: Build Framelight Studio APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Set up JDK 21 (for d8 / ecj / apksigner)
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Unit-test the web core and the Cloudflare backend
+        run: |
+          node --test android-framelight/web/test_core.mjs
+          node --test framelight-cloud/test/domain.test.js framelight-cloud/test/http.test.js
+
+      - name: Build the APK (android-framelight/build.sh)
+        run: ./android-framelight/build.sh
+
+      - name: Show APK badging
+        run: head -30 android-framelight/app/build/badging.txt
+
+      - name: Verify APK signature
+        run: |
+          java -jar android/tools/apksigner.jar verify -v Framelight-Studio.apk | head -8
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: Framelight-Studio-APK
+          path: |
+            Framelight-Studio.apk
+            android-framelight/app/build/Framelight-Studio-1.0.apk
+            android-framelight/app/build/badging.txt
+          if-no-files-found: error
+          retention-days: 30
+
   build-choirtune-apk:
     name: Build Choir Tune Finder APK
     runs-on: ubuntu-latest
@@ -801,6 +856,7 @@ jobs:
       - build-electricity-apk
       - build-codestudio-apk
       - build-woodcraft-apk
+      - build-framelight-apk
       - build-choirtune-apk
       - test-apk-download-site
     if: >-

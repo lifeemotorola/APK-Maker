@@ -14,6 +14,7 @@ const drawings = {
   layout: '<rect x="2" y="3" width="20" height="18" rx="2"/><path d="M2 9h20M8 9v12m3-8h7m-7 4h5"/>',
   wood: '<ellipse cx="8" cy="12" rx="5" ry="8"/><ellipse cx="8" cy="12" rx="2" ry="4"/><path d="M8 4h11c2 0 3 3.5 3 8s-1 8-3 8H8"/>',
   shop: '<path d="M3 10v11h18V10M2 10l3-7h14l3 7M8 21v-7h8v7M2 10c2 3 4 3 6 0 2 3 6 3 8 0 2 3 4 3 6 0"/>',
+  clapper: '<path d="M3 9.5 4.8 4h14L21 9.5M3 9.5h18M4 9.5l16.5 8.5a1.6 1.6 0 0 1-.8 2L4.5 20a1.6 1.6 0 0 1-.8-2L4 9.5Z"/>',
 };
 const appIcon = app => `<div class="app-icon ${esc(app.color)}"><svg viewBox="0 0 24 24" aria-hidden="true">${drawings[app.icon] || drawings.layout}</svg></div>`;
 const params = new URLSearchParams(location.search);

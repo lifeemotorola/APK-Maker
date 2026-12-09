@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0f14">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https: data: http://127.0.0.1:* http://localhost:*; media-src https: http://127.0.0.1:* http://localhost:*; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Framelight Studio</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+</head>
+<body>
+<svg class="svg-defs" width="0" height="0" aria-hidden="true">
+  <symbol id="i-clapper" viewBox="0 0 24 24"><path d="M3 9.5 4.8 4h14L21 9.5M3 9.5h18M4 9.5l16.5 8.5a1.6 1.6 0 0 1-.8 2L4.5 20a1.6 1.6 0 0 1-.8-2L4 9.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m-9 0 1.2 13a2 2 0 0 0 2 1.8h7.6a2 2 0 0 0 2-1.8L19 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 14 6-6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 10 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 0 0-2-1.2L14.2 3h-4l-.4 2.7a7 7 0 0 0-2 1.2l-2.3-1-2 3.4 2 1.5a7 7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 2 1.2l.4 2.7h4l.4-2.7a7 7 0 0 0 2-1.2l2.3 1 2-3.4-2-1.5c.06-.4.1-.8.1-1.2Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 20h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 4v16M16 4v16M3 9h5M3 15h5M16 9h5M16 15h5" stroke="currentColor" stroke-width="1.8"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12.5 5.5 5.5L20 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3.5 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M4 12h15m0 0-6-6m6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<header class="app-bar">
+  <div class="brand">
+    <span class="brand-mark"><svg><use href="#i-clapper"/></svg></span>
+    <span class="brand-text"><strong>Framelight Studio</strong><small>AI video up to 10 minutes · 720p</small></span>
+  </div>
+  <button class="icon-button" id="settings-button" type="button" aria-label="Settings"><svg><use href="#i-gear"/></svg></button>
+</header>
+
+<main>
+  <!-- ============ SETUP SCREEN ============ -->
+  <section class="screen" id="screen-setup" data-screen hidden>
+    <div class="panel setup-panel">
+      <div class="setup-art" aria-hidden="true"><svg><use href="#i-clapper"/></svg></div>
+      <h1>Connect your studio</h1>
+      <p class="lead">Framelight Studio renders on your own Cloudflare backend. Paste your deployed Worker URL and the API key you chose when you set it up.</p>
+      <form id="setup-form" novalidate>
+        <label class="field">
+          <span class="field-label">Cloudflare Worker URL</span>
+          <input id="setup-url" name="url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://framelight-cloud.your-name.workers.dev" required>
+        </label>
+        <label class="field">
+          <span class="field-label">Studio API key</span>
+          <input id="setup-key" name="key" type="password" autocomplete="off" spellcheck="false" placeholder="The STUDIO_API_KEY you set" required>
+        </label>
+        <p class="field-error" id="setup-error" role="alert" hidden></p>
+        <button class="button primary block" id="setup-submit" type="submit"><span class="button-label">Test connection &amp; save</span><span class="spinner" hidden></span></button>
+      </form>
+      <p class="fineprint">Your key is stored only on this phone and is sent only to your own backend, over HTTPS. See <strong>Settings</strong> later to change or remove it.</p>
+    </div>
+  </section>
+
+  <!-- ============ STUDIO SCREEN ============ -->
+  <section class="screen" id="screen-studio" data-screen hidden>
+    <div class="studio-layout">
+      <div class="studio-main">
+        <div class="panel">
+          <label class="field">
+            <span class="field-label">Video title</span>
+            <input id="video-title" type="text" maxlength="100" autocomplete="off" placeholder="e.g. Monrovia harbor at golden hour">
+          </label>
+          <div class="field">
+            <span class="field-label" id="ratio-label">Aspect ratio</span>
+            <div class="ratio-row" role="group" aria-labelledby="ratio-label">
+              <button class="ratio-card active" type="button" data-ratio="16:9" aria-pressed="true"><span class="ratio-shape shape-wide"></span><span>Landscape 16:9</span></button>
+              <button class="ratio-card" type="button" data-ratio="9:16" aria-pressed="false"><span class="ratio-shape shape-tall"></span><span>Portrait 9:16</span></button>
+              <button class="ratio-card" type="button" data-ratio="1:1" aria-pressed="false"><span class="ratio-shape shape-square"></span><span>Square 1:1</span></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="scenes-head">
+          <h2>Scenes</h2>
+          <p>Each scene becomes a short AI-generated clip. Framelight joins them into one MP4 — up to 10 minutes.</p>
+        </div>
+        <ol class="scene-list" id="scene-list"></ol>
+        <button class="button ghost block" id="add-scene" type="button"><svg><use href="#i-plus"/></svg>Add scene</button>
+      </div>
+
+      <aside class="studio-side">
+        <div class="panel summary-panel">
+          <h2>Summary</h2>
+          <dl class="summary-list">
+            <div><dt>Scenes</dt><dd id="sum-scenes">0</dd></div>
+            <div><dt>Total length</dt><dd id="sum-duration">0:00</dd></div>
+            <div><dt>Quality</dt><dd>720p · H.264</dd></div>
+            <div><dt>Est. generation cost</dt><dd class="sum-cost" id="sum-cost">$0.00</dd></div>
+          </dl>
+          <p class="fineprint">Estimate at the 720p catalog rate of $0.07 per generated second. Final charges are set by the model provider through your AI Gateway; re-rolls cost extra.</p>
+          <p class="field-error" id="studio-error" role="alert" hidden></p>
+          <button class="button primary block generate-button" id="generate-button" type="button" disabled><svg><use href="#i-clapper"/></svg><span class="button-label">Generate video</span></button>
+        </div>
+
+        <div class="panel recent-panel" id="recent-panel" hidden>
+          <h2>Recent videos</h2>
+          <ul class="recent-list" id="recent-list"></ul>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============ JOB SCREEN ============ -->
+  <section class="screen" id="screen-job" data-screen hidden>
+    <div class="job-layout">
+      <div class="panel job-panel">
+        <p class="job-kicker" id="job-kicker">Job</p>
+        <h1 id="job-title">Untitled video</h1>
+        <div class="job-meta"><span id="job-meta-ratio">16:9</span><span class="dot" aria-hidden="true"></span><span id="job-meta-duration">0:00</span><span class="dot" aria-hidden="true"></span><span id="job-meta-resolution">720p</span><span class="dot" aria-hidden="true"></span><span id="job-meta-cost">$0.00</span></div>
+
+        <div class="status-row">
+          <span class="status-pill" id="job-status" data-status="queued">Queued</span>
+          <span class="status-note" id="job-status-note">Waiting for the backend…</span>
+        </div>
+
+        <progress class="progress" id="job-progress" max="100" value="0" aria-label="Scenes completed"></progress>
+        <p class="progress-caption" id="job-progress-caption">0 of 0 scenes</p>
+
+        <ol class="scene-status-list" id="scene-status-list"></ol>
+
+        <div class="result-block" id="result-block" hidden>
+          <div class="poster-wrap"><img id="result-poster" alt="Poster frame from the generated video" hidden><video id="result-video" class="result-video" controls playsinline preload="metadata" hidden></video></div>
+          <div class="result-actions">
+            <button class="button primary" id="download-button" type="button"><svg><use href="#i-download"/></svg>Download MP4</button>
+            <button class="button ghost" id="back-to-studio" type="button"><svg><use href="#i-arrow-right"/></svg>Generate another</button>
+          </div>
+          <p class="fineprint">Download links are single-purpose and expire 10 minutes after they are issued; ask for a fresh one any time from this screen.</p>
+        </div>
+
+        <div class="failure-block" id="failure-block" hidden>
+          <h2>Generation failed</h2>
+          <p id="failure-message">Something went wrong on the backend.</p>
+          <p class="fineprint">Scene clips already generated were still billed by the provider. Budget is reserved in the backend before generation; adjust the prompt or try a shorter video.</p>
+          <button class="button ghost" id="failure-back" type="button"><svg><use href="#i-arrow-right"/></svg>Back to studio</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ============ SETTINGS DIALOG ============ -->
+<dialog id="settings-dialog" aria-labelledby="settings-title">
+  <form method="dialog" class="dialog-body">
+    <div class="dialog-head"><h2 id="settings-title">Settings</h2><button class="icon-button" value="cancel" aria-label="Close"><svg><use href="#i-x"/></svg></button></div>
+    <label class="field"><span class="field-label">Cloudflare Worker URL</span><input id="settings-url" type="url" inputmode="url" autocomplete="off" spellcheck="false"></label>
+    <label class="field"><span class="field-label">Studio API key</span><input id="settings-key" type="password" autocomplete="off" spellcheck="false"></label>
+    <p class="field-error" id="settings-error" role="alert" hidden></p>
+    <div class="dialog-actions">
+      <button class="button danger" id="settings-disconnect" type="button">Disconnect</button>
+      <button class="button primary" id="settings-save" type="button">Test &amp; save</button>
+    </div>
+    <p class="fineprint">Disconnect removes the URL and key from this phone. Videos already generated stay in your Cloudflare R2 bucket.</p>
+  </form>
+</dialog>
+
+<!-- ============ CONFIRM GENERATE DIALOG ============ -->
+<dialog id="confirm-dialog" aria-labelledby="confirm-title">
+  <div class="dialog-body">
+    <div class="dialog-head"><h2 id="confirm-title">Confirm generation</h2><button class="icon-button" id="confirm-cancel-x" aria-label="Close"><svg><use href="#i-x"/></svg></button></div>
+    <dl class="confirm-list">
+      <div><dt>Scenes</dt><dd id="confirm-scenes">0</dd></div>
+      <div><dt>Total length</dt><dd id="confirm-duration">0:00</dd></div>
+      <div><dt>Aspect ratio</dt><dd id="confirm-ratio">16:9</dd></div>
+      <div><dt>Quality</dt><dd>720p · H.264 MP4</dd></div>
+      <div><dt>Estimated charge</dt><dd class="confirm-cost" id="confirm-cost">$0.00</dd></div>
+    </dl>
+    <p class="fineprint">A monthly budget cap is enforced by your backend before generation starts. Provider credits are spent as scenes are generated, even if a later scene fails.</p>
+    <label class="consent"><input type="checkbox" id="confirm-consent"><span>I understand this is a paid generation and agree to pay the estimated amount.</span></label>
+    <p class="field-error" id="confirm-error" role="alert" hidden></p>
+    <div class="dialog-actions">
+      <button class="button ghost" id="confirm-cancel" type="button">Cancel</button>
+      <button class="button primary" id="confirm-go" type="button" disabled><span class="button-label">Confirm &amp; generate</span><span class="spinner" hidden></span></button>
+    </div>
+  </div>
+</dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

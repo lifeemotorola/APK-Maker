@@ -1,0 +1,54 @@
+name = "framelight-cloud"
+main = "src/index.js"
+compatibility_date = "2026-11-02"
+
+# Workers AI: third-party video models route through your AI Gateway with
+# Unified Billing (Cloudflare holds the provider keys; you buy credits).
+[ai]
+binding = "AI"
+
+# Final MP4s, posters and intermediate scene clips.
+[[r2_buckets]]
+binding = "VIDEO_BUCKET"
+bucket_name = "framelight-videos"
+
+# Job records and the monthly studio budget ledger.
+# Create with: npx wrangler kv namespace create STUDIO_KV
+# then paste the returned id below (and preview_id if you use wrangler dev remotely).
+[[kv_namespaces]]
+binding = "STUDIO_KV"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+[[workflows]]
+name = "framelight-video"
+binding = "VIDEO_WORKFLOW"
+class_name = "VideoWorkflow"
+
+# FFmpeg assembly container. Image is built from renderer/ at deploy time,
+# so Docker must be running locally when you deploy.
+[[containers]]
+class_name = "FFmpegContainer"
+scheduling_policy = "durable_object"
+
+[containers.images.base]
+dockerfile = "./renderer/Dockerfile"
+
+[[durable_objects.bindings]]
+name = "FFMPEG_CONTAINER"
+class_name = "FFmpegContainer"
+
+# exports (not legacy migrations) declares the SQLite storage for these classes.
+[exports.FFmpegContainer]
+type = "durable-object"
+storage = "sqlite"
+
+[vars]
+# Create an AI Gateway in the dashboard named "framelight" (or change this id),
+# enable Unified Billing, then point your phones/app at the deployed Worker URL.
+AI_GATEWAY_ID = "framelight"
+# Hard stop for accepted generation estimates per calendar month. This is an
+# app-level safeguard; also set cost limits on the AI Gateway itself.
+MONTHLY_BUDGET_USD = "50"
+# Extra exact browser origin allowed to call the API (comma separated).
+# Local loopback origins (the Android WebView) are always allowed.
+# CORS_ORIGIN = "https://studio.example.com"

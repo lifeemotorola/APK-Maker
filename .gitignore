@@ -91,3 +91,13 @@ android-electricity/web/vendor/
 android-woodcraft/app/build/
 android-woodcraft/app/src/main/assets/www/
 android-woodcraft/web/vendor/
+
+# Framelight Studio APK build outputs
+android-framelight/app/build/
+android-framelight/app/src/main/assets/www/
+Framelight-Studio.apk
+
+# Framelight Cloud backend + renderer
+framelight-cloud/node_modules/
+framelight-cloud/renderer/node_modules/
+framelight-cloud/.dev.vars
