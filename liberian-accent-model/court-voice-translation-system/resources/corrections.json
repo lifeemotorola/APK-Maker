@@ -1,0 +1,35 @@
+{
+  "_comment": "\"what the model typed\": \"what it should be\". Matching ignores case. Add a line whenever you see the same mistake twice. Then press Reload list in the app (gear icon).",
+
+  "pick in": "pikin",
+  "pick inn": "pikin",
+  "pekin": "pikin",
+  "picken": "pikin",
+  "pickin": "pikin",
+  "pa lava": "palava",
+  "pal ava": "palava",
+  "plus us": "plassas",
+  "plaza's": "plassas",
+  "dumb boy": "dumboy",
+  "foo foo": "fufu",
+  "colo qua": "Kolokwa",
+  "cola qua": "Kolokwa",
+
+  "money rovia": "Monrovia",
+  "mon rovia": "Monrovia",
+  "pains ville": "Paynesville",
+  "pain ville": "Paynesville",
+  "bar anga": "Gbarnga",
+  "barn ga": "Gbarnga",
+  "ka kata": "Kakata",
+  "voin jama": "Voinjama",
+  "zwed ru": "Zwedru",
+  "san equal ee": "Sanniquellie",
+  "tub men burg": "Tubmanburg",
+  "mont serrado": "Montserrado",
+
+  "bo a kai": "Boakai",
+  "boa kai": "Boakai",
+  "sir leaf": "Sirleaf",
+  "tub man": "Tubman"
+}

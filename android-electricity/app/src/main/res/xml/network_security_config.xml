@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ElecSim serves itself from its own loopback HTTP server (LocalServer on
+     127.0.0.1), so the simulator and course run 100% offline. Cleartext is
+     permitted for localhost only. The only outside traffic is the optional
+     in-app updater (native code, HTTPS to api.github.com / github.com release
+     downloads); the WebView itself is blocked from external navigation. -->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
+</network-security-config>

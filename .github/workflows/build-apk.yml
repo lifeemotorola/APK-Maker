@@ -34,6 +34,18 @@ name: Build Android APK
 #                                  practices, in-app book guide, quizzes,
 #                                  certificate)
 #                                  via android-jsmaster/build.sh
+#   - job build-codestudio-apk  -> Code Studio (com.codeeditor.studio):
+#                                  advanced code editor that runs Python,
+#                                  JS/TS, C, Lua, SQL, Shell, HTML and more
+#                                  offline (Pyodide, sql.js, Fengari, built-in
+#                                  interpreters) and 30+ languages online
+#                                  via android-codeeditor/build.sh (pinned
+#                                  vendor libs fetched from npm, sha512 checked)
+#   - job build-woodcraft-apk   -> WoodCraft Studio (com.woodcraft.studio):
+#                                  real wood art gallery, learn library and an
+#                                  interactive 3D workshop (cut, join, sand,
+#                                  finish) via android-woodcraft/build.sh
+#                                  (pinned three.js from npm, sha512 checked)
 #   - job build-framelight-apk  -> Framelight Studio (com.framelight.app, AI
 #                                  video studio up to 10 minutes; renders on
 #                                  the user's own Cloudflare backend — see
@@ -526,6 +538,164 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  build-electricity-apk:
+    name: Build ElecSim APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 22 (MNA solver + course generator + physics tests)
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Set up JDK 21 (for d8 / ecj / apksigner)
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Test MNA circuit engine + generate & validate 34-lesson course + UI
+        run: |
+          node android-electricity/web/engine.test.cjs
+          node android-electricity/web/gen_course.js /tmp/elec-www
+          node android-electricity/web/test_course.js /tmp/elec-www
+          node android-electricity/web/test_ui.cjs /tmp/elec-www
+
+      - name: Build the APK (android-electricity/build.sh)
+        run: ./android-electricity/build.sh
+
+      - name: Show APK badging
+        run: head -30 android-electricity/app/build/badging.txt
+
+      - name: Verify APK signature
+        run: |
+          java -jar android/tools/apksigner.jar verify -v ElecSim.apk | head -8
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ElecSim-APK
+          path: |
+            ElecSim.apk
+            android-electricity/app/build/ElecSim-1.0.apk
+            android-electricity/app/build/badging.txt
+          if-no-files-found: error
+          retention-days: 30
+
+  build-codestudio-apk:
+    name: Build Code Studio APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 22 (npm vendor fetch + interpreter tests)
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Set up JDK 21 (for d8 / ecj / apksigner)
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Cache pinned vendor packages (CodeMirror, Pyodide, sql.js, ...)
+        uses: actions/cache@v4
+        with:
+          path: .cache/codestudio-npm
+          key: codestudio-npm-${{ hashFiles('android-codeeditor/fetch-vendor.sh') }}
+
+      - name: Test languages, projects, zip and the offline interpreters
+        run: node android-codeeditor/web/codestudio.test.cjs
+
+      - name: Build the APK (android-codeeditor/build.sh)
+        run: ./android-codeeditor/build.sh
+
+      - name: Show APK badging
+        run: head -30 android-codeeditor/app/build/badging.txt
+
+      - name: Verify APK signature
+        run: |
+          java -jar android/tools/apksigner.jar verify -v CodeStudio.apk | head -8
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: CodeStudio-APK
+          path: |
+            CodeStudio.apk
+            android-codeeditor/app/build/badging.txt
+          if-no-files-found: error
+          retention-days: 30
+
+  build-woodcraft-apk:
+    name: Build WoodCraft Studio APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 22 (three.js bundle + unit tests)
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Set up JDK 21 (for d8 / ecj / apksigner)
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Cache pinned npm packages (three, esbuild)
+        uses: actions/cache@v4
+        with:
+          path: .cache/elecsim-npm
+          key: woodcraft-npm-${{ hashFiles('android-woodcraft/fetch-vendor.sh') }}
+
+      - name: Test data, grain, workshop scoring and stock maths
+        run: node android-woodcraft/tests/woodcraft.test.cjs
+
+      - name: Build the APK (android-woodcraft/build.sh)
+        run: ./android-woodcraft/build.sh
+
+      - name: Show APK badging
+        run: head -30 android-woodcraft/app/build/badging.txt
+
+      - name: Verify APK signature
+        run: |
+          java -jar android/tools/apksigner.jar verify -v WoodCraft.apk | head -8
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: WoodCraft-APK
+          path: |
+            WoodCraft.apk
+            android-woodcraft/app/build/badging.txt
+          if-no-files-found: error
+          retention-days: 30
+
   build-framelight-apk:
     name: Build Framelight Studio APK
     runs-on: ubuntu-latest
@@ -683,6 +853,9 @@ jobs:
       - build-pastoral-apk
       - build-wificam-apk
       - build-jsmaster-apk
+      - build-electricity-apk
+      - build-codestudio-apk
+      - build-woodcraft-apk
       - build-framelight-apk
       - build-choirtune-apk
       - test-apk-download-site

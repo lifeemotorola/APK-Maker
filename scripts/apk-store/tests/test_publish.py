@@ -36,6 +36,18 @@ class PublishTests(unittest.TestCase):
         self.assertEqual(publisher.existing_run(None), 0)
         with self.assertRaises(ValueError):
             publisher.label_for('1.5', '23', 'a' * 64, 'not-a-commit', '1')
+        coded = publisher.label_for('2.5', '23', 'a' * 64, 'b' * 40, '7', '1602345')
+        self.assertTrue(coded.endswith(';code=1602345'))
+        with self.assertRaises(ValueError):
+            publisher.label_for('2.5', '23', 'a' * 64, 'b' * 40, '7', '12a')
+
+    def test_version_code_from_badging(self):
+        with tempfile.TemporaryDirectory() as directory:
+            badging = Path(directory) / 'badging.txt'
+            badging.write_text("package: name='x' versionCode='1602345' versionName='2.5'\n")
+            self.assertEqual(publisher.version_code(badging), '1602345')
+            badging.write_text("package: name='x' versionName='2.5'\n")
+            self.assertIsNone(publisher.version_code(badging))
 
     def test_pull_requests_branches_and_forks_cannot_publish(self):
         for env in [

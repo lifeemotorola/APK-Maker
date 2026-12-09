@@ -1,0 +1,35 @@
+Candidates: 163 clips, 0.33 h
+Kept:       0.08 h (23%)
+  train 0.07 h | val 0.01 h | test 0.00 h (test needs human review)
+
+Dropped clips by reason:
+      68  several unsure words
+      21  low confidence
+      19  low log-probability
+      11  repetitive text
+       4  too few words for the audio (music or missing words)
+       1  repeated sentence
+
+Per video (split, kept min / dropped min):
+  liberian_video_00 train  kept    0.2 min (1 clips)  dropped    0.6 min (5 clips)
+  liberian_video_01 train  kept    0.2 min (1 clips)  dropped    0.6 min (5 clips)
+  liberian_video_02 train  kept    0.0 min (0 clips)  dropped    1.2 min (10 clips)
+  liberian_video_03 train  kept    0.4 min (3 clips)  dropped    1.1 min (7 clips)
+  liberian_video_04 train  kept    0.2 min (2 clips)  dropped    0.7 min (7 clips)
+  liberian_video_05 train  kept    0.2 min (3 clips)  dropped    0.7 min (5 clips)
+  liberian_video_06 train  kept    0.1 min (1 clips)  dropped    0.9 min (8 clips)
+  liberian_video_07 train  kept    0.6 min (5 clips)  dropped    0.6 min (4 clips)
+  liberian_video_08 train  kept    0.2 min (2 clips)  dropped    1.0 min (8 clips)
+  liberian_video_09 train  kept    0.1 min (1 clips)  dropped    0.6 min (5 clips)
+  liberian_video_10 train  kept    0.4 min (3 clips)  dropped    0.6 min (4 clips)
+  liberian_video_11 train  kept    0.3 min (3 clips)  dropped    0.7 min (5 clips)
+  liberian_video_12 train  kept    0.2 min (2 clips)  dropped    0.7 min (8 clips)
+  liberian_video_13 test   kept    0.1 min (1 clips)  dropped    1.1 min (9 clips)
+  liberian_video_14 train  kept    0.0 min (0 clips)  dropped    0.6 min (6 clips)
+  liberian_video_15 val    kept    0.5 min (4 clips)  dropped    0.7 min (5 clips)
+  liberian_video_16 train  kept    0.2 min (1 clips)  dropped    0.9 min (7 clips)
+  liberian_video_17 train  kept    0.1 min (1 clips)  dropped    0.8 min (6 clips)
+  liberian_video_18 train  kept    0.2 min (2 clips)  dropped    0.7 min (7 clips)
+  liberian_video_19 train  kept    0.4 min (3 clips)  dropped    0.4 min (3 clips)
+
+Rules: {"min_duration": 2.0, "max_duration": 20.0, "min_mean_prob": 0.7, "max_low_prob_frac": 0.15, "min_avg_logprob": -0.8, "max_no_speech_prob": 0.6, "max_compression_ratio": 2.4, "min_words_per_sec": 1.0, "max_words_per_sec": 4.5, "max_repeats_per_video": 3}

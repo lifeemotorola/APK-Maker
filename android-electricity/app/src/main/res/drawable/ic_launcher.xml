@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ElecSim launcher icon: deep navy ground, amber frame + lightning bolt, cyan circuit traces. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#0B132B"
+        android:pathData="M22,6 L86,6 A16,16 0 0 1 102,22 L102,86 A16,16 0 0 1 86,102 L22,102 A16,16 0 0 1 6,86 L6,22 A16,16 0 0 1 22,6 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFD166"
+        android:strokeWidth="2.5"
+        android:pathData="M18,13 L90,13 A5,5 0 0 1 95,18 L95,90 A5,5 0 0 1 90,95 L18,95 A5,5 0 0 1 13,90 L13,18 A5,5 0 0 1 18,13 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#4CC9F0"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:pathData="M22,36 L34,36 M74,72 L86,72" />
+    <path
+        android:fillColor="#4CC9F0"
+        android:pathData="M22,33 A3,3 0 1 1 22,39 A3,3 0 1 1 22,33 Z" />
+    <path
+        android:fillColor="#4CC9F0"
+        android:pathData="M86,69 A3,3 0 1 1 86,75 A3,3 0 1 1 86,69 Z" />
+    <path
+        android:fillColor="#FFD166"
+        android:pathData="M60,20 L34,58 L52,58 L48,88 L78,48 L60,48 Z" />
+</vector>

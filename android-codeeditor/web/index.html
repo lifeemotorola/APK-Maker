@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#181818">
+  <title>Code Studio</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="vendor/codemirror.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app" class="app">
+    <header class="top">
+      <button class="ib" id="bDrawer" aria-label="Files and projects"></button>
+      <button class="title" id="title" aria-label="Open file drawer"><span class="t1" id="tFile">Code Studio</span><span class="t2" id="tProj"></span></button>
+      <button class="ib hide-xs" id="bUndo" aria-label="Undo"></button>
+      <button class="ib hide-xs" id="bRedo" aria-label="Redo"></button>
+      <button class="ib" id="bFind" aria-label="Find and replace"></button>
+      <button class="run" id="bRun" aria-label="Run"><span id="runIco"></span><span id="runTxt">Run</span></button>
+      <button class="ib" id="bMore" aria-label="Menu"></button>
+    </header>
+
+    <nav class="tabs" id="tabs" aria-label="Open files"></nav>
+
+    <div class="find" id="find" hidden>
+      <div class="frow">
+        <input id="fq" placeholder="Find" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Find">
+        <span class="fcount" id="fcount"></span>
+        <button class="ib sm tog" id="fRe" aria-label="Regular expression"></button>
+        <button class="ib sm tog" id="fCase" aria-label="Match case"></button>
+        <button class="ib sm tog" id="fWord" aria-label="Whole word"></button>
+        <button class="ib sm" id="fPrev" aria-label="Previous match"></button>
+        <button class="ib sm" id="fNext" aria-label="Next match"></button>
+        <button class="ib sm" id="fToggle" aria-label="Show replace"></button>
+        <button class="ib sm" id="fClose" aria-label="Close search"></button>
+      </div>
+      <div class="frow rrow">
+        <input id="fr" placeholder="Replace with ($1 for groups in regex mode)" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Replace">
+        <button class="chip" id="fRep">Replace</button>
+        <button class="chip" id="fAll">All</button>
+      </div>
+    </div>
+
+    <main class="work" id="work">
+      <div class="edwrap" id="edwrap">
+        <div id="editor"></div>
+        <div class="empty" id="empty" hidden></div>
+        <div class="tplbar" id="tplbar" hidden></div>
+      </div>
+      <div class="split" id="split" aria-hidden="true"><i></i></div>
+      <section class="panel" id="panel" aria-label="Output">
+        <div class="phead">
+          <button class="ptab on" id="ptCon"><span>Console</span></button>
+          <button class="ptab" id="ptPrev"><span>Preview</span></button>
+          <div class="pstat" id="pstat"></div>
+          <button class="ib sm" id="pClear" aria-label="Clear console"></button>
+          <button class="ib sm" id="pCopy" aria-label="Copy output"></button>
+          <button class="ib sm" id="pMax" aria-label="Maximize panel"></button>
+          <button class="ib sm" id="pClose" aria-label="Close panel"></button>
+        </div>
+        <div class="pbody">
+          <div class="console" id="conWrap"><pre id="con"></pre></div>
+          <div class="prevwrap" id="prevWrap" hidden>
+            <div class="prevbar"><span id="prTitle"></span><button class="ib sm" id="prRefresh" aria-label="Reload preview"></button></div>
+            <iframe id="prev" title="Preview" sandbox="allow-scripts allow-forms allow-modals allow-popups"></iframe>
+          </div>
+        </div>
+        <div class="crec" id="crec" hidden></div>
+        <form class="cin" id="cin" autocomplete="off">
+          <input id="cinput" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" placeholder="Run a program to type input" disabled aria-label="Program input">
+          <button type="submit" class="ib sm" id="cSend" aria-label="Send input"></button>
+          <button type="button" class="chip" id="cEof" aria-label="End of input">EOF</button>
+        </form>
+      </section>
+    </main>
+
+    <div class="status" id="status"></div>
+    <div class="keys" id="keys"></div>
+
+    <aside class="drawer" id="drawer"><div class="dshade" id="dshade"></div><div class="dpanel" id="dpanel"></div></aside>
+    <div class="sheetwrap" id="sheetwrap" hidden><div class="shade" id="shade"></div><div class="sheet" id="sheet" role="dialog"></div></div>
+    <div class="toast" id="toast" role="status"></div>
+    <div id="upd-root"></div>
+    <input type="file" id="fileIn" multiple hidden>
+  </div>
+  <script src="vendor/codemirror.js"></script>
+  <script src="icons.js"></script>
+  <script src="langs.js"></script>
+  <script src="autofill.js"></script>
+  <script src="core.js"></script>
+  <script src="runner.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

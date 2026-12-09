@@ -52,6 +52,17 @@ android-jsmaster/app/build/
 android-jsmaster/app/src/main/assets/www/
 JS-Master.apk
 
+# ElecSim APK build outputs
+android-electricity/app/build/
+android-electricity/app/src/main/assets/www/
+ElecSim.apk
+
+# Code Studio APK build outputs + fetched runtimes (android-codeeditor/fetch-vendor.sh)
+android-codeeditor/app/build/
+android-codeeditor/app/src/main/assets/www/
+android-codeeditor/web/vendor/
+CodeStudio.apk
+
 wificam-driver/dist/
 wificam-driver/build/
 
@@ -72,6 +83,14 @@ choir-server/.cache/
 # Native dependency/model/build caches (never commit weights twice)
 .cache/
 android-choirtune/app/src/main/assets/demucs/
+
+# ElecSim 3D House renderer bundle (android-electricity/fetch-vendor.sh)
+android-electricity/web/vendor/
+
+# WoodCraft Studio APK build outputs + 3D renderer bundle (android-woodcraft/fetch-vendor.sh)
+android-woodcraft/app/build/
+android-woodcraft/app/src/main/assets/www/
+android-woodcraft/web/vendor/
 
 # Framelight Studio APK build outputs
 android-framelight/app/build/

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1B140F">
+<title>WoodCraft Studio</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header class="top" id="top">
+    <button type="button" class="icon-btn" id="back-btn" aria-label="Back" hidden></button>
+    <div class="brand" id="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div class="brand-text"><b id="top-title">WoodCraft Studio</b><small id="top-sub">Real wood art, learn and build</small></div>
+    </div>
+    <button type="button" class="icon-btn" id="settings-btn" aria-label="Settings"></button>
+  </header>
+  <div id="upd-root"></div>
+  <main id="view" tabindex="-1"></main>
+  <nav class="tabs" id="tabs" aria-label="Sections">
+    <button type="button" data-tab="gallery" class="on"><i data-ico="gallery"></i><span>Gallery</span></button>
+    <button type="button" data-tab="learn"><i data-ico="book"></i><span>Learn</span></button>
+    <button type="button" data-tab="workshop"><i data-ico="bench"></i><span>Workshop</span></button>
+    <button type="button" data-tab="photos"><i data-ico="camera"></i><span>My photos</span></button>
+  </nav>
+</div>
+<div id="overlay-root"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript>WoodCraft Studio needs JavaScript.</noscript>
+<script src="data.js"></script>
+<script src="craft.js"></script>
+<script src="grain.js"></script>
+<script src="store.js"></script>
+<script src="vendor/three.min.js"></script>
+<script src="bench3d.js"></script>
+<script src="app.js"></script>
+<script src="workshop.js"></script>
+</body>
+</html>

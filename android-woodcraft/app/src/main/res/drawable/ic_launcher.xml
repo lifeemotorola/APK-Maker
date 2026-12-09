@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- WoodCraft Studio launcher icon: walnut ground, end-grain growth rings and a chisel. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#3B2414"
+        android:pathData="M22,6 L86,6 A16,16 0 0 1 102,22 L102,86 A16,16 0 0 1 86,102 L22,102 A16,16 0 0 1 6,86 L6,22 A16,16 0 0 1 22,6 Z" />
+    <path
+        android:fillColor="#C98A4B"
+        android:pathData="M54,18 C74,17 90,32 90,52 C91,73 75,90 54,90 C33,91 18,74 18,54 C17,33 33,18 54,18 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#8A5426"
+        android:strokeWidth="2.2"
+        android:pathData="M54,26 C70,25 82,38 82,53 C83,69 70,82 54,82 C38,83 26,70 26,54 C25,38 38,26 54,26 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#8A5426"
+        android:strokeWidth="2.2"
+        android:pathData="M54,35 C65,34 73,43 73,53 C74,64 65,73 54,73 C43,74 35,65 35,54 C34,43 43,35 54,35 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#8A5426"
+        android:strokeWidth="2.2"
+        android:pathData="M54,44 C60,44 64,48 64,53 C64,59 60,63 54,63 C48,63 44,59 44,54 C44,48 48,44 54,44 Z" />
+    <path
+        android:fillColor="#F4D9A8"
+        android:pathData="M64,60 L92,88 L86,94 L58,66 Z" />
+    <path
+        android:fillColor="#1E1A17"
+        android:pathData="M52,48 L60,42 L68,50 L64,60 L58,66 L48,58 Z" />
+    <path
+        android:fillColor="#E9EEF3"
+        android:pathData="M36,30 L48,42 L52,48 L48,58 L42,52 L30,36 Z" />
+</vector>

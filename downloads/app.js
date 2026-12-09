@@ -7,10 +7,12 @@ const drawings = {
   book: '<path d="M12 6c-3-3-6-3-10-2v15c4-1 7-1 10 2 3-3 6-3 10-2V4c-4-1-7-1-10 2Zm0 0v15"/>',
   camera: '<rect x="2" y="6" width="20" height="15" rx="3"/><path d="m7 6 2-3h6l2 3"/><circle cx="12" cy="13" r="4"/>',
   code: '<path d="m7 6-6 6 6 6m10-12 6 6-6 6M14 3l-4 18"/>',
+  bolt: '<path d="M13 2 4 14h6l-1 8 9-12h-6z"/>',
   feather: '<path d="M20 3C9 0 3 10 7 17c7 4 17-2 13-14ZM3 22 16 9m-9 8h7m-2-5V7"/>',
   wave: '<path d="M2 12h3l3-8 5 16 3-12 3 4h3"/>',
   headphones: '<path d="M3 14v-3a9 9 0 0 1 18 0v3"/><rect x="2" y="11" width="5" height="10" rx="2"/><rect x="17" y="11" width="5" height="10" rx="2"/>',
   layout: '<rect x="2" y="3" width="20" height="18" rx="2"/><path d="M2 9h20M8 9v12m3-8h7m-7 4h5"/>',
+  wood: '<ellipse cx="8" cy="12" rx="5" ry="8"/><ellipse cx="8" cy="12" rx="2" ry="4"/><path d="M8 4h11c2 0 3 3.5 3 8s-1 8-3 8H8"/>',
   shop: '<path d="M3 10v11h18V10M2 10l3-7h14l3 7M8 21v-7h8v7M2 10c2 3 4 3 6 0 2 3 6 3 8 0 2 3 4 3 6 0"/>',
   clapper: '<path d="M3 9.5 4.8 4h14L21 9.5M3 9.5h18M4 9.5l16.5 8.5a1.6 1.6 0 0 1-.8 2L4.5 20a1.6 1.6 0 0 1-.8-2L4 9.5Z"/>',
 };

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Code Studio serves itself from its own loopback HTTP server (LocalServer on
+     127.0.0.1), so the editor and all offline runtimes work without internet.
+     Cleartext is permitted for localhost only. Outside traffic is HTTPS only:
+     the optional online compilers (wandbox.org) and the in-app updater
+     (api.github.com / github.com release downloads). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
+</network-security-config>
