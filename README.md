@@ -10,6 +10,7 @@ no Gradle/Android SDK). CI builds every APK — see `.github/workflows/build-apk
 | Bible Quiz (2,500+ questions, 6 Bible translations) | `com.biblequiz.app` | `android-biblequiz/` | `Bible-Quiz-APK` |
 | Community Market (offline marketplace & services directory, Monrovia) | `com.marketplace.app` | `android-marketplace/` | `Marketplace-APK` |
 | JS Mastery (interactive JavaScript course: 50 topics, 350 runnable practices, full in-app JS book guide, quizzes, printable certificate) | `com.jsmaster.app` | `android-jsmaster/` | `JS-Master-APK` |
+| Framelight Studio (AI video studio: prompts to videos of up to 10 minutes; renders on your own Cloudflare backend — see `android-framelight/` and `framelight-cloud/`) | `com.framelight.app` | `android-framelight/` | `Framelight-Studio-APK` |
 
 Each `*/build.sh` produces a signed APK at the repo root (gitignored) plus
 `*/app/build/`. See each project's README for details.
@@ -39,7 +40,7 @@ fabricated download link. The website reads the public release API and enables
 a download button only when the matching, uploaded APK asset exists. GitHub API
 outages/rate limits are shown with a retry option. No tokens are sent to visitors.
 
-All ten Android apps are listed in `downloads/apps.json`. The Windows WiFi Cam
+All eleven Android apps are listed in `downloads/apps.json`. The Windows WiFi Cam
 driver, removed apps and model archives are not APKs and are not download cards.
 The curated descriptions are not app-store safety reviews. Builds use the
 repository's signing keys; review source and permissions before sideloading.

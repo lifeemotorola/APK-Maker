@@ -5,8 +5,8 @@ import { REPO, RELEASE_TAG, validateApps, publishedAssets, selectApps, formatSiz
 const apps = JSON.parse(readFileSync(new URL('../../../downloads/apps.json', import.meta.url)));
 const asset = (app, overrides = {}) => ({ name: app.file, state: 'uploaded', size: 1048576, updated_at: '2026-10-01T12:00:00Z', label: `version=1.5;sha256=${'a'.repeat(64)};commit=${'b'.repeat(40)}`, browser_download_url: `https://github.com/${REPO}/releases/download/${RELEASE_TAG}/${app.file}`, ...overrides });
 const release = assets => ({ tag_name: RELEASE_TAG, draft: false, assets });
-test('catalog covers all ten active APK build outputs, with unique filenames and source projects', () => {
-  assert.equal(validateApps(apps).length, 10);
+test('catalog covers all eleven active APK build outputs, with unique filenames and source projects', () => {
+  assert.equal(validateApps(apps).length, 11);
   for (const app of apps) {
     const build = readFileSync(new URL(`../../../${app.project}/build.sh`, import.meta.url), 'utf8');
     assert.ok(build.includes(app.file), app.file);
@@ -39,7 +39,7 @@ test('search, categories, saved apps and sorts return actual matching apps', () 
   const published = publishedAssets(release([asset(apps[0], { size: 1000 }), asset(apps[1], { size: 500, updated_at: '2026-10-02T12:00:00Z' })]), apps);
   assert.equal(selectApps(apps, { sort: 'size', published })[0].id, 'keysense');
   assert.equal(selectApps(apps, { sort: 'updated', published })[0].id, 'keysense');
-  assert.equal(selectApps(apps).length, 10); // sorting did not mutate source
+  assert.equal(selectApps(apps).length, 11); // sorting did not mutate source
 });
 test('sizes are derived from actual assets, not invented catalog figures', () => {
   assert.equal(formatSize(1048576), '1.0 MB'); assert.equal(formatSize(600), '1 KB'); assert.equal(formatSize(undefined), 'Size pending');

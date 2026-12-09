@@ -72,3 +72,13 @@ choir-server/.cache/
 # Native dependency/model/build caches (never commit weights twice)
 .cache/
 android-choirtune/app/src/main/assets/demucs/
+
+# Framelight Studio APK build outputs
+android-framelight/app/build/
+android-framelight/app/src/main/assets/www/
+Framelight-Studio.apk
+
+# Framelight Cloud backend + renderer
+framelight-cloud/node_modules/
+framelight-cloud/renderer/node_modules/
+framelight-cloud/.dev.vars

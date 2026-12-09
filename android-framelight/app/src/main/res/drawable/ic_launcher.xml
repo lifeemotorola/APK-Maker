@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Framelight Studio launcher icon: midnight ground, gold clapper, teal sparks. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#0D0F14"
+        android:pathData="M22,6 L86,6 A16,16 0 0 1 102,22 L102,86 A16,16 0 0 1 86,102 L22,102 A16,16 0 0 1 6,86 L6,22 A16,16 0 0 1 22,6 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#F2C14E"
+        android:strokeWidth="4.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M24,47 L30,27 L82,27 L88,47 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#F2C14E"
+        android:strokeWidth="4.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M26,47 L86,47 L86,76 A6,6 0 0 1 80,82 L32,82 A6,6 0 0 1 26,76 Z" />
+    <path
+        android:strokeColor="#35D0BA"
+        android:strokeWidth="4.2"
+        android:strokeLineCap="round"
+        android:pathData="M37,27 L45,47 M56,27 L64,47 M75,27 L82,46" />
+    <circle
+        android:fillColor="#F2C14E"
+        android:pathData="M57,64.5 m -5.5,0 a 5.5,5.5 0 1,0 11,0 a 5.5,5.5 0 1,0 -11,0" />
+</vector>
