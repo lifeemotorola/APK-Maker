@@ -42,8 +42,34 @@ public class LocalServer {
         this.context = context.getApplicationContext();
     }
 
+    // Android WebView partitions localStorage/IndexedDB/cookies per origin,
+    // and an origin INCLUDES THE PORT. Binding an ephemeral port made every
+    // app launch a brand-new origin, so all saved data (settings, progress,
+    // presets) appeared to vanish on restart. Each app binds its own stable
+    // preferred port instead. If that exact port is taken, it tries the next
+    // few ports; only as a last resort it falls back to an ephemeral port
+    // (the app still starts, but storage will not persist for that launch).
+    // Port range 21000-22999 is far below the typical ephemeral range and
+    // outside well-known service ports.
+    private static final int LOCAL_PORT = 21810;
+    private ServerSocket bindLoopback(int preferred, int backlog) throws IOException {
+        IOException last = null;
+        for (int port = preferred; port < preferred + 10; port++) {
+            try {
+                return new ServerSocket(port, backlog, InetAddress.getByName("127.0.0.1"));
+            } catch (IOException e) {
+                last = e;
+            }
+        }
+        try {
+            return new ServerSocket(0, backlog, InetAddress.getByName("127.0.0.1"));
+        } catch (IOException e) {
+            throw last != null ? last : e;
+        }
+    }
+
     public int start() throws IOException {
-        serverSocket = new ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"));
+        serverSocket = bindLoopback(LOCAL_PORT, 50);
         pool = Executors.newCachedThreadPool();
         running = true;
         final int port = serverSocket.getLocalPort();
